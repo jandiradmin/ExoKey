@@ -984,7 +984,10 @@ final class KeyboardView: UIView {
         // after a space: the next word (and a short phrase) the user usually writes here
         if word.isEmpty, !symbolsMode, !Self.simple, ctx.last == " " {
             let words = NGrams.sentenceWords(ctx)
-            var next = NGrams.shared.predict(after: words, limit: 6).filter { knownWord($0) }.prefix(3).map { w in
+            // the user's own habits first, then the built-in base of common pairs ("доброе" → "утро")
+            let mine = NGrams.shared.predict(after: words, limit: 6).filter { knownWord($0) }
+            let common = words.isEmpty ? [] : NGramBase.predict(after: words).filter { w in !mine.contains(w) && knownWord(w) }
+            var next = Array((mine + common).prefix(3)).map { w in
                 People.shared.names.first { $0.lowercased() == w } ?? w }.map { Self.matchCase($0, ctx.trimmingCharacters(in: .whitespaces).last.map { ".!?".contains($0) } == true ? "A" : "a") }
             if let ph = NGrams.shared.phrase(after: words), let first = next.first, ph.hasPrefix(first.lowercased() + " "),
                ph.split(separator: " ").allSatisfy({ knownWord(String($0)) }) {
@@ -1078,7 +1081,19 @@ final class KeyboardView: UIView {
             DispatchQueue.main.async {
                 guard self.latest.is(id) else { return }
                 let prev = NGrams.sentenceWords(before)
-                let habit = out.map { NGrams.shared.count(of: $0.lowercased(), after: prev) }
+                // a common next word that starts like the typed text goes first ("доброе у" → "утро")
+                let common = prev.isEmpty ? [] : NGramBase.predict(after: prev, lang: lang)
+                let typed = word.lowercased().replacingOccurrences(of: "ё", with: "е")
+                if let c = common.first(where: { $0.count > typed.count && $0.hasPrefix(typed) }),
+                   !out.contains(where: { $0.lowercased().replacingOccurrences(of: "ё", with: "е") == c }) {
+                    let shown = word.first?.isUppercase == true ? c.prefix(1).uppercased() + c.dropFirst() : c
+                    out = Array(([shown] + out).prefix(3))
+                }
+                let habit = out.map { w -> Int in
+                    let l = w.lowercased()
+                    let base = common.firstIndex(of: l.replacingOccurrences(of: "ё", with: "е")).map { 6 - min($0, 5) } ?? 0
+                    return NGrams.shared.count(of: l, after: prev) * 10 + base
+                }
                 if habit.contains(where: { $0 > 0 }) {
                     out = zip(out, habit).enumerated().sorted { ($0.element.1, -$0.offset) > ($1.element.1, -$1.offset) }.map { $0.element.0 }
                 }

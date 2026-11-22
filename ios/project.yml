@@ -65,6 +65,10 @@ targets:
         buildPhase: resources
       - path: Resources/en.nam
         buildPhase: resources
+      - path: Resources/ru.ngr
+        buildPhase: resources
+      - path: Resources/en.ngr
+        buildPhase: resources
     entitlements:
       path: Keyboard/Keyboard.entitlements
       properties:
