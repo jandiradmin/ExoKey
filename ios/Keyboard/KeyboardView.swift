@@ -689,7 +689,8 @@ final class KeyboardView: UIView {
         // and the fix (if any) comes on the "previous word" button
         let fix = ready?.fix
         if ready == nil, typed.count >= 3, autocorrectOn, !Self.simple { offerPreviousFix(typed) }
-        if autocorrectOn, !Self.simple, !typed.isEmpty, !keepAsTyped.contains(typed.lowercased()), let fix, !People.shared.isName(typed) || fix.lowercased() == typed.lowercased() {
+        if autocorrectOn, !Self.simple, !typed.isEmpty, !keepAsTyped.contains(typed.lowercased()), let fix, !People.shared.isName(typed) || fix.lowercased() == typed.lowercased(),
+           fix.lowercased() != typed.lowercased() || capitalsAllowed {
             let shown = Self.matchCase(fix, typed)
             replaceTail(typed, with: shown)
             before = String(before.dropLast(typed.count)) + shown
@@ -737,15 +738,42 @@ final class KeyboardView: UIView {
 
     private func clearChip() { chip = nil; bar.chip = nil }
 
-    /// Worked out in the background for a word finished before its fix was ready.
+    /// Worked out in the background for a word finished before its fix was ready: a clear fix replaces the word
+    /// if nothing was typed after it yet (Backspace still brings it back); otherwise the "↩" button offers it.
     private func offerPreviousFix(_ typed: String) {
         let lang = self.lang, near = self.neighbors
         work.async { [weak self] in
             let sg = Suggester.shared
             let ff = sg.fixes(sg.norm(typed, lang), lang: lang, near: near, final: true, deep: true)
-            guard let best = ff.first(where: { $0.p >= 0.25 || $0.w.contains(" ") })?.w else { return }
-            DispatchQueue.main.async { self?.setChip(typed, Self.matchCase(best, typed)) }
+            let sure = sg.autocorrect(typed, lang: lang, near: near, finalFixes: ff) ?? sg.nameCase(typed, lang)
+            let best = ff.first(where: { $0.p >= 0.25 || $0.w.contains(" ") })?.w
+            DispatchQueue.main.async {
+                guard let self else { return }
+                if let sure, !self.keepAsTyped.contains(typed.lowercased()),
+                   !People.shared.isName(typed) || sure.lowercased() == typed.lowercased(),
+                   sure.lowercased() != typed.lowercased() || self.capitalsAllowed,
+                   self.applyLateFix(typed, Self.matchCase(sure, typed)) { return }
+                if let best { self.setChip(typed, Self.matchCase(best, typed)) }
+            }
         }
+    }
+
+    /// The field wants capitals (not a login, e-mail or code field).
+    private var capitalsAllowed: Bool { proxy?.autocapitalizationType != UITextAutocapitalizationType.none }
+
+    /// A fix that came after the space: only while the text still ends with "word " (nothing typed after it).
+    private func applyLateFix(_ typed: String, _ fixed: String) -> Bool {
+        let before = proxy?.documentContextBeforeInput ?? ""
+        let tail = typed + " "
+        guard before.hasSuffix(tail), localWord.isEmpty, chip == nil || chip?.word == typed else { return false }
+        if let c = before.dropLast(tail.count).last, c.isLetter || c.isNumber { return false }
+        for _ in 0..<tail.count { proxy?.deleteBackward() }
+        proxy?.insertText(fixed + " ")
+        lastCorrection = (typed, fixed)
+        lastWasSpace = true
+        KLog.write("autocorrect (late) «\(typed)» → «\(fixed)»")
+        scheduleRefresh()
+        return true
     }
 
     /// Replaces the word somewhere before the cursor and puts the cursor back where it was.
@@ -1041,6 +1069,7 @@ final class KeyboardView: UIView {
                 if let e = exactName, e != word, word != word.uppercased() { fix = e }
                 else if nameSlips.count == 1, fixes.isEmpty { fix = nameSlips[0] }
             }
+            if fix == nil, let n = sg.nameCase(word, lang) { fix = n }
             if fixes.isEmpty { fixes = Array(nameSlips.prefix(3)) }
             if word.first?.isUppercase == true {
                 out = out.map { $0.first?.isUppercase == true ? $0 : word == word.uppercased() && word.count > 1 ? $0.uppercased() : $0.prefix(1).uppercased() + $0.dropFirst() }

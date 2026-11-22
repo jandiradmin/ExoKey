@@ -148,6 +148,14 @@ final class Suggester {
         return best.w
     }
 
+    /// "оля" → "Оля", "париж" → "Париж": a word that is only ever a name or a place (never an ordinary word,
+    /// so not "вера", "роман", "лена"), typed in lower case.
+    func nameCase(_ word: String, _ lang: KeyboardLang) -> String? {
+        guard word.count >= 3, word.allSatisfy({ $0.isLetter || $0 == "-" }), word == word.lowercased(),
+              isName(norm(word, lang), lang) else { return nil }
+        return word.prefix(1).uppercased() + word.dropFirst()
+    }
+
     func suggest(word: String, before: String, lang: KeyboardLang, gender: Gender, near: Neighbors = [:]) -> [String] {
         let key = norm(word, lang)
         guard let d = dict(lang) else { return [] }
