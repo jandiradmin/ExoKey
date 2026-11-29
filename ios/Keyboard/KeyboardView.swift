@@ -447,7 +447,9 @@ final class KeyboardView: UIView {
             type(chosen)
             showPreview(chosen)
             if !chosen.key.alts.isEmpty {
-                tr.longTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: false) { [weak self, weak tr] _ in
+                // the "." key opens its "?" a bit sooner (it is held often)
+                let hold = chosen.key.kind == .char(".") ? 0.45 : 0.5
+                tr.longTimer = Timer.scheduledTimer(withTimeInterval: hold, repeats: false) { [weak self, weak tr] _ in
                     guard let self, let tr, self.tracks.values.contains(where: { $0 === tr }) else { return }
                     self.preview.isHidden = true
                     tr.popup = self.showPopup(for: tr.cap)
@@ -704,11 +706,12 @@ final class KeyboardView: UIView {
         }
         learnLastWord(before)
         let after: String
-        // double space → ". " after a word
+        // double space → ". " after a word, "? " when the sentence is a question ("где ты сейчас")
         if lastWasSpace, before.hasSuffix(" "), let c = before.dropLast().last, c.isLetter || c.isNumber {
+            let mark = Self.isQuestion(String(before.dropLast())) ? "? " : ". "
             proxy?.deleteBackward()
-            proxy?.insertText(". ")
-            after = before.dropLast() + ". "
+            proxy?.insertText(mark)
+            after = before.dropLast() + mark
             lastWasSpace = false
         } else {
             proxy?.insertText(" ")
@@ -779,6 +782,32 @@ final class KeyboardView: UIView {
     /// Replaces the word somewhere before the cursor and puts the cursor back where it was.
     /// Learns the word just finished after the ones before it — only a real word, a contact name or a word the
     /// user kept: a typo ("галости") is not a habit.
+    // words a question starts with (ru, uk, en)
+    private static let questionStarts: Set<String> = [
+        "кто", "что", "где", "когда", "куда", "откуда", "почему", "зачем", "отчего", "как", "какой", "какая", "какое",
+        "какие", "каков", "сколько", "чей", "чья", "чьё", "чье", "чьи", "который", "которая", "которое", "разве", "неужели",
+        "хто", "що", "де", "коли", "куди", "звідки", "чому", "навіщо", "як", "який", "яка", "яке", "які", "скільки",
+        "чий", "чия", "чиє", "чиї", "котрий", "хіба", "невже", "чи",
+        "who", "what", "where", "when", "why", "how", "which", "whose", "whom",
+        "do", "does", "did", "is", "are", "am", "was", "were", "can", "could", "will", "would", "should", "shall", "may",
+        "have", "has",
+    ]
+    /// "когда приду, позвоню" / "when I come, I'll call" / "как только…" are not questions
+    private static let clauseStarts: Set<String> = ["когда", "коли", "when", "как", "як", "если", "якщо", "if"]
+
+    /// Is the sentence being typed a question: starts with a question word, or has the particle "ли"
+    /// ("знаешь ли ты", "можно ли")?
+    static func isQuestion(_ before: String) -> Bool {
+        let sentence = before.split(omittingEmptySubsequences: false, whereSeparator: { ".!?…\n".contains($0) }).last ?? ""
+        let ws = NGrams.sentenceWords(String(sentence))
+        guard let first = ws.first else { return false }
+        if ws.dropFirst().contains("ли") { return true }
+        guard questionStarts.contains(first) else { return false }
+        if clauseStarts.contains(first), sentence.contains(",") { return false }
+        if ws.count >= 2, first == "как" || first == "як", ws[1] == "только" || ws[1] == "тільки" { return false }
+        return true
+    }
+
     private func learnLastWord(_ before: String) {
         let ws = NGrams.sentenceWords(before)
         guard let w = ws.last, knownWord(w) else { return }
@@ -1280,14 +1309,17 @@ final class KeyboardView: UIView {
         // ("." → "?" at the right end, where the thumb is)
         let rightSide = cap.frame.midX > bounds.midX
         let alts = cap.key.alts.map(cased)
-        let popup = AltPopup(items: rightSide ? alts.reversed() : alts, initial: rightSide ? alts.count - 1 : 0)
+        // the "." key: "?" above the finger, "," to its left, "." itself to its right (sliding there keeps the dot)
+        let dot = cap.key.kind == .char(".") && rightSide
+        let items = dot ? alts.reversed() + ["."] : rightSide ? alts.reversed() : alts
+        let popup = AltPopup(items: items, initial: rightSide ? alts.count - 1 : 0)
         let cellW = max(cap.frame.width, 34), h = cap.frame.height * 1.1
         let w = cellW * CGFloat(popup.items.count)
         // always above the finger (it covers the key and a bit above); the top row uses the suggestion bar
         let lift = cap.frame.height * 0.6
         let ph = min(h, cap.frame.minY - 4)
         let y = max(0, cap.frame.minY - lift - ph)
-        let x = alts.count == 1 ? cap.frame.midX - w / 2 : (rightSide ? cap.frame.maxX - w : cap.frame.minX)
+        let x = alts.count == 1 ? cap.frame.midX - w / 2 : dot ? cap.frame.maxX + cellW - w : (rightSide ? cap.frame.maxX - w : cap.frame.minX)
         popup.frame = CGRect(x: min(max(2, x), bounds.width - 2 - w), y: y, width: w, height: ph)
         addSubview(popup)
         return popup
