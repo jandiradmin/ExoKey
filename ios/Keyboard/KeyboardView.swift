@@ -129,6 +129,8 @@ final class KeyboardView: UIView {
     private var shiftIsAuto = false
     private var lastShiftTap = Date.distantPast
     private var lastWasSpace = false
+    /// The last thing put in was a word (or phrase) from the suggestion bar, with its space.
+    private var justPicked = false
 
     private var caps: [[KeyCap]] = []
     /// Top of every key row, plus the bottom of the last one.
@@ -608,6 +610,7 @@ final class KeyboardView: UIView {
         proxy?.insertText(s)
         if s == "=" { calculate() }
         lastWasSpace = false
+        justPicked = false
         lastCorrection = nil
         prevFix = nil
         if s.count == 1, s.first!.isLetter || s == "'" || s == "-" { localWord += s } else { localWord = "" }
@@ -636,6 +639,7 @@ final class KeyboardView: UIView {
         localWord = ""
         lastCorrection = nil
         lastWasSpace = false
+        justPicked = false
         scheduleRefresh()
     }
 
@@ -674,6 +678,24 @@ final class KeyboardView: UIView {
 
     private func space() {
         lastKeyAt = CACurrentMediaTime()
+        // a word from the bar came with its space: the next space turns it into ". " / "? " — told by the flag,
+        // not by the app's text (it can lag behind right after the insert)
+        // (the field emptied after sending: no dot)
+        if justPicked, let before = proxy?.documentContextBeforeInput, let last = before.last,
+           last == " " || last.isLetter || last.isNumber {
+            justPicked = false
+            let sentence = before.hasSuffix(" ") ? String(before.dropLast()) : before
+            let mark = Self.isQuestion(sentence) ? "? " : ". "
+            proxy?.deleteBackward()
+            proxy?.insertText(mark)
+            lastWasSpace = false
+            localWord = ""
+            KLog.write("space after pick → «\(mark.first!)»")
+            autoShift(sentence + mark)
+            scheduleRefresh()
+            return
+        }
+        justPicked = false
         var before = proxy?.documentContextBeforeInput ?? ""
         let typed = Self.word(before)
         if !typed.isEmpty { KLog.write("typed «\(typed)» shown \(lastShown)") }
@@ -874,6 +896,7 @@ final class KeyboardView: UIView {
         if !localWord.isEmpty { localWord.removeLast() }
         prepareNext()
         lastWasSpace = false
+        justPicked = false
         scheduleRefresh()
     }
 
@@ -889,6 +912,7 @@ final class KeyboardView: UIView {
         prevFix = nil
         lastCorrection = nil
         lastWasSpace = false
+        justPicked = false
         lastKeyAt = CACurrentMediaTime()
         prepareNext()
         scheduleRefresh()
@@ -1190,6 +1214,7 @@ final class KeyboardView: UIView {
         // the phrase may start with the word being typed
         if !word.isEmpty, p.lowercased().hasPrefix(word.lowercased()) { for _ in word { proxy?.deleteBackward() } }
         proxy?.insertText(p + " ")
+        justPicked = true
         lastWasSpace = true
         autoShift()
         updateSuggestions()
@@ -1289,6 +1314,7 @@ final class KeyboardView: UIView {
         }
         localWord = ""
         proxy?.insertText(s + " ")
+        justPicked = true
         let ctxNow = (proxy?.documentContextBeforeInput ?? "")
         let ws = NGrams.sentenceWords(ctxNow)
         for i in max(1, ws.count - s.split(separator: " ").count + 1)...max(1, ws.count) { NGrams.shared.learn(Array(ws.prefix(i))) }
