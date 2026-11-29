@@ -783,6 +783,7 @@ final class KeyboardView: UIView {
         let ws = NGrams.sentenceWords(before)
         guard let w = ws.last, knownWord(w) else { return }
         NGrams.shared.learn(ws)
+        learnGender(before)
     }
 
     private func knownWord(_ w: String) -> Bool {
@@ -965,7 +966,38 @@ final class KeyboardView: UIView {
     }
 
     private var lastShown: [String] = []
-    private var gender: Gender { Gender(rawValue: KLog.defaults.string(forKey: "gender") ?? "") ?? .none }
+    private var gender: Gender { Self.gender }
+
+    /// The gender for "я сделал / сделала": chosen in the settings, or (auto, the default) learned from what the
+    /// user writes after "я" — at least 3 such words and 3 times more of one gender than the other.
+    static var gender: Gender {
+        let d = KLog.defaults
+        switch genderMode {
+        case "masculine": return .masculine
+        case "feminine": return .feminine
+        case "none": return .none
+        default:
+            let m = d.integer(forKey: "selfMasc"), f = d.integer(forKey: "selfFem")
+            if m >= 3, m >= 3 * f { return .masculine }
+            if f >= 3, f >= 3 * m { return .feminine }
+            return .none
+        }
+    }
+    /// "auto" / "masculine" / "feminine" / "none"; an older explicit choice of gender is kept.
+    static var genderMode: String {
+        let d = KLog.defaults
+        if let m = d.string(forKey: "genderMode") { return m }
+        let old = d.string(forKey: "gender") ?? ""
+        return old == "masculine" || old == "feminine" ? old : "auto"
+    }
+
+    /// Counts the gender of a word the user wrote about themselves ("я тоже не почувствовал").
+    private func learnGender(_ before: String) {
+        guard lang == .ru, let g = Suggester.main.selfGender(before) else { return }
+        let key = g == .masculine ? "selfMasc" : "selfFem"
+        KLog.defaults.set(KLog.defaults.integer(forKey: key) + 1, forKey: key)
+        KLog.write("self gender +\(g.rawValue)")
+    }
 
     private let work = DispatchQueue(label: "suggest", qos: .userInitiated)
     private let latest = Latest()
@@ -1224,6 +1256,7 @@ final class KeyboardView: UIView {
         let ctxNow = (proxy?.documentContextBeforeInput ?? "")
         let ws = NGrams.sentenceWords(ctxNow)
         for i in max(1, ws.count - s.split(separator: " ").count + 1)...max(1, ws.count) { NGrams.shared.learn(Array(ws.prefix(i))) }
+        learnGender(String(ctxNow.dropLast()))
         lastWasSpace = true
         if shift == .once { shift = .off; shiftIsAuto = false; refreshTitles() }
         autoShift()
@@ -1468,11 +1501,18 @@ final class SettingsPanel: UIView {
         backgroundColor = .systemGroupedBackground
         let d = KLog.defaults
 
+        let learned: [Gender: String] = [.masculine: "пошёл", .feminine: "пошла", .none: "пока не ясно"]
         let gTitle = label("Подсказки о себе")
-        let seg = UISegmentedControl(items: ["пошёл", "пошла", "не учитывать"])
-        let order: [Gender] = [.masculine, .feminine, .none]
-        seg.selectedSegmentIndex = order.firstIndex(of: Gender(rawValue: d.string(forKey: "gender") ?? "") ?? .none) ?? 2
-        seg.addAction(UIAction { _ in d.set(order[seg.selectedSegmentIndex].rawValue, forKey: "gender") }, for: .valueChanged)
+        let seg = UISegmentedControl(items: ["авто", "пошёл", "пошла", "не учитывать"])
+        let order = ["auto", "masculine", "feminine", "none"]
+        func title() {
+            gTitle.text = order[seg.selectedSegmentIndex] == "auto"
+                ? "Подсказки о себе (по тому, как вы пишете: \(learned[KeyboardView.gender] ?? ""))" : "Подсказки о себе"
+        }
+        seg.selectedSegmentIndex = order.firstIndex(of: KeyboardView.genderMode) ?? 0
+        seg.addAction(UIAction { _ in d.set(order[seg.selectedSegmentIndex], forKey: "genderMode"); title() }, for: .valueChanged)
+        title()
+        gTitle.numberOfLines = 2
 
         let vib = row("Вибрация при нажатии", on: d.object(forKey: "haptics") as? Bool ?? true) { d.set($0, forKey: "haptics") }
         let note = label(fullAccess ? "" : "Для вибрации: Настройки → Основные → Клавиатура → Клавиатуры → ExoKey → Полный доступ")

@@ -253,6 +253,24 @@ final class Suggester {
         return p.contains(subj) ? 1 : -1
     }
 
+    /// "я … сделал" / "я … сделала": the gender the user writes about themselves in, from the word just finished
+    /// (`before` ends with it). Only past-tense verbs whose other-gender form exists, and only with "я" as the subject.
+    func selfGender(_ before: String) -> Gender? {
+        let t = before.lowercased()
+        let w = String(t.reversed().prefix { $0.isLetter }.reversed())
+        guard w.count >= 3, subject(String(t.dropLast(w.count))) == "я", let d = dict(.ru) else { return nil }
+        let k = norm(w, .ru)
+        // a verb has the plural past form too ("сделал" → "сделали"; "стол" → "стола" is a noun)
+        // (a real form, not dictionary noise: "столи" is 2000 times rarer than "стол")
+        let fk = d.freq(k)
+        func plural(_ stem: String, _ refl: Bool) -> Bool { d.freq(stem + (refl ? "ись" : "и")) * 50 >= fk }
+        if k.hasSuffix("лся"), genderForm(k, .feminine, d) != nil, plural(String(k.dropLast(2)), true) { return .masculine }
+        if k.hasSuffix("л"), genderForm(k, .feminine, d) != nil, plural(k, false) { return .masculine }
+        if k.hasSuffix("лась"), genderForm(k, .masculine, d) != nil, plural(String(k.dropLast(3)), true) { return .feminine }
+        if k.hasSuffix("ла"), genderForm(k, .masculine, d) != nil, plural(String(k.dropLast(1)), false) { return .feminine }
+        return nil
+    }
+
     /// The same word in the user's grammatical gender (past tense and short adjectives), only if the dictionary knows it.
     private func genderForm(_ w: String, _ g: Gender, _ d: WordDictionary) -> String? {
         let f0 = d.freq(w)
