@@ -189,7 +189,7 @@ final class Suggester {
         var seen = Set<String>()
         var out = cands.map(\.w).filter { seen.insert($0).inserted }
         out.removeAll { $0 == key }       // the typed word itself isn't a suggestion
-        return Array(out.prefix(3))
+        return Array(out.prefix(SuggestionBar.slots))
     }
 
     private static let alphabet: [KeyboardLang: [Character]] = [

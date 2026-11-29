@@ -987,7 +987,7 @@ final class KeyboardView: UIView {
             // the user's own habits first, then the built-in base of common pairs ("доброе" → "утро")
             let mine = NGrams.shared.predict(after: words, limit: 6).filter { knownWord($0) }
             let common = words.isEmpty ? [] : NGramBase.predict(after: words).filter { w in !mine.contains(w) && knownWord(w) }
-            var next = Array((mine + common).prefix(3)).map { w in
+            var next = Array((mine + common).prefix(SuggestionBar.slots)).map { w in
                 People.shared.names.first { $0.lowercased() == w } ?? w }.map { Self.matchCase($0, ctx.trimmingCharacters(in: .whitespaces).last.map { ".!?".contains($0) } == true ? "A" : "a") }
             if let ph = NGrams.shared.phrase(after: words), let first = next.first, ph.hasPrefix(first.lowercased() + " "),
                ph.split(separator: " ").allSatisfy({ knownWord(String($0)) }) {
@@ -1057,8 +1057,8 @@ final class KeyboardView: UIView {
             // typed in lower case: a name only after 3 letters and last ("та" is "так", not "ТАС")
             let names = nameSlips + (capital || word.count >= 3 ? nameHits.filter(offer) : [])
             if let n = names.first(where: { n in !out.contains { $0.lowercased() == n.lowercased() } }) {
-                if capital || !nameSlips.isEmpty { out.insert(n, at: 0) } else if out.count < 3 { out.append(n) } else { out[2] = n }
-                out = Array(out.prefix(3))
+                if capital || !nameSlips.isEmpty { out.insert(n, at: 0) } else if out.count < 3 { out.append(n) } else { out.insert(n, at: 2) }
+                out = Array(out.prefix(SuggestionBar.slots))
                 KLog.write("name for «\(word)» → \(n)")
             }
             // what space would do with this word: worked out here, never on the key press itself
@@ -1087,7 +1087,7 @@ final class KeyboardView: UIView {
                 if let c = common.first(where: { $0.count > typed.count && $0.hasPrefix(typed) }),
                    !out.contains(where: { $0.lowercased().replacingOccurrences(of: "ё", with: "е") == c }) {
                     let shown = word.first?.isUppercase == true ? c.prefix(1).uppercased() + c.dropFirst() : c
-                    out = Array(([shown] + out).prefix(3))
+                    out = Array(([shown] + out).prefix(SuggestionBar.slots))
                 }
                 let habit = out.map { w -> Int in
                     let l = w.lowercased()
@@ -1336,10 +1336,15 @@ final class AltPopup: UIView {
     }
 }
 
-/// Word suggestions above the keys: the best one in the middle, tap to insert.
+/// Word suggestions above the keys: the best one in the middle, tap to insert. Up to 6: more than 3 go in two
+/// rows of smaller text in the same height.
 final class SuggestionBar: UIView {
+    static let slots = 6
     static let bold = UIFont.systemFont(ofSize: 17, weight: .semibold)
     static let regular = UIFont.systemFont(ofSize: 17)
+    static let smallBold = UIFont.systemFont(ofSize: 15, weight: .semibold)
+    static let small = UIFont.systemFont(ofSize: 15)
+    private var twoRows = false
     var onPick: ((String) -> Void)?
     var onChip: (() -> Void)?
     /// "↩ fix" for the previous word, shown in the left slot.
@@ -1354,10 +1359,14 @@ final class SuggestionBar: UIView {
 
     init() {
         super.init(frame: .zero)
-        for _ in 0..<3 {
+        for _ in 0..<Self.slots {
             let b = UIButton(type: .system)
             b.titleLabel?.font = .systemFont(ofSize: 17)
-            b.titleLabel?.lineBreakMode = .byTruncatingTail
+            // long words that start alike ("почувствовали / почувствовал / почувствовать"): shrink first,
+            // then cut in the middle so the ending — the part that differs — stays visible
+            b.titleLabel?.adjustsFontSizeToFitWidth = true
+            b.titleLabel?.minimumScaleFactor = 0.7
+            b.titleLabel?.lineBreakMode = .byTruncatingMiddle
             b.setTitleColor(.label, for: .normal)
             b.addAction(UIAction { [weak self, weak b] _ in
                 guard let self, let b, let t = b.title(for: .normal), !t.isEmpty else { return }
@@ -1378,7 +1387,7 @@ final class SuggestionBar: UIView {
         gear.tintColor = .secondaryLabel
         gear.addAction(UIAction { [weak self] _ in self?.onSettings?() }, for: .touchUpInside)
         addSubview(gear)
-        for _ in 0..<2 {
+        for _ in 0..<4 {
             let d = UIView()
             d.backgroundColor = .separator
             addSubview(d)
@@ -1394,9 +1403,20 @@ final class SuggestionBar: UIView {
         let y = ph, h = bounds.height - ph
         gear.frame = CGRect(x: 0, y: y, width: g, height: h)
         let w = (bounds.width - 2 * g) / 3
-        for (i, b) in buttons.enumerated() { b.frame = CGRect(x: g + CGFloat(i) * w, y: y, width: w, height: h).insetBy(dx: 4, dy: 0) }
-        for (i, d) in dividers.enumerated() { d.frame = CGRect(x: g + CGFloat(i + 1) * w, y: y + 10, width: 1, height: h - 20) }
-        if wide { buttons[1].frame = CGRect(x: g, y: y, width: bounds.width - 2 * g, height: h) }
+        let rows: CGFloat = twoRows ? 2 : 1, rh = h / rows
+        for (i, b) in buttons.enumerated() {
+            let r = CGFloat(i / 3), c = CGFloat(i % 3)
+            b.isHidden = !twoRows && i >= 3
+            b.frame = CGRect(x: g + c * w, y: y + r * rh, width: w, height: rh).insetBy(dx: 3, dy: 0)
+        }
+        for (i, d) in dividers.enumerated() {
+            let r = CGFloat(i / 2), c = CGFloat(i % 2 + 1)
+            d.frame = CGRect(x: g + c * w, y: y + r * rh + rh * 0.25, width: 1, height: rh * 0.5)
+        }
+        if wide {
+            buttons[1].frame = CGRect(x: g, y: y, width: bounds.width - 2 * g, height: h)
+            buttons.enumerated().forEach { $0.element.isHidden = $0.offset != 1 }
+        }
     }
 
     private(set) var phraseText = ""
@@ -1414,11 +1434,13 @@ final class SuggestionBar: UIView {
     }
     private var wide = false
 
-    /// Order on screen: second, best, third.
+    /// Order on screen: second, best, third; below them fourth, fifth, sixth.
     func show(_ items: [String], typed: String) {
         if wide { wide = false; setNeedsLayout() }
         lastItems = items
-        let slots = [1, 0, 2]
+        let two = items.count > 3
+        if two != twoRows { twoRows = two; setNeedsLayout() }
+        let slots = [1, 0, 2, 3, 4, 5]
         for (pos, b) in buttons.enumerated() {
             let i = slots[pos]
             var t = items.indices.contains(i) ? items[i] : ""
@@ -1426,10 +1448,10 @@ final class SuggestionBar: UIView {
             let color: UIColor = pos == 0 && chip != nil ? .systemOrange : .label
             if b.titleColor(for: .normal) != color { b.setTitleColor(color, for: .normal) }
             if b.title(for: .normal) ?? "" != t { b.setTitle(t, for: .normal) }
-            let f = i == 0 ? Self.bold : Self.regular
+            let f = i == 0 ? (two ? Self.smallBold : Self.bold) : (two ? Self.small : Self.regular)
             if b.titleLabel?.font != f { b.titleLabel?.font = f }
         }
-        dividers.forEach { $0.isHidden = items.count < 2 }
+        for (i, d) in dividers.enumerated() { d.isHidden = i < 2 ? items.count < 2 : items.count < 5 }
     }
 }
 
