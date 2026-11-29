@@ -1150,10 +1150,17 @@ final class KeyboardView: UIView {
                     let shown = word.first?.isUppercase == true ? c.prefix(1).uppercased() + c.dropFirst() : c
                     out = Array(([shown] + out).prefix(SuggestionBar.slots))
                 }
+                // the user's own frequent words go first ("прив" → "привет", "здр" → "здравствуйте")
+                for m in NGrams.shared.frequent(startingWith: word.lowercased()).reversed() where self.knownWord(m)
+                    && !out.contains(where: { $0.lowercased() == m }) {
+                    out.insert(Self.matchCase(m, word), at: 0)
+                }
+                out = Array(out.prefix(SuggestionBar.slots))
                 let habit = out.map { w -> Int in
                     let l = w.lowercased()
                     let base = common.firstIndex(of: l.replacingOccurrences(of: "ё", with: "е")).map { 6 - min($0, 5) } ?? 0
-                    return NGrams.shared.count(of: l, after: prev) * 10 + base
+                    let mine = NGrams.shared.count(of: l)
+                    return NGrams.shared.count(of: l, after: prev) * 10 + (mine >= 3 ? mine : 0) + base
                 }
                 if habit.contains(where: { $0 > 0 }) {
                     out = zip(out, habit).enumerated().sorted { ($0.element.1, -$0.offset) > ($1.element.1, -$1.offset) }.map { $0.element.0 }

@@ -7,6 +7,12 @@ final class NGrams {
 
     /// "w1" → next → count, "w1 w2" → next → count (lower case)
     private var next: [String: [String: Int]] = [:]
+    /// How often the user wrote each word at all ("привет", "здравствуйте"), stored in `next` under this key.
+    private static let wordsKey = "\u{1}words"
+    private var words: [String: Int] {
+        get { next[Self.wordsKey] ?? [:] }
+        set { next[Self.wordsKey] = newValue }
+    }
     private var dirty = false
     private let saveQueue = DispatchQueue(label: "ngrams-save", qos: .utility)
     private static let maxContexts = 30_000
@@ -17,6 +23,12 @@ final class NGrams {
     private init() {
         if let u = url, let d = try? Data(contentsOf: u), let m = try? JSONDecoder().decode([String: [String: Int]].self, from: d) {
             next = m
+        }
+        // older files: the word counts start from the pairs already learned
+        if next[Self.wordsKey] == nil {
+            var w: [String: Int] = [:]
+            for (ctx, m) in next where !ctx.contains(" ") { for (k, c) in m { w[k, default: 0] += c } }
+            next[Self.wordsKey] = w
         }
     }
 
@@ -32,6 +44,7 @@ final class NGrams {
         let n = words.count
         if n >= 2 { bump(words[n - 2], w) }
         if n >= 3 { bump(words[n - 3] + " " + words[n - 2], w) }
+        self.words[w, default: 0] += 1          // the first word of a sentence too ("Привет")
         dirty = true
         scheduleSave()
     }
@@ -39,7 +52,7 @@ final class NGrams {
     private func bump(_ ctx: String, _ w: String) {
         if next[ctx] == nil, next.count >= Self.maxContexts {
             // forget the contexts seen least
-            let weakest = next.min { $0.value.values.reduce(0, +) < $1.value.values.reduce(0, +) }?.key
+            let weakest = next.filter { $0.key != Self.wordsKey }.min { $0.value.values.reduce(0, +) < $1.value.values.reduce(0, +) }?.key
             if let k = weakest { next[k] = nil }
         }
         next[ctx, default: [:]][w, default: 0] += 1
@@ -78,6 +91,16 @@ final class NGrams {
         if n >= 1 { c += next[words[n - 1]]?[w] ?? 0 }
         if n >= 2 { c += 3 * (next[words[n - 2] + " " + words[n - 1]]?[w] ?? 0) }
         return c
+    }
+
+    /// How many times the user wrote this word.
+    func count(of w: String) -> Int { next[Self.wordsKey]?[w] ?? 0 }
+
+    /// The user's own frequent words that start like the typed text, most written first (written 3+ times).
+    func frequent(startingWith prefix: String, limit: Int = 3) -> [String] {
+        guard !prefix.isEmpty, let m = next[Self.wordsKey] else { return [] }
+        return m.filter { $0.value >= 3 && $0.key.count > prefix.count && $0.key.hasPrefix(prefix) }
+            .sorted { $0.value > $1.value }.prefix(limit).map(\.key)
     }
 
     private var saveScheduled = false
