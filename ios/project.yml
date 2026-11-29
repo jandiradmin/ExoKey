@@ -27,9 +27,10 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: ExoKey
+        ITSAppUsesNonExemptEncryption: false
         NSContactsUsageDescription: ExoKey подсказывает имена и e-mail ваших контактов при наборе. Данные остаются на iPhone.
         UILaunchScreen: {}
-        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.jandiradmin.exokeymobile

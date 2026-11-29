@@ -173,18 +173,14 @@ final class Suggester {
         // rare look-alikes and dictionary noise ("сегодн") next to a frequent word
         let top = cands.map(\.f).max() ?? 0
         cands.removeAll { $0.f * 200 < top }
-        if lang == .ru, aboutMyself(before) {
-            if gender != .none {
+        // the ending agrees with the subject of the clause: "я не почув" → почувствовал / почувствую, not
+        // почувствуешь / почувствуй; "мы" → почувствовали / почувствуем
+        if lang == .ru, let subj = subject(before) {
+            if subj == "я" || subj == "ты", gender != .none {
                 cands = cands.map { c in genderForm(c.w, gender, d).map { ($0, c.f) } ?? c }
-                // a form that agrees with me ("я сделал") fits better than the infinitive or an adjective
-                let opposite: Gender = gender == .masculine ? .feminine : .masculine
-                let mine = cands.filter { genderForm($0.w, opposite, d) != nil }
-                cands = mine + cands.filter { c in !mine.contains { $0.w == c.w } }
             }
-            // "я пошли / я пошло" isn't Russian: plural and neuter past tense go last
-            let pairs = [("ли", "л"), ("ло", "л"), ("лись", "лся"), ("лось", "лся")]
-            let others = cands.filter { c in pairs.contains { c.w.hasSuffix($0.0) && d.freq(String(c.w.dropLast($0.0.count)) + $0.1) > 0 } }
-            cands = cands.filter { c in !others.contains { $0.w == c.w } } + others
+            let fit = Dictionary(cands.map { ($0.w, agreement($0.w, subj, d)) }, uniquingKeysWith: { a, _ in a })
+            cands = cands.enumerated().sorted { (fit[$0.element.w] ?? 0, -$0.offset) > (fit[$1.element.w] ?? 0, -$1.offset) }.map(\.element)
         }
         var seen = Set<String>()
         var out = cands.map(\.w).filter { seen.insert($0).inserted }
@@ -220,10 +216,41 @@ final class Suggester {
     }
 
     /// The sentence part before the word speaks about "я": one of its last three words.
-    private func aboutMyself(_ before: String) -> Bool {
+    private static let pronouns: Set<String> = ["я", "ты", "он", "она", "оно", "мы", "вы", "они"]
+
+    /// The personal pronoun that is the subject of the clause being typed (among its last 4 words), if any.
+    private func subject(_ before: String) -> String? {
         let clause = before.split(omittingEmptySubsequences: false, whereSeparator: { ".!?\n,;:".contains($0) }).last ?? ""
-        let words = clause.lowercased().split(whereSeparator: { !$0.isLetter && $0 != "-" }).suffix(3)
-        return words.contains("я")
+        let words = clause.lowercased().split(whereSeparator: { !$0.isLetter && $0 != "-" }).suffix(4).map(String.init)
+        return words.last { Self.pronouns.contains($0) }
+    }
+
+    /// Does this word form agree with the subject? 1 — yes (a verb form of that person), -1 — a verb form of
+    /// another person (or an imperative), 0 — not a personal verb form (infinitive, noun, adjective…).
+    /// The form is told by its ending, checked against a sibling form in the dictionary ("почувствует" is a verb
+    /// because "почувствуешь" exists; "совет" is not).
+    private func agreement(_ w: String, _ subj: String, _ d: WordDictionary) -> Int {
+        var s = w, refl: [String] = [""]
+        if w.hasSuffix("ся") || w.hasSuffix("сь") { s = String(w.dropLast(2)); refl = ["ся", "сь"] }
+        func has(_ x: String) -> Bool { refl.contains { d.freq(x + $0) > 0 } }
+        func cut(_ k: Int) -> String { String(s.dropLast(k)) }
+        func verb(_ stem: String) -> Bool { ["ешь", "ишь", "ёшь"].contains { has(stem + $0) } }
+        func ends(_ e: [String]) -> Bool { e.contains { s.hasSuffix($0) } }
+        var persons: Set<String>? = nil
+        if s.hasSuffix("ли"), has(cut(1)) { persons = ["мы", "вы", "они"] }
+        else if s.hasSuffix("ла"), has(cut(1)) { persons = ["я", "ты", "она"] }
+        else if s.hasSuffix("ло"), has(cut(1)) { persons = ["оно"] }
+        else if s.hasSuffix("л"), has(s + "а") { persons = ["я", "ты", "он"] }
+        else if ends(["ешь", "ишь", "ёшь"]) { persons = ["ты"] }
+        else if ends(["ете", "ите", "ёте"]), verb(cut(3)) { persons = ["вы"] }
+        else if ends(["ет", "ит", "ёт"]), verb(cut(2)) { persons = ["он", "она", "оно"] }
+        else if ends(["ем", "им", "ём"]), verb(cut(2)) { persons = ["мы"] }
+        else if ends(["ют", "ут", "ят", "ат"]), verb(cut(2)) { persons = ["они"] }
+        else if ends(["ю", "у"]), verb(cut(1)) { persons = ["я"] }
+        else if s.hasSuffix("йте"), has(cut(2)) { persons = [] }                  // imperative: почувствуйте
+        else if s.hasSuffix("й"), has(s + "те") { persons = [] }                  // почувствуй
+        guard let p = persons else { return 0 }
+        return p.contains(subj) ? 1 : -1
     }
 
     /// The same word in the user's grammatical gender (past tense and short adjectives), only if the dictionary knows it.

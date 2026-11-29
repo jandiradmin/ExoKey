@@ -1438,9 +1438,11 @@ final class SuggestionBar: UIView {
     func show(_ items: [String], typed: String) {
         if wide { wide = false; setNeedsLayout() }
         lastItems = items
-        let two = items.count > 3
+        // the "↩ fix" chip takes the left slot of its own and pushes the words on, never hides one
+        let total = items.count + (chip == nil ? 0 : 1)
+        let two = total > 3
         if two != twoRows { twoRows = two; setNeedsLayout() }
-        let slots = [1, 0, 2, 3, 4, 5]
+        let slots = chip == nil ? [1, 0, 2, 3, 4, 5] : [-1, 0, 1, 2, 3, 4]
         for (pos, b) in buttons.enumerated() {
             let i = slots[pos]
             var t = items.indices.contains(i) ? items[i] : ""
@@ -1451,7 +1453,7 @@ final class SuggestionBar: UIView {
             let f = i == 0 ? (two ? Self.smallBold : Self.bold) : (two ? Self.small : Self.regular)
             if b.titleLabel?.font != f { b.titleLabel?.font = f }
         }
-        for (i, d) in dividers.enumerated() { d.isHidden = i < 2 ? items.count < 2 : items.count < 5 }
+        for (i, d) in dividers.enumerated() { d.isHidden = i < 2 ? total < 2 : total < 5 }
     }
 }
 
