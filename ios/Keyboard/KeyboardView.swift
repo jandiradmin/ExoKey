@@ -685,7 +685,7 @@ final class KeyboardView: UIView {
            last == " " || last.isLetter || last.isNumber {
             justPicked = false
             let sentence = before.hasSuffix(" ") ? String(before.dropLast()) : before
-            let mark = Self.endMark(sentence)
+            let mark = SentenceEnd.mark(sentence)
             proxy?.deleteBackward()
             proxy?.insertText(mark)
             lastWasSpace = false
@@ -730,7 +730,7 @@ final class KeyboardView: UIView {
         let after: String
         // double space → ". " after a word, "? " when the sentence is a question ("где ты сейчас")
         if lastWasSpace, before.hasSuffix(" "), let c = before.dropLast().last, c.isLetter || c.isNumber {
-            let mark = Self.endMark(String(before.dropLast()))
+            let mark = SentenceEnd.mark(String(before.dropLast()))
             proxy?.deleteBackward()
             proxy?.insertText(mark)
             after = before.dropLast() + mark
@@ -804,78 +804,6 @@ final class KeyboardView: UIView {
     /// Replaces the word somewhere before the cursor and puts the cursor back where it was.
     /// Learns the word just finished after the ones before it — only a real word, a contact name or a word the
     /// user kept: a typo ("галости") is not a habit.
-    // words a question starts with (ru, uk, en)
-    private static let questionStarts: Set<String> = [
-        "кто", "что", "где", "когда", "куда", "откуда", "почему", "зачем", "отчего", "как", "какой", "какая", "какое",
-        "какие", "каков", "сколько", "чей", "чья", "чьё", "чье", "чьи", "который", "которая", "которое", "разве", "неужели",
-        "хто", "що", "де", "коли", "куди", "звідки", "чому", "навіщо", "як", "який", "яка", "яке", "які", "скільки",
-        "чий", "чия", "чиє", "чиї", "котрий", "хіба", "невже", "чи",
-        "who", "what", "where", "when", "why", "how", "which", "whose", "whom",
-        "do", "does", "did", "is", "are", "am", "was", "were", "can", "could", "will", "would", "should", "shall", "may",
-        "have", "has",
-    ]
-    /// "когда приду, позвоню" / "when I come, I'll call" / "как только…" are not questions
-    private static let clauseStarts: Set<String> = ["когда", "коли", "when", "как", "як", "если", "якщо", "if"]
-
-    /// Words a question may start with before the question word: "А как прошло", "Ну что", "И где он"
-    /// ("так" is not one: "так что я пошёл" is not a question).
-    private static let leadIns: Set<String> = ["а", "и", "но", "ну", "кстати", "слушай", "скажи", "скажите",
-                                               "і", "й", "але", "до", "речі", "слухай", "and", "but", "oh", "so"]
-
-    /// Greetings, thanks, wishes: the sentence ends with "!" ("Привет!", "Добрый день, Саша!", "Спасибо большое!").
-    private static let exclaims: [[String]] = [
-        ["привет"], ["приветик"], ["здравствуй"], ["здравствуйте"], ["добрый", "день"], ["добрый", "вечер"],
-        ["доброе", "утро"], ["доброй", "ночи"], ["спокойной", "ночи"], ["хорошего", "дня"], ["хорошего", "вечера"],
-        ["с", "днём", "рождения"], ["с", "днем", "рождения"], ["поздравляю"], ["спасибо"], ["благодарю"], ["ура"],
-        ["удачи"], ["до", "встречи"], ["до", "свидания"], ["всего", "доброго"], ["всего", "хорошего"],
-        ["всего", "наилучшего"], ["будьте", "здоровы"], ["будь", "здоров"], ["с", "праздником"],
-        ["с", "новым", "годом"], ["отлично"], ["супер"], ["класс"],
-        ["привіт"], ["вітаю"], ["добрий", "день"], ["добрий", "вечір"], ["доброго", "ранку"], ["добраніч"],
-        ["на", "добраніч"], ["дякую"], ["щиро", "дякую"], ["до", "побачення"], ["з", "днем", "народження"],
-        ["зі", "святом"], ["з", "новим", "роком"], ["гарного", "дня"], ["бажаю"],
-        ["hi"], ["hello"], ["hey"], ["good", "morning"], ["good", "evening"], ["good", "night"], ["thanks"],
-        ["thank", "you"], ["congratulations"], ["happy", "birthday"], ["happy", "new", "year"], ["great"], ["awesome"],
-    ]
-    /// Said alone only: "Пока!" but "пока я дома".
-    private static let exclaimsAlone: Set<String> = ["пока", "бувай", "bye", "ок", "ok"]
-
-    /// What double space ends the sentence with: "? " for a question, "! " for a greeting, else ". ".
-    static func endMark(_ before: String) -> String {
-        if isQuestion(before) { return "? " }
-        let sentence = before.split(omittingEmptySubsequences: false, whereSeparator: { ".!?…\n".contains($0) }).last ?? ""
-        let ws = NGrams.sentenceWords(String(sentence))
-        if ws.count == 1, exclaimsAlone.contains(ws[0]) { return "! " }
-        // the greeting itself and at most two more words: a name ("Привет, Саша"), "спасибо за помощь"
-        if exclaims.contains(where: { g in ws.count >= g.count && ws.count <= g.count + 2 && Array(ws.prefix(g.count)) == g }) {
-            return "! "
-        }
-        return ". "
-    }
-
-    /// Is the sentence being typed a question: starts with a question word (after "а", "ну"…), or has the particle
-    /// "ли" ("знаешь ли ты", "можно ли")?
-    static func isQuestion(_ before: String) -> Bool {
-        let sentence = before.split(omittingEmptySubsequences: false, whereSeparator: { ".!?…\n".contains($0) }).last ?? ""
-        var ws = NGrams.sentenceWords(String(sentence))
-        // a greeting first: the question is what follows ("Привет, как дела", "Саша привет как ты")
-        if let g = exclaims.first(where: { g in ws.count > g.count && Array(ws.prefix(g.count)) == g }) {
-            let parts = sentence.split(separator: ",", omittingEmptySubsequences: false)
-            if parts.count >= 2, NGrams.sentenceWords(String(parts[0])).count <= g.count + 2 {
-                return isQuestion(parts.dropFirst().joined(separator: ","))
-            }
-            ws.removeFirst(g.count)
-        }
-        if ws.dropFirst().contains("ли") { return true }
-        // "А ты завтра придёшь", "А вы" — asking back
-        if ws.count >= 2, ws[0] == "а", ["ты", "вы", "you"].contains(ws[1]) { return true }
-        while ws.count > 1, leadIns.contains(ws[0]) { ws.removeFirst() }
-        guard let first = ws.first else { return false }
-        guard questionStarts.contains(first) else { return false }
-        if clauseStarts.contains(first), sentence.contains(",") { return false }
-        if ws.count >= 2, first == "как" || first == "як", ws[1] == "только" || ws[1] == "тільки" { return false }
-        return true
-    }
-
     private func learnLastWord(_ before: String) {
         let ws = NGrams.sentenceWords(before)
         guard let w = ws.last, knownWord(w) else { return }
