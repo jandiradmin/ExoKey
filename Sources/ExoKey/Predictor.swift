@@ -61,7 +61,7 @@ final class Predictor {
 
     // MARK: Availability
 
-    private var available: Bool {
+    var available: Bool {
         let s = Settings.shared
         guard s.aiEnabled, !Engine.shared.excludedApp, !IsSecureEventInputEnabled(), !FieldGuard.focusedIsSensitive() else { return false }
         if let id = NSWorkspace.shared.frontmostApplication?.bundleIdentifier, s.isAIExcluded(id) { return false }
@@ -79,6 +79,7 @@ final class Predictor {
     var recentTypedTail: String { recentTyped }
 
     func keyTyped(code: Int64, typed: String?) {
+        Subtitle.shared.keyTyped(code: code)
         if let t = typed, t.count == 1 { recentTyped = String((recentTyped + t).suffix(40)) }
         else if code == 51 { if !recentTyped.isEmpty { recentTyped.removeLast() } }
         else if code >= 0 { recentTyped = "" }
@@ -301,6 +302,60 @@ final class Predictor {
         .union(CharacterSet(charactersIn: "\u{200B}\u{200C}\u{200D}\u{2060}\u{FEFF}\u{FFFC}\u{00A0}"))
         .union(CharacterSet(charactersIn: "\"')]}»”’›_.,;:!?…"))
 
+    /// Terminals: the whole screen is one text area, and TUI prompts (Claude Code, Codex) draw boxes around the input.
+    static let terminals: Set<String> = ["com.googlecode.iterm2", "com.apple.Terminal", "dev.warp.Warp-Stable",
+                                         "com.mitchellh.ghostty", "net.kovidgoyal.kitty", "org.alacritty", "com.github.wez.wezterm"]
+    /// Box drawing and block characters (U+2500–U+259F): frames, not text.
+    private static let boxChars = CharacterSet(charactersIn: UnicodeScalar(0x2500)!...UnicodeScalar(0x259F)!)
+    private static func isFrame(_ line: Substring) -> Bool {
+        let t = line.unicodeScalars.filter { !CharacterSet.whitespaces.contains($0) }
+        return t.count >= 3 && t.allSatisfy { boxChars.contains($0) }
+    }
+
+    /// The caret of a TUI prompt is reported on the frame line under the input ("────…"): the real end of the
+    /// typed text is the end of the line above, without its trailing spaces and side frame ("│").
+    private static func terminalCaret(_ ns: NSString, _ loc: Int) -> Int {
+        let rest = ns.substring(from: loc).split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false).first ?? ""
+        guard rest.isEmpty || isFrame(rest) else { return loc }
+        var i = loc
+        if i > 0, ns.character(at: i - 1) == 10 { i -= 1 }          // the newline before the frame line
+        let skip = CharacterSet.whitespaces.union(boxChars)
+        while i > 0, let u = UnicodeScalar(ns.character(at: i - 1)), skip.contains(u) { i -= 1 }
+        return i
+    }
+
+    /// For a terminal: the screen above the prompt without frames (context), then the prompt being typed.
+    private static func terminalText(_ before: String) -> String {
+        var lines = before.split(separator: "\n", omittingEmptySubsequences: false)
+        // the prompt: the lines after the last frame line
+        let top = lines.lastIndex { isFrame($0) }
+        let promptLines = top.map { Array(lines[($0 + 1)...]) } ?? Array(lines.suffix(1))
+        if let t = top { lines = Array(lines[..<t]) } else { lines.removeLast() }
+        func clean(_ l: Substring) -> String {
+            var t = String(l.unicodeScalars.filter { !boxChars.contains($0) }.map(Character.init))
+            t = t.trimmingCharacters(in: .whitespaces)
+            for marker in ["> ", "❯ ", "› "] where t.hasPrefix(marker) { t = String(t.dropFirst(marker.count)) }
+            return t
+        }
+        let screen = lines.filter { !isFrame($0) }.map(clean).filter { !$0.isEmpty }.joined(separator: "\n")
+        let prompt = promptLines.map(clean).joined(separator: " ")
+        lastPromptLines = promptLines.filter { !clean($0).isEmpty }.count
+        // keep the space typed last: the model continues after it
+        let tail = before.hasSuffix(" ") && !prompt.hasSuffix(" ") ? " " : ""
+        return String(screen.suffix(1500)) + "\n\n" + prompt + tail
+    }
+
+    /// Lines of the last terminal prompt read: a wrapped prompt is joined with guessed spaces (not exact text).
+    private static var lastPromptLines = 0
+
+    /// Text before the caret and the caret's box (AX, top-left origin) for the translation line.
+    /// `inexact`: the text is not character-for-character what is in the field (a wrapped terminal prompt).
+    func caretContext() -> (text: String, anchor: CGRect, inexact: Bool)? {
+        Self.lastPromptLines = 0
+        guard let c = readContext() else { return nil }
+        return (c.text, c.anchor, Self.lastPromptLines > 1)
+    }
+
     private static func rect(_ v: CFTypeRef?) -> CGRect? {
         guard let v = v, CFGetTypeID(v) == AXValueGetTypeID() else { return nil }
         var r = CGRect.zero
@@ -310,18 +365,16 @@ final class Predictor {
 
     private func readContext() -> Ctx? {
         enableAccessibility(for: NSWorkspace.shared.frontmostApplication)
-        let sys = AXUIElementCreateSystemWide()
-        AXUIElementSetMessagingTimeout(sys, 0.25)
-        var focused: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(sys, kAXFocusedUIElementAttribute as CFString, &focused) == .success,
-              let el = focused, CFGetTypeID(el) == AXUIElementGetTypeID() else { return fail("no-focus") }
-        let e = el as! AXUIElement
+        guard let e = AXFocus.element(timeout: 0.25) else { return fail("no-focus") }
         var sub: CFTypeRef?
         if AXUIElementCopyAttributeValue(e, kAXSubroleAttribute as CFString, &sub) == .success,
            (sub as? String) == (kAXSecureTextFieldSubrole as String) { return nil }
         var val: CFTypeRef?
         guard AXUIElementCopyAttributeValue(e, kAXValueAttribute as CFString, &val) == .success,
-              let full = val as? String else { return fail("no-value") }
+              let raw = val as? String else { return fail("no-value") }
+        // iTerm2 reports empty screen cells as NUL: they are spaces (same length, so the caret stays right);
+        // left in, the model learned to answer with NULs instead of spaces and the terminal showed none
+        let full = raw.replacingOccurrences(of: "\u{0}", with: " ")
         let ns = full as NSString
         var range = CFRange(location: ns.length, length: 0)
         var rangeRef: CFTypeRef?
@@ -333,8 +386,12 @@ final class Predictor {
         var loc = min(max(0, range.location), ns.length)
         // some Electron editors report the caret at 0 — assume typing at the end
         if loc == 0, ns.length > 0 { loc = ns.length }
+        let terminal = Self.terminals.contains(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "")
+        if terminal { loc = Self.terminalCaret(ns, loc) }
         var after = ns.substring(from: loc)
         var restOfLine = after.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false).first.map(String.init) ?? ""
+        // a terminal: the frame on the right of the prompt ("│") is not text after the caret
+        if terminal { restOfLine = String(restOfLine.unicodeScalars.filter { !Self.boxChars.contains($0) }.map(Character.init)) }
         if !restOfLine.unicodeScalars.allSatisfy({ Self.invisible.contains($0) }) {
             // Electron/Chromium editors sometimes report the caret a few characters off: find what was just typed
             let probe = String(recentTyped.suffix(12))
@@ -355,8 +412,9 @@ final class Predictor {
                 return fail("text-after-caret [\(kinds)] probe=\(fixed.location != NSNotFound) len=\(restOfLine.count) role=\(role as? String ?? "-") value=\(ns.length) caret=\(loc) typed=\(recentTyped.count)")
             }
         }
-        let start = max(0, loc - 2000)
-        let text = ns.substring(with: NSRange(location: start, length: loc - start))
+        let start = max(0, loc - (terminal ? 4000 : 2000))
+        var text = ns.substring(with: NSRange(location: start, length: loc - start))
+        if terminal { text = Self.terminalText(text) }
         lastFieldText = text
 
         // 1) bounds of the previous character / empty range
@@ -540,6 +598,10 @@ final class Predictor {
             win = String(win.suffix(2500)).trimmingCharacters(in: .whitespacesAndNewlines)
             if !win.isEmpty { head += labeled ? "Screen:\n" + win + "\n\n" : win + "\n" }
         }
+        // the latest copy: often what is about to be written about (an address, a name, a quote)
+        if let clip = ClipboardHistory.shared.latestForPrompt(), !field.contains(clip), !head.contains(clip) {
+            head += labeled ? "Clipboard:\n" + clip + "\n\n" : clip + "\n"
+        }
         if field.isEmpty { field = draft }
         // the early versions' plain format for the default (Instruct) model — the one users liked
         let prompt = head + (labeled ? "My message:\n" : "") + field
@@ -600,7 +662,7 @@ final class Predictor {
     private func contextCompletion(_ text: String, partial: String) -> String? {
         guard let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier else { return nil }
         let before = String(text.dropLast(partial.count))
-        let source = WindowContext.shared.context(for: pid).text + "\n" + String(before.suffix(3000))
+        let source = ClipboardHistory.shared.recentText() + "\n" + WindowContext.shared.context(for: pid).text + "\n" + String(before.suffix(3000))
         struct Tok { let w: String; let lw: String; let breakBefore: Bool }
         var toks: [Tok] = []
         var gap = ""
@@ -700,6 +762,7 @@ final class Predictor {
         let low = TextNorm.normalize(w, lang)
         guard low.count > 1 else { return true }
         if seen.contains(w.lowercased()) || seen.contains(low) { return true }
+        if ClipboardHistory.shared.contains(word: low) { return true }
         if (Engine.shared.dicts[lang]?.freq(low) ?? 0) > 0 { return true }
         for l in Lang.allCases where l != lang { if (Engine.shared.dicts[l]?.freq(low) ?? 0) > 0 { return true } }
         return UserStore.shared.count("uw:\(lang.rawValue):\(low)") > 0 || UserStore.shared.isWord(low, lang)

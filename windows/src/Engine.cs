@@ -38,6 +38,7 @@ sealed class Engine
     bool ShortPieceAfterErase => startedAfterErase && keys.Count < 4;
     IntPtr lastWindow;
     bool excludedApp;
+    string? lastApp;
 
     Engine()
     {
@@ -105,7 +106,9 @@ sealed class Engine
         if (fg != lastWindow)
         {
             lastWindow = fg;
-            excludedApp = Settings.ExcludedApps.Contains(Apps.NameOf(fg));
+            var app = Apps.NameOf(fg);
+            excludedApp = Settings.ExcludedApps.Contains(app);
+            if (app != lastApp) { lastApp = app; Log.Write($"window: {app}{(excludedApp ? " (excluded)" : "")}"); }
             Reset();
         }
         layouts.Poll();
@@ -238,10 +241,14 @@ sealed class Engine
         try
         {
             if (keys.Count == 0 || screenLang == null) { ResetWord(); last = null; return false; }
-            if (!disabled && !holdUntilSpace && !ShortPieceAfterErase && DecideFinal() is Lang target && FieldGuard.WaitSafe(40))
+            Lang? target = null;
+            string why = disabled ? "disabled" : holdUntilSpace ? "hold" : ShortPieceAfterErase ? "short piece after erase"
+                : (target = DecideFinal()) == null ? "no better layout" : !FieldGuard.WaitSafe(40) ? "field not checked / password" : "";
+            if (why != "") Log.Write($"word end len={keys.Count} {screenLang?.Code()}: {why}");
+            if (why == "" && target != null)
             {
-                Apply(target, excludingLast: false, manual: false);
-                Log.Write($"final fix len={keys.Count} -> {target.Code()}");
+                Apply(target.Value, excludingLast: false, manual: false);
+                Log.Write($"final fix len={keys.Count} -> {target.Value.Code()}");
                 if (kind == BoundaryKind.Symbol) Injector.Type(ch); else Injector.Press(vk, scan, extended);
                 swallowed = true;
             }

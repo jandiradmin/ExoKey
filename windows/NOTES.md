@@ -27,3 +27,6 @@ Not yet: typos, AI autocomplete, clipboard history, calculator, contacts, settin
 - `prlctl exec ... cmd /c start` keeps prlctl waiting forever — start apps with `explorer.exe <path>`.
 - The test clears Notepad with Ctrl+A + Delete (not Backspace: an erase + layout switch puts the next word on hold, by design).
 - Shift in replayed keys: VK_LSHIFT with a VK, not a bare scan code (scan-code Shift was ignored → "маша").
+
+- Windows 11 Notepad runs each tab in its own thread: the layout must be read from the thread of the focused window
+  (GetGUIThreadInfo → hwndFocus), not of the top-level window — that one kept the old layout and nothing was fixed.

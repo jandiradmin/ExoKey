@@ -1,0 +1,14 @@
+{
+  "pins" : [
+    {
+      "identity" : "exocalc",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/jandiradmin/ExoCalc.git",
+      "state" : {
+        "branch" : "main",
+        "revision" : "1612a4c371455fa34da3b453da0cdf4eb358e783"
+      }
+    }
+  ],
+  "version" : 2
+}

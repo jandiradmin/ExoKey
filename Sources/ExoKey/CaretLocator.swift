@@ -5,12 +5,7 @@ import ApplicationServices
 enum CaretLocator {
     static func caretRect() -> CGRect? {
         Predictor.shared.enableAccessibility(for: NSWorkspace.shared.frontmostApplication)
-        let sys = AXUIElementCreateSystemWide()
-        AXUIElementSetMessagingTimeout(sys, 0.3)   // heavy web apps answer slowly
-        var f: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(sys, kAXFocusedUIElementAttribute as CFString, &f) == .success,
-              let v = f, CFGetTypeID(v) == AXUIElementGetTypeID() else { return nil }
-        let e = v as! AXUIElement
+        guard let e = AXFocus.element(timeout: 0.3) else { return nil }
 
         var rr: CFTypeRef?
         if AXUIElementCopyAttributeValue(e, kAXSelectedTextRangeAttribute as CFString, &rr) == .success,
@@ -39,12 +34,7 @@ enum CaretLocator {
 
     /// Frame of the focused input field (fallback when the caret can't be located).
     static func fieldRect() -> CGRect? {
-        let sys = AXUIElementCreateSystemWide()
-        AXUIElementSetMessagingTimeout(sys, 0.15)
-        var f: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(sys, kAXFocusedUIElementAttribute as CFString, &f) == .success,
-              let v = f, CFGetTypeID(v) == AXUIElementGetTypeID() else { return nil }
-        let e = v as! AXUIElement
+        guard let e = AXFocus.element(timeout: 0.15) else { return nil }
         var pos: CFTypeRef?, size: CFTypeRef?
         guard AXUIElementCopyAttributeValue(e, kAXPositionAttribute as CFString, &pos) == .success,
               AXUIElementCopyAttributeValue(e, kAXSizeAttribute as CFString, &size) == .success,

@@ -89,10 +89,22 @@ sealed class LayoutManager
         Log.Write("layouts: " + string.Join(", ", d.Select(p => $"{p.Key.Code()}={(long)p.Value.Hkl:X}")));
     }
 
+    /// The thread that gets the typed keys: the one of the focused window, not of the top-level window —
+    /// Windows 11 Notepad runs each tab in its own thread, and the top-level window's thread kept the old layout
+    /// (ExoKey read "ru" while the tab typed Latin letters).
     static uint ForegroundThread(out IntPtr hwnd)
     {
-        hwnd = Native.GetForegroundWindow();
-        return Native.GetWindowThreadProcessId(hwnd, out _);
+        var top = Native.GetForegroundWindow();
+        uint tid = Native.GetWindowThreadProcessId(top, out _);
+        hwnd = top;
+        var gti = new Native.GUITHREADINFO { cbSize = System.Runtime.InteropServices.Marshal.SizeOf<Native.GUITHREADINFO>() };
+        if (Native.GetGUIThreadInfo(tid, ref gti) && gti.hwndFocus != IntPtr.Zero)
+        {
+            hwnd = gti.hwndFocus;
+            uint t = Native.GetWindowThreadProcessId(hwnd, out _);
+            if (t != 0) tid = t;
+        }
+        return tid;
     }
 
     public IntPtr CurrentHkl
@@ -142,11 +154,7 @@ sealed class LayoutManager
     public void Select(Lang l)
     {
         if (!Layouts.TryGetValue(l, out var k)) return;
-        ForegroundThread(out var fg);
-        var target = fg;
-        var gti = new Native.GUITHREADINFO { cbSize = System.Runtime.InteropServices.Marshal.SizeOf<Native.GUITHREADINFO>() };
-        if (Native.GetGUIThreadInfo(Native.GetWindowThreadProcessId(fg, out _), ref gti) && gti.hwndFocus != IntPtr.Zero)
-            target = gti.hwndFocus;
+        uint tid = ForegroundThread(out var target);
         expected = k.Hkl;
         expectedUntil = DateTime.UtcNow.AddMilliseconds(600);
         lastSeen = k.Hkl;
@@ -154,7 +162,6 @@ sealed class LayoutManager
         // text that was still in the queue while an app switched its layout came out as the last letter repeated
         // ("два" → "ааа", the first switch in a Windows 11 Notepad window)
         var hkl = k.Hkl;
-        uint tid = Native.GetWindowThreadProcessId(fg, out _);
         Injector.After(() =>
         {
             Native.PostMessage(target, Native.WM_INPUTLANGCHANGEREQUEST, IntPtr.Zero, hkl);

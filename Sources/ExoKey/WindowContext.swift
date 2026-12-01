@@ -93,7 +93,7 @@ final class WindowContext {
             if depth > 2, let a = area, let fr = frame(e), fr.width > 0, fr.height > 0, !fr.intersects(a) { return }
             if role == kAXStaticTextRole as String || role == kAXTextAreaRole as String || role == "AXHeading" {
                 if let v = attr(e, kAXValueAttribute) as? String {
-                    let t = v.trimmingCharacters(in: .whitespacesAndNewlines)
+                    let t = v.replacingOccurrences(of: "\u{0}", with: " ").trimmingCharacters(in: .whitespacesAndNewlines)
                     if !t.isEmpty, let fr = frame(e), keep(fr, column: column) {
                         pieces.append(Piece(text: t, y: fr.minY, minX: fr.minX, maxX: fr.maxX))
                     }

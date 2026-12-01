@@ -6,13 +6,9 @@ enum Selection {
     /// Selected text via Accessibility: nil = the app doesn't tell, "" = nothing selected.
     static func axSelected() -> String? {
         Predictor.shared.enableAccessibility(for: NSWorkspace.shared.frontmostApplication)
-        let sys = AXUIElementCreateSystemWide()
-        AXUIElementSetMessagingTimeout(sys, 0.15)
-        var f: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(sys, kAXFocusedUIElementAttribute as CFString, &f) == .success,
-              let v = f, CFGetTypeID(v) == AXUIElementGetTypeID() else { return nil }
+        guard let e = AXFocus.element(timeout: 0.15) else { return nil }
         var t: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(v as! AXUIElement, kAXSelectedTextAttribute as CFString, &t) == .success
+        guard AXUIElementCopyAttributeValue(e, kAXSelectedTextAttribute as CFString, &t) == .success
         else { return nil }
         return t as? String
     }
@@ -32,6 +28,7 @@ enum Selection {
             return n
         }
         let before = pb.changeCount
+        ClipboardHistory.shared.suppress()
         Injector.key(8, flags: .maskCommand)   // ⌘C
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
             var text: String?

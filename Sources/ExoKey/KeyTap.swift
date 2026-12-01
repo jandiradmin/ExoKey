@@ -63,6 +63,7 @@ private func keyTapCallback(proxy: CGEventTapProxy, type: CGEventType, event: CG
                 if code == 51 || code == 123 || code == 124 { SpellFix.shared.caretMoved() }
                 if nav.contains(code) && code != 51 {
                     Predictor.shared.hide()
+                    Subtitle.shared.hide()
                     if [123, 124, 125, 126, 115, 119, 116, 121, 48].contains(code) { LayoutBadge.shared.caretPlaced(delay: 0.35) }
                     return
                 }
@@ -71,10 +72,13 @@ private func keyTapCallback(proxy: CGEventTapProxy, type: CGEventType, event: CG
             }
         } else {
             Predictor.shared.hide()
+            DispatchQueue.main.async { Subtitle.shared.hide() }
         }
         return Unmanaged.passUnretained(event)
     case .leftMouseDown, .rightMouseDown, .otherMouseDown:
-        if ContactPicker.shared.contains(event.location) { return Unmanaged.passUnretained(event) }
+        if ContactPicker.shared.contains(event.location) || ClipboardPicker.shared.contains(event.location)
+            || Subtitle.shared.contains(event.location) { return Unmanaged.passUnretained(event) }
+        DispatchQueue.main.async { Subtitle.shared.hide() }
         Engine.shared.reset()
         FieldGuard.reset()
         Predictor.shared.hide()

@@ -41,17 +41,24 @@ scripts/build_app.sh --install     # swift build (release, arm64) → build/ExoK
 - `KeyTap` — CGEventTap (HID level). Synthetic events are tagged (`Injector.tag`) and ignored by the tap.
 - `Engine` — the core: word state (`keys` = physical keystrokes), mid-word and end-of-word layout decisions, undo,
   hold logic (`holdUntilSpace`, `disabled`, `continuation`, `startedAfterErase`, mixed-script restore), calculator trigger,
-  hotkeys (⌃⌥Z undo, ⌃⌥X convert, ⌃⌥C spell, ⌃⌥R case, ⌃⌥P pause), learning (`learnUnknown`).
+  hotkeys (⌃⌥Z undo, ⌃⌥X convert, ⌃⌥C spell, ⌃⌥R case, ⌃⌥P pause, ⌃⌥E on/off in the frontmost app, ⌃⌥T translation line now), learning (`learnUnknown`).
 - `Layouts` (LayoutManager) — TIS input sources; `select()` marks expected switches; external switches go to `Engine` via `onChange`.
 - `KeyLayout` — UCKeyTranslate key→char per layout.
 - `WordDictionary` — EXD2 binary dictionaries (mmap, prefix frequencies, `topK`). `SpellIndex` + `SpellFix` — typo hints (plaque, Tab/Esc), revisit-word check.
 - `Predictor` — AI ghost text: `readContext`, prompt, stream from `AIModel`, filters (`extract`, `knownWordsOnly`, `repeatsTyped`…), `fallback()`.
   Current behaviour = the early "model leads" logic (Yan rejected dictionary-led suggestions and partial-word ghosts).
+- `Subtitle` — translation line under the text after a 1 s pause: ru/uk → en, en → corrected en + meaning in the user's
+  Cyrillic language (ChatML prompt via `AIModel.chat`, 2nd server slot). Tab (no ghost on screen) or a click replaces the paragraph;
+  the paragraph is re-read before erasing. iTerm2 reports empty cells as NUL — replaced with spaces in `readContext`.
 - `AIModel` — llama.cpp `llama-server` (b11840) on port 8737, streaming `/completion` with `n_probs`; watchdog restart.
   Models in `~/Library/Application Support/ExoKey/`: `model-fast.gguf` (Qwen3-4B-Instruct-2507 Q4_K_M, default), `model-base.gguf` (experimental).
 - `WindowContext` — conversation text around the field (AX tree, pruned; per-pid cache), `ScreenText` — OCR fallback (ScreenCaptureKit + Vision).
 - `UserStore` — SQLite: words, exceptions, rules, candidates, phrases, banned, n-gram counts (`NSRecursiveLock`!).
-- `Calculator`, `Converter` (units, currencies via open.er-api.com, cached 12 h), `ContactPicker` (@Name), `Selection` (selection read / convert / case),
+- `SmartCalc` — inline calculator on the ExoCalc engine (SwiftPM dependency `ExoCalcCore` from github.com/jandiradmin/ExoCalc, branch main;
+  `swift package update ExoCalc` pulls engine changes): finds the longest expression at the end of the line before "="
+  ("купим 1 btc in usd ="), rates (open.er-api, NBU, CoinGecko) cached in App Support `rates.json`, refreshed on "=" when >4 h.
+  Test: `tools/test/calc/run.sh` (`EXOCALC=~/exocalc` for a local checkout).
+- `Calculator` (AX line read), `ContactPicker` (@Name), `Selection` (selection read / convert / case),
   `LayoutBadge`, `CaretLocator`, `FieldGuard` (password fields), `Updater` (GitHub releases, SHA-256, replace + relaunch),
   `Settings`/`SettingsView`/`L10n` (UI strings RU/UK/EN — add every new string in all three).
 
@@ -72,12 +79,18 @@ scripts/build_app.sh --install     # swift build (release, arm64) → build/ExoK
 
 ## iPhone keyboard (ios/)
 - Prototype of ExoKey for iPhone/iPad as a keyboard extension (UIInputViewController). xcodegen: `ios/project.yml`,
-  team RU5B5M38AJ, app group `group.com.jandiradmin.exokeymobile`. Not on the App Store (needs the $99 account).
+  team RU5B5M38AJ, app group `group.com.jandiradmin.exokeymobile`. Not on the App Store yet (TestFlight only).
 - Build & install on Yan's iPhone (connected by cable or Wi-Fi):
 ```
 cd ios && xcodebuild -project ExoKeyMobile.xcodeproj -scheme ExoKeyMobile -configuration Release -destination 'id=00008150-000054D23CF0401C' -derivedDataPath build -allowProvisioningUpdates build
 xcrun devicectl device install app --device 00008150-000054D23CF0401C build/Build/Products/Release-iphoneos/ExoKeyMobile.app
 ```
+- TestFlight (paid team RU5B5M38AJ, app record exists; first build uploaded 2026-11-28): archive + upload, build number set by Apple:
+```
+cd ios && xcodebuild -project ExoKeyMobile.xcodeproj -scheme ExoKeyMobile -configuration Release -destination 'generic/platform=iOS' -archivePath build/ExoKey.xcarchive -allowProvisioningUpdates archive
+xcodebuild -exportArchive -archivePath build/ExoKey.xcarchive -exportOptionsPlist build/ExportOptions.plist -exportPath build/export -allowProvisioningUpdates
+```
+  `build/ExportOptions.plist`: method app-store-connect, destination upload, manageAppVersionAndBuildNumber.
 - Log: `ios/pull_log.sh` copies the keyboard log from the phone to `ios/keyboard.log` (has typed text — not in git).
 - **Lost light taps (solved 2026-11-09):** iOS drops a touch on a fully transparent point of a keyboard extension
   before any view sees it (no hitTest at all). The gaps between keys were `.clear`, so light taps at key edges vanished
@@ -85,9 +98,14 @@ xcrun devicectl device install app --device 00008150-000054D23CF0401C build/Buil
   Not the cause (checked): main-thread stalls, the "repeat of the same touch" filter, vibration.
 - Space held 0.45 s → cursor mode (slide moves the cursor, 9 pt per character); a quick swipe on space switches the language.
 - Haptics (`Haptics.swift`): weak 0.45, medium 0.83 (light generator), strong = medium generator 0.8.
+- Next (Yan, 2026-11-28): Ukrainian layout + dictionary; gender rules for uk differ (masc past -в: пішов/зробив, fem -ла).
 - Next: autocorrect that knows neighbouring keys ("подьзоватлб" → "пользователю" found nothing).
 - Next (Yan, 2026-11-10): after "name@" also offer the domain — the most frequent domains among the contacts'
   e-mails ("@gmail.com" …), not a fixed list.
+
+## Windows (windows/)
+- Prototype of ExoKey for Windows (C#/.NET, tray app), tested in Parallels "Windows 11". Build, test, and what was learned:
+  `windows/NOTES.md` (read it before changing the Windows code).
 
 ## Homebrew
 - Tap `jandiradmin/homebrew-tap` (`brew tap jandiradmin/tap`, `brew trust jandiradmin/tap`, `brew install --cask exokey`).

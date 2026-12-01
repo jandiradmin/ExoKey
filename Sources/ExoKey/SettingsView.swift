@@ -55,6 +55,9 @@ final class SettingsUIState: ObservableObject {
     let recPause = HotkeyRecorder()
     let recSpell = HotkeyRecorder()
     let recCase = HotkeyRecorder()
+    let recApp = HotkeyRecorder()
+    let recSubtitle = HotkeyRecorder()
+    let recClipboard = HotkeyRecorder()
 }
 
 final class AIRecorders {
@@ -222,8 +225,11 @@ struct SettingsView: View {
                 LabeledContent(L.t("hk.undo")) { HotkeyField(hotkey: $s.hkUndo, rec: ui.recUndo) }
                 LabeledContent(L.t("hk.convert")) { HotkeyField(hotkey: $s.hkConvert, rec: ui.recConvert) }
                 LabeledContent(L.t("hk.pause")) { HotkeyField(hotkey: $s.hkPause, rec: ui.recPause) }
+                LabeledContent(L.t("hk.app")) { HotkeyField(hotkey: $s.hkApp, rec: ui.recApp) }
+                LabeledContent(L.t("hk.subtitle")) { HotkeyField(hotkey: $s.hkSubtitle, rec: ui.recSubtitle) }
                 LabeledContent(L.t("hk.spell")) { HotkeyField(hotkey: $s.hkSpell, rec: ui.recSpell) }
                 LabeledContent(L.t("hk.case")) { HotkeyField(hotkey: $s.hkCase, rec: ui.recCase) }
+                LabeledContent(L.t("hk.clipboard")) { HotkeyField(hotkey: $s.hkClipboard, rec: ui.recClipboard) }
             }
             Section(L.t("set.extras")) {
                 Picker(L.t("set.spell"), selection: Binding(get: { s.spellMode }, set: { s.spellMode = $0; SpellFix.shared.warmUp() })) {
@@ -238,9 +244,14 @@ struct SettingsView: View {
                     Text(L.t("set.badge.2")).tag(2)
                 }
                 .pickerStyle(.segmented)
+                Toggle(L.t("set.doubleSpace"), isOn: $s.doubleSpacePeriod)
+                Toggle(L.t("set.subtitle"), isOn: $s.subtitle)
                 Toggle(L.t("set.fixNameCase"), isOn: $s.fixNameCase)
                 Toggle(L.t("set.skipAllCaps"), isOn: $s.skipAllCaps)
                 Toggle(L.t("set.calculator"), isOn: $s.calculator)
+                Toggle(L.t("set.clipboard"), isOn: $s.clipboardHistory)
+                Toggle(L.t("set.clipboardAssist"), isOn: $s.clipboardAssist).disabled(!s.clipboardHistory)
+                Button(L.t("set.clipboardClear")) { ClipboardHistory.shared.clear() }
                 Toggle(L.t("set.checkUpdates"), isOn: $s.checkUpdates)
                 Toggle(L.t("set.contacts"), isOn: Binding(get: { s.contactsEnabled },
                                                           set: { s.contactsEnabled = $0; if $0 { ContactPicker.shared.ensureLoaded() } }))

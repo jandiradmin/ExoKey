@@ -14,12 +14,7 @@ enum FieldGuard {
 
     /// True if the focused field looks like a password field. Cached per focused element.
     static func focusedIsSensitive() -> Bool {
-        let sys = AXUIElementCreateSystemWide()
-        AXUIElementSetMessagingTimeout(sys, 0.05)
-        var f: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(sys, kAXFocusedUIElementAttribute as CFString, &f) == .success,
-              let v = f, CFGetTypeID(v) == AXUIElementGetTypeID() else { return false }
-        let e = v as! AXUIElement
+        guard let e = AXFocus.element(timeout: 0.05) else { return false }
         if let last = lastElement, CFEqual(last, e) { return lastResult }
         lastElement = e
         lastResult = check(e)

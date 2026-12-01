@@ -184,7 +184,7 @@ final class AIModel: NSObject, ObservableObject, URLSessionDownloadDelegate {
         p.executableURL = bin
         p.currentDirectoryURL = bin.deletingLastPathComponent()
         p.arguments = ["-m", modelFile.path, "--host", "127.0.0.1", "--port", String(Self.port),
-                       "-c", "4096", "-ngl", "99", "--parallel", "1"]
+                       "-c", "8192", "-ngl", "99", "--parallel", "2"]   // 2 slots: the suggestion and the translation line don't evict each other's cache
         // add-ons ("Учебник", "Мой стиль"): loaded once, switched on/off per request without a restart
         loadedAdapters = Adapter.allCases.filter { FileManager.default.fileExists(atPath: adapterFile($0).path) }
         if !loadedAdapters.isEmpty {
@@ -271,7 +271,7 @@ final class AIModel: NSObject, ObservableObject, URLSessionDownloadDelegate {
                     if Task.isCancelled { return }
                     guard line.hasPrefix("data: "), let d = line.dropFirst(6).data(using: .utf8),
                           let obj = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { continue }
-                    let piece = obj["content"] as? String ?? ""
+                    let piece = (obj["content"] as? String ?? "").replacingOccurrences(of: "\u{0}", with: " ")
                     var p = 1.0
                     if let probs = obj["completion_probabilities"] as? [[String: Any]] {
                         for t in probs { if let lp = t["logprob"] as? Double { p *= exp(lp) } }
@@ -364,5 +364,27 @@ final class AIModel: NSObject, ObservableObject, URLSessionDownloadDelegate {
             let limit = (obj?["stopped_limit"] as? Bool) == true || (obj?["stop_type"] as? String) == "limit"
             DispatchQueue.main.async { completion(text, limit) }
         }.resume()
+    }
+
+    /// One chat turn (ChatML, Qwen instruct) for the translation line; add-ons off. The task can be cancelled.
+    @discardableResult
+    func chat(system: String, user: String, maxTokens: Int, completion: @escaping (String?) -> Void) -> URLSessionDataTask? {
+        guard state == .ready else { completion(nil); return nil }
+        var req = URLRequest(url: URL(string: "http://127.0.0.1:\(Self.port)/completion")!)
+        req.httpMethod = "POST"
+        req.timeoutInterval = 20
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let prompt = "<|im_start|>system\n\(system)<|im_end|>\n<|im_start|>user\n\(user)<|im_end|>\n<|im_start|>assistant\n"
+        let body: [String: Any] = ["prompt": prompt, "n_predict": maxTokens, "temperature": 0, "cache_prompt": true,
+                                   "stop": ["<|im_end|>", "<|endoftext|>"],
+                                   "lora": loadedAdapters.indices.map { ["id": $0, "scale": 0.0] }]
+        req.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        let t = URLSession.shared.dataTask(with: req) { data, _, _ in
+            let obj = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+            let text = (obj?["content"] as? String)?.replacingOccurrences(of: "\u{0}", with: " ")
+            DispatchQueue.main.async { completion(text) }
+        }
+        t.resume()
+        return t
     }
 }

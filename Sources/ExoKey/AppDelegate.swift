@@ -25,6 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         _ = UserStore.shared
         _ = LayoutManager.shared
         Updater.shared.start()
+        ClipboardHistory.shared.start()
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.showThanksIfNeeded() }
         let engine = Engine.shared
         engine.onStateChange = { [weak self] in self?.updateStatus() }
@@ -132,12 +133,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func restoreLayout(for id: String?) {
         let s = Settings.shared
         var last = UserDefaults.standard.dictionary(forKey: "appLastLayouts") as? [String: String] ?? [:]
-        if let prev = frontID, prev != id, let cur = LayoutManager.shared.currentLang {
+        if let prev = frontID, prev != id, !Settings.isRemote(prev), let cur = LayoutManager.shared.currentLang {
             last[prev] = cur.rawValue
             UserDefaults.standard.set(last, forKey: "appLastLayouts")
         }
         frontID = id
-        guard let id else { return }
+        // a virtual machine syncs the Mac layout with the one inside (Parallels): choosing it here fought the guest
+        // (and its own ExoKey) — the layout went en → ru → en on every switch
+        guard let id, !Settings.isRemote(id) else { return }
         let target = s.appLayouts[id].flatMap(Lang.init(rawValue:))
             ?? (s.rememberAppLayout ? last[id].flatMap(Lang.init(rawValue:)) : nil)
         if let l = target, l != LayoutManager.shared.currentLang {
@@ -165,7 +168,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func updateExcluded() {
         let id = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? ""
-        Engine.shared.excludedApp = settings.excludedApps.contains(id)
+        Engine.shared.excludedApp = settings.excludedApps.contains(id) || Settings.isRemote(id)
         Engine.shared.lockedLang = settings.appLayoutLocks.contains(id) ? settings.appLayouts[id].flatMap(Lang.init(rawValue:)) : nil
         Engine.shared.preferredLang = settings.appLayouts[id].flatMap(Lang.init(rawValue:))
     }
@@ -248,6 +251,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             parent.submenu = sub
             menu.addItem(parent)
         }
+        if settings.clipboardHistory { menu.addItem(clipboardMenuItem()) }
         menu.addItem(statsMenuItem())
         menu.addItem(item(L.t("menu.dictionary"), #selector(openDictionary)))
         menu.addItem(item(L.t("menu.settings"), #selector(openSettings)))
@@ -268,6 +272,45 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         i.target = self
         return i
     }
+
+    /// Recent copies: a click pastes one into the app you were typing in.
+    private func clipboardMenuItem() -> NSMenuItem {
+        let sub = NSMenu()
+        let items = ClipboardHistory.shared.items.prefix(15)
+        if items.isEmpty {
+            let i = NSMenuItem(title: L.t("clip.empty"), action: nil, keyEquivalent: "")
+            i.isEnabled = false
+            sub.addItem(i)
+        }
+        for (n, it) in items.enumerated() {
+            var t = it.text.replacingOccurrences(of: "\n", with: " ⏎ ")
+            if t.count > 70 { t = String(t.prefix(70)) + "…" }
+            let i = NSMenuItem(title: t, action: #selector(pasteClip(_:)), keyEquivalent: "")
+            i.target = self
+            i.tag = n
+            i.toolTip = String(it.text.prefix(500))
+            sub.addItem(i)
+        }
+        sub.addItem(.separator())
+        let hint = NSMenuItem(title: L.t("clip.menuHint", settings.hkClipboard.display), action: nil, keyEquivalent: "")
+        hint.isEnabled = false
+        sub.addItem(hint)
+        let clear = NSMenuItem(title: L.t("set.clipboardClear"), action: #selector(clearClips), keyEquivalent: "")
+        clear.target = self
+        clear.isEnabled = !items.isEmpty
+        sub.addItem(clear)
+        let parent = NSMenuItem(title: "\(L.t("hk.clipboard"))    \(settings.hkClipboard.display)", action: nil, keyEquivalent: "")
+        parent.submenu = sub
+        return parent
+    }
+
+    @objc private func pasteClip(_ sender: NSMenuItem) {
+        let items = ClipboardHistory.shared.items
+        guard sender.tag < items.count else { return }
+        ClipboardHistory.shared.paste(items[sender.tag].text, delay: 0.3)
+    }
+
+    @objc private func clearClips() { ClipboardHistory.shared.clear() }
 
     private func statsMenuItem() -> NSMenuItem {
         let sub = NSMenu()

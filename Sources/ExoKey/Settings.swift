@@ -93,6 +93,11 @@ final class Settings: ObservableObject {
     @Published var aiExcludedApps: [String] { didSet { d.set(aiExcludedApps, forKey: "aiExcludedApps") } }
     @Published var aiPersonalization: Bool { didSet { d.set(aiPersonalization, forKey: "aiPersonalization") } }
     @Published var learnPhrases: Bool { didSet { d.set(learnPhrases, forKey: "learnPhrases") } }
+    /// Two spaces after a word → ". " ("? " for a question, "! " for a greeting)
+    @Published var doubleSpacePeriod: Bool { didSet { d.set(doubleSpacePeriod, forKey: "doubleSpacePeriod") } }
+    /// The translation line under the text after a pause (ru/uk → en, en → corrected en + meaning)
+    @Published var subtitle: Bool { didSet { d.set(subtitle, forKey: "subtitle"); if !subtitle { Subtitle.shared.hide() } } }
+    @Published var hkSubtitle: Hotkey { didSet { save(hkSubtitle, "hkSubtitle") } }
     @Published var hkAcceptWord: Hotkey { didSet { save(hkAcceptWord, "hkAcceptWord") } }
     @Published var hkAcceptAll: Hotkey { didSet { save(hkAcceptAll, "hkAcceptAll") } }
     @Published var hkHide: Hotkey { didSet { save(hkHide, "hkHide") } }
@@ -120,6 +125,13 @@ final class Settings: ObservableObject {
     @Published var hkConvert: Hotkey { didSet { save(hkConvert, "hkConvert") } }
     @Published var hkPause: Hotkey { didSet { save(hkPause, "hkPause") } }
     @Published var hkCase: Hotkey { didSet { save(hkCase, "hkCase") } }
+    /// Turns ExoKey on / off in the frontmost app (adds it to / removes it from "Don't work in apps")
+    @Published var hkApp: Hotkey { didSet { save(hkApp, "hkApp") } }
+    @Published var hkClipboard: Hotkey { didSet { save(hkClipboard, "hkClipboard") } }
+    /// Keep a history of copied text (this Mac only, 7 days, secrets skipped)
+    @Published var clipboardHistory: Bool { didSet { d.set(clipboardHistory, forKey: "clipboardHistory") } }
+    /// Use the history while typing: its words are not typos, completions, AI context
+    @Published var clipboardAssist: Bool { didSet { d.set(clipboardAssist, forKey: "clipboardAssist") } }
 
     private init() {
         d.register(defaults: [
@@ -134,6 +146,7 @@ final class Settings: ObservableObject {
                                "com.mitchellh.ghostty", "net.kovidgoyal.kitty", "org.alacritty", "com.sublimetext.4",
                                "com.jetbrains.*", "com.apple.keychainaccess"], "skipAllCaps": true,
             "calculator": true, "contactsEnabled": true, "checkUpdates": true, "aiTextbook": false, "aiMyStyle": false, "learnNames": true, "implicitUndo": true,
+            "clipboardHistory": true, "clipboardAssist": true,
         ])
         enabled = d.bool(forKey: "enabled")
         activeLangs = Set((d.stringArray(forKey: "activeLangs") ?? []).compactMap(Lang.init(rawValue:)))
@@ -162,6 +175,8 @@ final class Settings: ObservableObject {
         aiExcludedApps = d.stringArray(forKey: "aiExcludedApps") ?? []
         aiPersonalization = d.bool(forKey: "aiPersonalization")
         learnPhrases = d.bool(forKey: "learnPhrases")
+        doubleSpacePeriod = d.object(forKey: "doubleSpacePeriod") as? Bool ?? true
+        subtitle = d.object(forKey: "subtitle") as? Bool ?? true
         calculator = d.bool(forKey: "calculator")
         contactsEnabled = d.bool(forKey: "contactsEnabled")
         checkUpdates = d.bool(forKey: "checkUpdates")
@@ -169,6 +184,8 @@ final class Settings: ObservableObject {
         aiMyStyle = d.bool(forKey: "aiMyStyle")
         learnNames = d.bool(forKey: "learnNames")
         implicitUndo = d.bool(forKey: "implicitUndo")
+        clipboardHistory = d.bool(forKey: "clipboardHistory")
+        clipboardAssist = d.bool(forKey: "clipboardAssist")
         appLayouts = d.dictionary(forKey: "appLayouts") as? [String: String] ?? [:]
         appLayoutLocks = d.stringArray(forKey: "appLayoutLocks") ?? []
         rememberAppLayout = d.object(forKey: "rememberAppLayout") as? Bool ?? true
@@ -177,6 +194,9 @@ final class Settings: ObservableObject {
         hkConvert = Self.load(d, "hkConvert") ?? Hotkey(keyCode: 7, mods: ctrlOpt) // ⌃⌥X
         hkPause = Self.load(d, "hkPause") ?? Hotkey(keyCode: 35, mods: ctrlOpt)    // ⌃⌥P
         hkCase = Self.load(d, "hkCase") ?? Hotkey(keyCode: 15, mods: ctrlOpt)      // ⌃⌥R
+        hkApp = Self.load(d, "hkApp") ?? Hotkey(keyCode: 14, mods: ctrlOpt)        // ⌃⌥E
+        hkSubtitle = Self.load(d, "hkSubtitle") ?? Hotkey(keyCode: 17, mods: ctrlOpt) // ⌃⌥T
+        hkClipboard = Self.load(d, "hkClipboard") ?? Hotkey(keyCode: 9, mods: ctrlOpt) // ⌃⌥V
         hkSpell = Self.load(d, "hkSpell") ?? Hotkey(keyCode: 8, mods: ctrlOpt)   // ⌃⌥C
         hkAcceptWord = Self.load(d, "hkAcceptWord") ?? Hotkey(keyCode: 48, mods: 0) // Tab
         hkAcceptAll = Self.load(d, "hkAcceptAll") ?? Hotkey(keyCode: 48, mods: CGEventFlags.maskShift.rawValue) // ⇧Tab
@@ -185,8 +205,16 @@ final class Settings: ObservableObject {
         hkToggleAI = Self.load(d, "hkToggleAI") ?? Hotkey(keyCode: 0, mods: ctrlOpt)      // ⌃⌥A
     }
 
+    /// Virtual machines and remote desktops: the system inside has its own keyboard handling (maybe its own ExoKey).
+    /// Fixing words there too made two ExoKeys fight, and a re-sent space got stuck in Parallels (endless spaces).
+    static let remoteAppPrefixes = ["com.parallels.", "com.vmware.", "com.utmapp.", "org.virtualbox.", "com.microsoft.rdc",
+                                    "com.citrix.", "com.teamviewer.", "com.anydesk.", "com.realvnc.", "com.apple.ScreenSharing",
+                                    "com.osxvnc.", "com.jump.", "com.parsec."]
+    static func isRemote(_ bundleID: String) -> Bool { remoteAppPrefixes.contains { bundleID.hasPrefix($0) } }
+
     func isAIExcluded(_ bundleID: String) -> Bool {
-        aiExcludedApps.contains { $0.hasSuffix("*") ? bundleID.hasPrefix(String($0.dropLast())) : $0 == bundleID }
+        if Self.isRemote(bundleID) { return true }
+        return aiExcludedApps.contains { $0.hasSuffix("*") ? bundleID.hasPrefix(String($0.dropLast())) : $0 == bundleID }
     }
 
     private func save(_ h: Hotkey, _ k: String) { d.set(try? JSONEncoder().encode(h), forKey: k) }

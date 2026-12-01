@@ -61,12 +61,7 @@ final class Engine {
     }
 
     static func textBeforeCaret(_ n: Int) -> String? {
-        let sys = AXUIElementCreateSystemWide()
-        AXUIElementSetMessagingTimeout(sys, 0.05)
-        var f: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(sys, kAXFocusedUIElementAttribute as CFString, &f) == .success,
-              let v = f, CFGetTypeID(v) == AXUIElementGetTypeID() else { return nil }
-        let e = v as! AXUIElement
+        guard let e = AXFocus.element(timeout: 0.05) else { return nil }
         var rr: CFTypeRef?
         guard AXUIElementCopyAttributeValue(e, kAXSelectedTextRangeAttribute as CFString, &rr) == .success,
               let r = rr, CFGetTypeID(r) == AXValueGetTypeID() else { return nil }
@@ -153,13 +148,20 @@ final class Engine {
 
     private var pendingSentenceEnd = false
     private var sentenceStart = true
+    /// The sentence typed so far (words in their final layout, commas kept) and when a word was last ended by a
+    /// space: for "two spaces → . / ? / !".
+    private var typedSentence = ""
+    private var spaceAfterWordAt: Date?
     private func code(_ k: KeyStroke) -> UInt16 { k.code }
 
     func reset() {
         lastBoundary = nil
+        typedSentence = ""
+        spaceAfterWordAt = nil
         contactAt = false
         prevTyped = nil
         ContactPicker.shared.close()
+        ClipboardPicker.shared.close()
         sentenceStart = true
         calcBuf = ""
         sentence = []
@@ -207,6 +209,7 @@ final class Engine {
         let code = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
         let flags = event.flags
         if recordingHotkey { return .pass }
+        if ClipboardPicker.shared.handleKey(code: code, flags: flags) { return .swallow }
         let picker = ContactPicker.shared
         if picker.handleKey(code: code, flags: flags) {
             if !picker.isVisible { contactAt = false }
@@ -251,6 +254,20 @@ final class Engine {
             onStateChange?()
             return .swallow
         }
+        if settings.hkApp.matches(code: code, flags: flags) {
+            // on / off just in this app (iTerm2: off for the shell, on for typing prompts)
+            let app = NSWorkspace.shared.frontmostApplication
+            if let id = app?.bundleIdentifier {
+                let on = settings.excludedApps.contains(id)
+                if on { settings.excludedApps.removeAll { $0 == id } } else { settings.excludedApps.append(id) }
+                excludedApp = !on || Settings.isRemote(id)
+                reset()
+                Notifier.show(L.t(on ? "notif.appOn" : "notif.appOff").replacingOccurrences(of: "%@", with: app?.localizedName ?? id))
+                Log.write("app \(id) → \(on ? "on" : "off") (hotkey)")
+                onStateChange?()
+            }
+            return .swallow
+        }
         if settings.hkUndo.matches(code: code, flags: flags) {
             if settings.enabled { undo() }
             return .swallow
@@ -258,6 +275,10 @@ final class Engine {
         // ⌘Z right after an automatic fix undoes the fix (what people press first)
         if code == 6, flags.intersection(Hotkey.relevant) == .maskCommand, settings.enabled, canUndoAutoFix {
             undo()
+            return .swallow
+        }
+        if settings.hkClipboard.matches(code: code, flags: flags) {
+            if settings.clipboardHistory { ClipboardPicker.shared.toggle() } else { Notifier.show(L.t("clip.off")) }
             return .swallow
         }
         if settings.hkCase.matches(code: code, flags: flags) {
@@ -284,6 +305,16 @@ final class Engine {
             if settings.hkAcceptAll.matches(code: code, flags: flags) { pred.accept(all: true); reset(); afterInsert(); return .swallow }
             if settings.hkAcceptWord.matches(code: code, flags: flags) { pred.accept(all: false); reset(); afterInsert(); return .swallow }
             if settings.hkHide.matches(code: code, flags: flags) { pred.dismiss(); return .swallow }
+        }
+        // the translation line: Tab / Esc when no suggestion is on screen
+        let sub = Subtitle.shared
+        if sub.isVisible, !pred.isVisible, flags.intersection(Hotkey.relevant).isEmpty {
+            if code == 48, sub.canInsert { sub.accept(); reset(); return .swallow }
+            if code == 53 { sub.hide(); return .swallow }
+        }
+        if settings.hkSubtitle.matches(code: code, flags: flags) {
+            if settings.enabled, !excludedApp { sub.showNow() }
+            return .swallow
         }
         if settings.hkSpell.matches(code: code, flags: flags) {
             if settings.enabled, !excludedApp { spellHotkey() }
@@ -418,30 +449,25 @@ final class Engine {
     private func scheduleCalc(typed: String, attempt: Int) {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) { [weak self] in
             guard let self = self else { return }
-            var result: String?
-            var lineText: String?
-            if let line = Calculator.lineBeforeCaret() {
-                guard line.hasSuffix("=") else {
-                    if attempt < 4 { self.scheduleCalc(typed: typed, attempt: attempt + 1) }   // app not caught up yet
-                    return
+            guard let line = Calculator.lineBeforeCaret() else {
+                // no Accessibility: only plain arithmetic from the typed keys
+                if let r = SmartCalc.shared.find(typed), !r.contains(where: \.isLetter) {
+                    Injector.type(r); self.calcBuf = r; Log.write("calc")
                 }
-                lineText = String(line.dropLast())
-                result = Calculator.evaluate(Calculator.tail(lineText!))
-            } else {
-                result = Calculator.evaluate(typed)
-            }
-            if let r = result {
-                Injector.type(r)
-                self.calcBuf = r                         // chains: 600*2=1200+200=
-                Log.write("calc")
                 return
             }
-            // units and currencies: "1 pound in kg =", "25 usd/uah ="
-            guard let lt = lineText else { return }
-            Converter.evaluate(lt) { conv in
-                guard let c = conv, Calculator.lineBeforeCaret()?.hasSuffix("=") == true else { return }
-                Injector.type((lt.hasSuffix(" ") ? " " : "") + c)   // "kg = 0.45 kg" / "kg=0.45 kg"
-                Log.write("calc: conversion")
+            guard line.hasSuffix("=") else {
+                if attempt < 4 { self.scheduleCalc(typed: typed, attempt: attempt + 1) }   // app not caught up yet
+                return
+            }
+            let lt = String(line.dropLast())
+            SmartCalc.shared.evaluate(lt, lang: L.lang.rawValue) { r in
+                // rates may have been downloaded meanwhile: the "=" must still be right before the caret
+                guard let r = r, Calculator.lineBeforeCaret()?.hasSuffix("=") == true else { return }
+                let out = (lt.hasSuffix(" ") ? " " : "") + r          // "kg = 0.45 kg" / "2+2=4"
+                Injector.type(out)
+                self.calcBuf = r.contains(where: \.isLetter) ? "" : r  // chains: 600*2=1200+200=
+                Log.write("calc: " + (r.contains(where: \.isLetter) ? "with words/units" : "number") + " len=\(r.count)")
             }
         }
     }
@@ -466,6 +492,7 @@ final class Engine {
 
     private func backspace() {
         erasedSinceSpace = true
+        spaceAfterWordAt = nil
         if keys.isEmpty { lastBoundary = nil }
         if !calcBuf.isEmpty { calcBuf.removeLast() }
         if keys.isEmpty {
@@ -491,6 +518,22 @@ final class Engine {
     private enum BoundaryKind { case space, control, symbol }
 
     private func boundary(event: CGEvent, ks: KeyStroke, cur: KeyLayout, kind: BoundaryKind) -> Result {
+        // the second space right after a word: ". " / "? " / "! " (macOS's own double-space period never sees
+        // this space, so the two don't clash; terminals and many apps don't have it at all)
+        if kind == .space, keys.isEmpty, settings.doubleSpacePeriod, let t = spaceAfterWordAt, Date().timeIntervalSince(t) < 1.5 {
+            spaceAfterWordAt = nil
+            let mark = SentenceEnd.mark(typedSentence)
+            Injector.backspaces(1)
+            Injector.type(mark)
+            Log.write("double space → \(mark.first!)")
+            typedSentence = ""
+            sentence = []; prevTyped = nil
+            sentenceStart = true
+            lastBoundary = " "
+            resetWord(); last = nil
+            return .swallow
+        }
+        spaceAfterWordAt = nil
         switch kind {
         case .space: lastBoundary = " "
         case .control: lastBoundary = code(ks) == 48 ? "\t" : "\n"
@@ -539,9 +582,15 @@ final class Engine {
                 SpellFix.shared.wordFinished(w, lang: screen, boundary: cur.char(ks) ?? "")
             }
         }
+        if let lang = screenLang {
+            typedSentence += (typedSentence.isEmpty ? "" : " ") + core(keys, lang)
+            if kind == .symbol, cur.char(ks) == "," { typedSentence += "," }
+        }
         finishWord(endedWithSpace: kind == .space)
+        if kind == .space { spaceAfterWordAt = Date() }
+        if kind == .control { typedSentence = "" }
         sentenceStart = pendingSentenceEnd
-        if pendingSentenceEnd { sentence = []; pendingSentenceEnd = false; prevTyped = nil }
+        if pendingSentenceEnd { sentence = []; pendingSentenceEnd = false; prevTyped = nil; typedSentence = "" }
         return result
     }
 

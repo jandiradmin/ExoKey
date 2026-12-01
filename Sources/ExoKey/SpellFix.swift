@@ -71,6 +71,8 @@ final class SpellFix {
         let lower = TextNorm.normalize(typed, lang)
         guard lower.count >= 3, lower.allSatisfy({ TextNorm.isLetter($0, lang) || $0 == "-" || $0 == "'" }) else { return nil }
         if UserStore.shared.isWord(lower, lang) || UserStore.shared.isException(lower, lang) { return nil }
+        // written so in something the user copied (a name, a term): not a typo
+        if ClipboardHistory.shared.contains(word: lower) { return nil }
         let wf = Engine.shared.dicts[lang]?.freq(lower) ?? 0
         // a real word stays; a frequency-list word unknown to Hunspell may be a typo
         if wf > 0 && (!ix.isUnverified(lower) || wf >= 2000) { return nil }
@@ -221,12 +223,7 @@ final class SpellFix {
         // only words ExoKey isn't tracking right now (the word being typed is checked when it is finished)
         guard !Engine.shared.typingWord, !Predictor.shared.isVisible else { return }
         guard !IsSecureEventInputEnabled(), !FieldGuard.focusedIsSensitive() else { return }
-        let sys = AXUIElementCreateSystemWide()
-        AXUIElementSetMessagingTimeout(sys, 0.15)
-        var f: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(sys, kAXFocusedUIElementAttribute as CFString, &f) == .success,
-              let v = f, CFGetTypeID(v) == AXUIElementGetTypeID() else { return }
-        let e = v as! AXUIElement
+        guard let e = AXFocus.element(timeout: 0.15) else { return }
         var val: CFTypeRef?, rr: CFTypeRef?
         guard AXUIElementCopyAttributeValue(e, kAXValueAttribute as CFString, &val) == .success, let text = val as? String,
               AXUIElementCopyAttributeValue(e, kAXSelectedTextRangeAttribute as CFString, &rr) == .success,
