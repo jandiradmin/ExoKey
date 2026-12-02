@@ -10,6 +10,8 @@ final class SpellIndex {
     private var freqs: [Int32] = []
     private var buckets: [UInt16: Range<Int>] = [:]
     private var unverified: Set<String> = []
+    /// Letter triples of the language's words, with word edges ("^gj" is not English, "^по" is Russian)
+    private var trigrams = Set<UInt64>()
     private(set) var ready = false
 
     private let unverifiedURL: URL?
@@ -31,6 +33,7 @@ final class SpellIndex {
             let u = Array(s.utf16)
             if let first = u.first { items.append((first, u, Int32(min(f, Int(Int32.max))))) }
         }
+        for it in items { Self.eachTrigram(it.w) { trigrams.insert($0) } }
         items.sort { $0.first != $1.first ? $0.first < $1.first : $0.w.count < $1.w.count }
         chars.reserveCapacity(items.reduce(0) { $0 + $1.w.count })
         var i = 0
@@ -48,6 +51,20 @@ final class SpellIndex {
     }
 
     func isUnverified(_ w: String) -> Bool { unverified.contains(w) }
+
+    private static func eachTrigram(_ w: [UInt16], _ body: (UInt64) -> Void) {
+        let s: [UInt16] = [0] + w + [0]
+        guard s.count >= 3 else { return }
+        for i in 0...(s.count - 3) { body(UInt64(s[i]) << 32 | UInt64(s[i + 1]) << 16 | UInt64(s[i + 2])) }
+    }
+
+    /// How much a lowercase word looks like this language: the share of its letter triples that occur in its words
+    /// (1 = every triple is familiar, "порнетурапт"; low = "gjhytnehfgn" in English).
+    func plausibility(_ word: String) -> Double {
+        var n = 0, hit = 0
+        Self.eachTrigram(Array(word.utf16)) { n += 1; if trigrams.contains($0) { hit += 1 } }
+        return n == 0 ? 0 : Double(hit) / Double(n)
+    }
 
     static func maxDist(_ n: Int) -> Int { n <= 4 ? 1 : n <= 8 ? 2 : n <= 11 ? 3 : 4 }
 

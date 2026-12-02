@@ -73,8 +73,9 @@ final class SpellFix {
         let lower = TextNorm.normalize(typed, lang)
         guard lower.count >= 3, lower.allSatisfy({ TextNorm.isLetter($0, lang) || $0 == "-" || $0 == "'" }) else { return nil }
         if UserStore.shared.isWord(lower, lang) || UserStore.shared.isException(lower, lang) { return nil }
-        // written so in something the user copied (a name, a term): not a typo
-        if ClipboardHistory.shared.contains(word: lower) { return nil }
+        // written so in something the user copied (a name, a term): maybe not a typo — never replaced by itself,
+        // only offered (the plaque costs nothing to ignore)
+        if auto && ClipboardHistory.shared.contains(word: lower) { return nil }
         let wf = Engine.shared.dicts[lang]?.freq(lower) ?? 0
         // a real word stays; a frequency-list word unknown to Hunspell may be a typo
         if wf > 0 && (!ix.isUnverified(lower) || wf >= 2000) { return nil }
@@ -113,26 +114,36 @@ final class SpellFix {
 
     /// The same keys read in every layout, none of them a word: the closest common word (or two words run together)
     /// in any layout. "vt;levbh" (Russian typed with the English layout and a missed space) → "между мир".
+    /// A made-up word gets just its other layout when it reads like that language and not like the typed one
+    /// ("Gjhytnehfgn" → "Порнетурапт"; "kubectl", "nginx" read like English and stay).
     /// Equal distance: the layout the word was typed in wins.
     private func anyLayoutCorrection(_ texts: [Lang: String], typedLang: Lang) -> (fix: String, lang: Lang)? {
         let dicts = Engine.shared.dicts
+        func lettersOnly(_ w: String, _ l: Lang) -> Bool { w.allSatisfy { TextNorm.isLetter($0, l) || $0 == "-" || $0 == "'" } }
+        let typedLower = TextNorm.normalize(texts[typedLang] ?? "", typedLang)
+        // "vt;levbh" has a non-letter: no word of the typed language at all
+        let typedPlaus = lettersOnly(typedLower, typedLang) ? (indexes[typedLang]?.plausibility(typedLower) ?? 1) : 0
+        let implausible = typedPlaus <= 0.6
         var best: (d: Int, f: Int, fix: String, lang: Lang)?
         for (lang, text) in texts {
             let lower = TextNorm.normalize(text, lang)
-            guard lower.count >= 3, lower.allSatisfy({ TextNorm.isLetter($0, lang) || $0 == "-" || $0 == "'" }) else { continue }
+            guard lower.count >= 3, lettersOnly(lower, lang) else { continue }
             // a word in some layout, or one the user knows: not for this rule
             if (dicts[lang]?.freq(lower) ?? 0) > 0 || UserStore.shared.isWord(lower, lang)
-                || UserStore.shared.isException(lower, lang) || ClipboardHistory.shared.contains(word: lower) { return nil }
+                || UserStore.shared.isException(lower, lang) { return nil }
             guard let ix = indexes[lang], ix.ready else { continue }
             var opts: [(d: Int, f: Int, fix: String)] = []
             if let (d, cand, cf) = ix.best(for: lower) {
                 // another layout: a common word, one letter off (two in long words); short pieces like "utf"
-                // read as a word in another layout too easily
-                let ok = lang == typedLang ? !(d >= 3 && cf < 50)
+                // read as a word in another layout too easily. Letters that read like no word of the typed
+                // language: a far match there is a guess, not a fix
+                let ok = lang == typedLang ? !(d >= 3 && cf < 50) && !(implausible && d >= 2)
                     : lower.count >= 5 && cf >= 1000 && (d == 1 || d == 2 && lower.count >= 8)
-                if ok { opts.append((d, cf, cand)) }
+                if ok { opts.append((d, cf, withCase(cand, typed: text, lang))) }
             }
-            if lang == typedLang || lower.count >= 5, let s = split(lower, lang) { opts.append((1, s.freq, s.fix)) }
+            if lang == typedLang || lower.count >= 5, let s = split(lower, lang) { opts.append((1, s.freq, withCase(s.fix, typed: text, lang))) }
+            // no word anywhere: the same letters in the layout they read naturally in, as typed
+            if lang != typedLang, implausible, lower.count >= 5, ix.plausibility(lower) >= 0.95 { opts.append((2, 0, text)) }
             for o in opts {
                 let better: Bool
                 if let b = best {
@@ -140,7 +151,7 @@ final class SpellFix {
                     else if (lang == typedLang) != (b.lang == typedLang) { better = lang == typedLang }
                     else { better = o.f > b.f }
                 } else { better = true }
-                if better { best = (o.d, o.f, withCase(o.fix, typed: text, lang), lang) }
+                if better { best = (o.d, o.f, o.fix, lang) }
             }
         }
         guard let b = best, let typed = texts[typedLang], b.fix != typed else { return nil }
@@ -152,7 +163,9 @@ final class SpellFix {
     /// Word finished with a space or punctuation. Mode 1: offer a plaque; mode 2: replace right away.
     /// `others`: the same keys in the other active layouts. A word that is no word in any layout may be a typo in
     /// another one ("vt;levbh" → "между мир"): that is only offered, and Tab also switches the layout.
-    func wordFinished(_ typed: String, lang: Lang, boundary: String, others: [Lang: String] = [:]) {
+    /// `afterReturn`: the word ended a line. In a chat Return sent it, so it is offered only if it is still in the
+    /// field, and Tab replaces it there by its position (never by erasing back over the line break).
+    func wordFinished(_ typed: String, lang: Lang, boundary: String, others: [Lang: String] = [:], afterReturn: Bool = false) {
         let mode = Settings.shared.spellMode
         guard mode > 0 else { return }
         if indexes.isEmpty { warmUp(); return }
@@ -169,7 +182,19 @@ final class SpellFix {
             DispatchQueue.main.async {
                 guard gen == self.generation else { return }        // user typed further
                 guard let after = self.typedAfter else { return }
-                if mode == 2 && !cross {
+                if afterReturn {
+                    guard let rv = self.wordBeforeLineBreak(typed) else {
+                        Log.write("spell: the word is no longer in the field after Return — nothing offered"); return
+                    }
+                    // the app's capital letter stays
+                    let fix = rv.shown.first?.isUppercase == true && fix.first?.isLowercase == true ? NameCase.capitalize(fix) : fix
+                    self.offer = (rv.shown, fix, "")
+                    self.offerLang = cross ? any!.lang : nil
+                    self.revisit = (rv.element, rv.range, fix)
+                    let placed = self.showPanel(fix)
+                    Stats.add(.spellShown)
+                    Log.write("spell: offered after Return (\(placed))" + (cross ? " \(lang.rawValue)→\(any!.lang.rawValue)" : "") + Log.words("\(typed) → \(fix)"))
+                } else if mode == 2 && !cross {
                     guard after.isEmpty else { return }          // the user already typed on: don't touch
                     self.replace(orig: typed, fix: fix, boundary: boundary)
                     Stats.add(.spellAccepted)
@@ -183,6 +208,31 @@ final class SpellFix {
                 }
             }
         }
+    }
+
+    /// The focused field still has `word` right before a line break at the caret (Return made a new line):
+    /// its position, for replacing it in place.
+    private func wordBeforeLineBreak(_ word: String) -> (element: AXUIElement, range: CFRange, shown: String)? {
+        guard let e = AXFocus.element(timeout: 0.15) else { return nil }
+        var val: CFTypeRef?, rr: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(e, kAXValueAttribute as CFString, &val) == .success, let text = val as? String,
+              AXUIElementCopyAttributeValue(e, kAXSelectedTextRangeAttribute as CFString, &rr) == .success,
+              let r = rr, CFGetTypeID(r) == AXValueGetTypeID() else { return nil }
+        var range = CFRange()
+        AXValueGetValue(r as! AXValue, .cfRange, &range)
+        let ns = text as NSString
+        let w = (word as NSString).length
+        // "<word>\n" or "<word>\r\n" (or an auto-indent after it) right before the caret
+        guard range.length == 0, range.location <= ns.length else { return nil }
+        var end = range.location
+        while end > 0, let u = UnicodeScalar(ns.character(at: end - 1)), u == " " || u == "\t" { end -= 1 }
+        var breaks = 0
+        while end > 0, let u = UnicodeScalar(ns.character(at: end - 1)), CharacterSet.newlines.contains(u), breaks < 2 { end -= 1; breaks += 1 }
+        // compared ignoring case: the app may have capitalized it (TextEdit, Notes at the start of a line)
+        guard breaks > 0, end >= w else { return nil }
+        let shown = ns.substring(with: NSRange(location: end - w, length: w))
+        guard shown.lowercased() == word.lowercased() else { return nil }
+        return (e, CFRange(location: end - w, length: w), shown)
     }
 
     /// Every key. Letters of the next word keep the plaque; Tab accepts, Esc hides, anything else ends it.
@@ -221,7 +271,9 @@ final class SpellFix {
 
     private func accept() {
         if revisit != nil {
-            _ = acceptRevisit()          // never falls back to erasing: the caret may be anywhere in the text
+            let lang = offerLang, after = typedAfter ?? ""
+            // never falls back to erasing: the caret may be anywhere in the text
+            if acceptRevisit(), let l = lang, after.isEmpty { LayoutManager.shared.select(l) }
             dismiss()
             return
         }
@@ -345,7 +397,7 @@ final class SpellFix {
         var st: CFTypeRef?
         guard AXUIElementCopyAttributeValue(rv.element, kAXSelectedTextAttribute as CFString, &st) == .success,
               let selected = st as? String, let o = offer, selected == o.orig else {
-            Log.write("spell: revisited word not selected as expected — nothing replaced")
+            Log.write("spell: revisited word not selected as expected — nothing replaced (selected \((st as? String)?.count ?? -1) chars, expected \(offer?.orig.count ?? -1))")
             return false
         }
         Injector.type(rv.fix)

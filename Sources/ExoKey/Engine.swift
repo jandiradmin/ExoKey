@@ -575,14 +575,18 @@ final class Engine {
             result = .swallow
         } else {
             learnUnknown(screen)
-            if kind != .control, !disabled, let l = layouts.layouts[screen], !untouchableCase(keys, final: true) {
-                // the same keys in the other layouts: a word unknown everywhere may be a typo in another layout
-                // (not after the user erased or undid a fix: then the layout is their choice)
+            // Return: checked too (a line in a note or a document); Tab moves the focus — not
+            let ret = kind == .control && code(ks) != 48
+            if kind != .control || ret, !disabled, let l = layouts.layouts[screen], !untouchableCase(keys, final: true) {
+                // the same keys in the other layouts: a word unknown everywhere may be a typo in another layout.
+                // Only offered on the plaque, so also after the user undid a fix (not for a short piece after erasing:
+                // the rest of a word on screen)
                 var others: [Lang: String] = [:]
-                if !holdUntilSpace, !shortPieceAfterErase {
+                if !shortPieceAfterErase {
                     for a in active where a.lang != screen { others[a.lang] = a.text(keys) }
                 }
-                SpellFix.shared.wordFinished(l.text(keys), lang: screen, boundary: cur.char(ks) ?? "", others: others)
+                SpellFix.shared.wordFinished(l.text(keys), lang: screen, boundary: ret ? "" : cur.char(ks) ?? "", others: others,
+                                             afterReturn: ret)
             } else if kind != .control, continuation, let l = layouts.layouts[screen], !untouchableCase(keys, final: true),
                       let w = Self.wordBeforeCaret(endingWith: l.text(keys)) {
                 // the word continues text typed earlier (after a suggestion, backspace, a click): check the whole word
