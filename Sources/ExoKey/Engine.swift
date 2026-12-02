@@ -169,6 +169,7 @@ final class Engine {
         last = nil
         convertCycle = []
         erasedSinceSpace = false      // a click / another field / app: earlier backspaces say nothing about the next word
+        holdUntilSpace = false        // nor does a fix undone there (it kept the next word unfixed in another app)
         continuesWord = false
     }
 

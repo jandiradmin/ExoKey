@@ -93,6 +93,8 @@ final class LayoutManager {
     private(set) var currentID: String = ""
     var onChange: ((_ external: Bool) -> Void)?
     private var expectedID: String?
+    /// ExoKey's last switch: the layout before it, when, and how many times macOS already put the old one back
+    private var lastSelect: (from: String, to: Lang, at: Date, bounces: Int)?
 
     private init() {
         reload()
@@ -156,6 +158,15 @@ final class LayoutManager {
         if currentID == before && expectedID == nil { return }
         let external = expectedID != currentID
         expectedID = nil
+        // macOS sometimes puts the previous layout back a few ms after ExoKey's switch (seen in iTerm2: "межд" then
+        // a Latin "e"). Nobody pressed anything in between, so it is not the user's switch: select again.
+        if external, let s = lastSelect, currentID == s.from, s.bounces < 2,
+           Date().timeIntervalSince(s.at) < 0.3, Engine.shared.lastUserInput < s.at {
+            Log.write("layout: macOS put \(currentID) back right after ExoKey selected \(s.to.rawValue), selecting again")
+            select(s.to, retries: 0)
+            if var n = lastSelect, n.to == s.to { n.bounces = s.bounces + 1; lastSelect = n }
+            return
+        }
         onChange?(external)
         NotificationCenter.default.post(name: .exoLayoutChanged, object: nil)
     }
@@ -191,7 +202,9 @@ final class LayoutManager {
     }
 
     func select(_ lang: Lang, retries: Int = 2) {
-        guard let l = layouts[lang], l.id != realID() else { return }
+        let was = realID()
+        guard let l = layouts[lang], l.id != was else { return }
+        lastSelect = (was, lang, Date(), 0)
         expectedID = l.id
         let status = TISSelectInputSource(l.source)
         currentID = Self.systemID()
