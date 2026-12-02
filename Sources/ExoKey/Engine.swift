@@ -575,7 +575,13 @@ final class Engine {
         } else {
             learnUnknown(screen)
             if kind != .control, !disabled, let l = layouts.layouts[screen], !untouchableCase(keys, final: true) {
-                SpellFix.shared.wordFinished(l.text(keys), lang: screen, boundary: cur.char(ks) ?? "")
+                // the same keys in the other layouts: a word unknown everywhere may be a typo in another layout
+                // (not after the user erased or undid a fix: then the layout is their choice)
+                var others: [Lang: String] = [:]
+                if !holdUntilSpace, !shortPieceAfterErase {
+                    for a in active where a.lang != screen { others[a.lang] = a.text(keys) }
+                }
+                SpellFix.shared.wordFinished(l.text(keys), lang: screen, boundary: cur.char(ks) ?? "", others: others)
             } else if kind != .control, continuation, let l = layouts.layouts[screen], !untouchableCase(keys, final: true),
                       let w = Self.wordBeforeCaret(endingWith: l.text(keys)) {
                 // the word continues text typed earlier (after a suggestion, backspace, a click): check the whole word

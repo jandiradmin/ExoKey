@@ -10,6 +10,8 @@ final class SpellFix {
 
     // offer (plaque) state
     private(set) var offer: (orig: String, fix: String, boundary: String)?
+    /// The offer is in another layout: switch to it on accept
+    private var offerLang: Lang?
     private var generation = 0
     /// Letters typed after the finished word (the next word in progress); nil = tracking stopped
     private var typedAfter: String?
@@ -87,10 +89,70 @@ final class SpellFix {
         return out == typed ? nil : out
     }
 
+    /// Case of the typed word on a candidate ("Ghbdtn" → "Привет", "HELLO").
+    private func withCase(_ cand: String, typed: String, _ lang: Lang) -> String {
+        if typed == typed.uppercased() && typed.count > 1 { return cand.uppercased() }
+        if typed.first?.isUppercase == true || NameCase.shared.isName(cand, lang) { return NameCase.capitalize(cand) }
+        return cand
+    }
+
+    /// Two words typed without a space ("междумир" → "между мир"): both halves common, verified words.
+    private func split(_ w: String, _ lang: Lang) -> (fix: String, freq: Int)? {
+        guard let d = Engine.shared.dicts[lang], let ix = indexes[lang] else { return nil }
+        let a = Array(w)
+        guard a.count >= 5 else { return nil }
+        var best: (String, Int)?
+        for i in 2...(a.count - 2) {
+            let l = String(a[..<i]), r = String(a[i...])
+            guard !ix.isUnverified(l), !ix.isUnverified(r) else { continue }
+            let f = min(d.freq(l), d.freq(r))
+            if f >= 10000, best.map({ f > $0.1 }) ?? true { best = (l + " " + r, f) }
+        }
+        return best
+    }
+
+    /// The same keys read in every layout, none of them a word: the closest common word (or two words run together)
+    /// in any layout. "vt;levbh" (Russian typed with the English layout and a missed space) → "между мир".
+    /// Equal distance: the layout the word was typed in wins.
+    private func anyLayoutCorrection(_ texts: [Lang: String], typedLang: Lang) -> (fix: String, lang: Lang)? {
+        let dicts = Engine.shared.dicts
+        var best: (d: Int, f: Int, fix: String, lang: Lang)?
+        for (lang, text) in texts {
+            let lower = TextNorm.normalize(text, lang)
+            guard lower.count >= 3, lower.allSatisfy({ TextNorm.isLetter($0, lang) || $0 == "-" || $0 == "'" }) else { continue }
+            // a word in some layout, or one the user knows: not for this rule
+            if (dicts[lang]?.freq(lower) ?? 0) > 0 || UserStore.shared.isWord(lower, lang)
+                || UserStore.shared.isException(lower, lang) || ClipboardHistory.shared.contains(word: lower) { return nil }
+            guard let ix = indexes[lang], ix.ready else { continue }
+            var opts: [(d: Int, f: Int, fix: String)] = []
+            if let (d, cand, cf) = ix.best(for: lower) {
+                // another layout: a common word, one letter off (two in long words); short pieces like "utf"
+                // read as a word in another layout too easily
+                let ok = lang == typedLang ? !(d >= 3 && cf < 50)
+                    : lower.count >= 5 && cf >= 1000 && (d == 1 || d == 2 && lower.count >= 8)
+                if ok { opts.append((d, cf, cand)) }
+            }
+            if lang == typedLang || lower.count >= 5, let s = split(lower, lang) { opts.append((1, s.freq, s.fix)) }
+            for o in opts {
+                let better: Bool
+                if let b = best {
+                    if o.d != b.d { better = o.d < b.d }
+                    else if (lang == typedLang) != (b.lang == typedLang) { better = lang == typedLang }
+                    else { better = o.f > b.f }
+                } else { better = true }
+                if better { best = (o.d, o.f, withCase(o.fix, typed: text, lang), lang) }
+            }
+        }
+        guard let b = best, let typed = texts[typedLang], b.fix != typed else { return nil }
+        return (b.fix, b.lang)
+    }
+
     // MARK: entry points from Engine
 
     /// Word finished with a space or punctuation. Mode 1: offer a plaque; mode 2: replace right away.
-    func wordFinished(_ typed: String, lang: Lang, boundary: String) {
+    /// `others`: the same keys in the other active layouts. A word that is no word in any layout may be a typo in
+    /// another one ("vt;levbh" → "между мир"): that is only offered, and Tab also switches the layout.
+    func wordFinished(_ typed: String, lang: Lang, boundary: String, others: [Lang: String] = [:]) {
         let mode = Settings.shared.spellMode
         guard mode > 0 else { return }
         if indexes.isEmpty { warmUp(); return }
@@ -98,20 +160,26 @@ final class SpellFix {
         typedAfter = ""
         let gen = generation
         queue.async {
-            guard let fix = self.correction(typed, lang, auto: mode == 2) else { return }
+            var texts = others
+            texts[lang] = typed
+            let any = others.isEmpty ? nil : self.anyLayoutCorrection(texts, typedLang: lang)
+            let cross = any.map { $0.lang != lang } ?? false
+            let fix = cross || (any != nil && mode == 1) ? any!.fix : self.correction(typed, lang, auto: mode == 2)
+            guard let fix = fix else { return }
             DispatchQueue.main.async {
                 guard gen == self.generation else { return }        // user typed further
                 guard let after = self.typedAfter else { return }
-                if mode == 2 {
+                if mode == 2 && !cross {
                     guard after.isEmpty else { return }          // the user already typed on: don't touch
                     self.replace(orig: typed, fix: fix, boundary: boundary)
                     Stats.add(.spellAccepted)
                     Log.write("spell: auto" + Log.words("\(typed) → \(fix)"))
                 } else {
                     self.offer = (typed, fix, boundary)
+                    self.offerLang = cross ? any!.lang : nil
                     let placed = self.showPanel(fix)
                     Stats.add(.spellShown)
-                    Log.write("spell: offered (\(placed))" + Log.words("\(typed) → \(fix)") + " app=\(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "-")")
+                    Log.write("spell: offered (\(placed))" + (cross ? " \(lang.rawValue)→\(any!.lang.rawValue)" : "") + Log.words("\(typed) → \(fix)") + " app=\(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "-")")
                 }
             }
         }
@@ -145,6 +213,7 @@ final class SpellFix {
     func dismiss() {
         revisit = nil
         offer = nil
+        offerLang = nil
         typedAfter = nil
         autoHide?.cancel()
         panel.orderOut(nil)
@@ -158,6 +227,7 @@ final class SpellFix {
         }
         guard let o = offer else { return }
         let after = typedAfter ?? ""
+        let lang = offerLang
         dismiss()
         // erase "<typo><boundary><next word so far>", type it back fixed
         Injector.backspaces(o.orig.count + o.boundary.count + after.count)
@@ -165,6 +235,8 @@ final class SpellFix {
         applied = (o.orig, o.fix, o.boundary)
         keysSinceApply = 0
         Stats.add(.spellAccepted)
+        // the fix is in another layout and nothing of the next word is typed yet: continue in that layout
+        if let l = lang, after.isEmpty { LayoutManager.shared.select(l) }
         Log.write("spell: accepted" + Log.words("\(o.orig) → \(o.fix)"))
     }
 
