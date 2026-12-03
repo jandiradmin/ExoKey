@@ -10,9 +10,10 @@ github.com/jandiradmin/ExoKey. Site: https://exokey.top (served from `docs/`).
 - **Ask when in doubt** instead of guessing. Don't guess about results: check logs/tests.
 - **Never hardcode specific words** to fix a case — find the general rule.
 - **Do not release** (`scripts/release.sh`, GitHub releases, version bumps) without explicit approval.
-  Published: v0.1.0, v0.2.0, v0.2.1, v0.3.0 (2026-12-01), v0.3.1 (2026-12-02). Release = `scripts/release.sh <ver>` (pushes origin =
-  git.exokey.top, GitHub release via gh), then `gh release edit v<ver> --prerelease=false --latest`, push `github` too,
-  landing links/version in `docs/index.html`, notes `docs/release-notes/<ver>.md` (EN/UK/RU), Homebrew cask.
+  Current release: v0.3.1 (2026-12-02); older releases deleted (tags kept). Release = `scripts/release.sh <ver>`: pushes
+  origin (git.exokey.top) and `github`, GitHub release marked latest (GitHub = main download place), deletes older
+  releases, backup release on git.exokey.top if `~/.config/exokey-gitea-token` exists. Before it: notes
+  `docs/release-notes/<ver>.md` (EN/UK/RU), version in `docs/index.html`. After it: Homebrew cask (both taps).
 - No Russian services/products anywhere (code, site, docs, keywords).
 - Yan tests by typing; Claude writes all the code. After a change: build, install, tell him what to test.
 
@@ -110,7 +111,7 @@ xcodebuild -exportArchive -archivePath build/ExoKey.xcarchive -exportOptionsPlis
   `windows/NOTES.md` (read it before changing the Windows code).
 
 ## Homebrew
-- Tap `jandiradmin/homebrew-tap` (`brew tap jandiradmin/tap`, `brew trust jandiradmin/tap`, `brew install --cask exokey`).
+- Tap `jandiradmin/homebrew-tap` (main; backup copy git.exokey.top/yan/homebrew-tap, same file) (`brew tap jandiradmin/tap`, `brew trust jandiradmin/tap`, `brew install --cask exokey`).
   After a release: clone it, set `version` and `sha256` in `Casks/exokey.rb`, push. ExoKey is arm64-only (`depends_on arch: :arm64`).
 
 ## Git

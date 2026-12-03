@@ -1,6 +1,7 @@
 #!/bin/bash
 # Usage: scripts/release.sh 0.1.0
-# Builds the app, packs build/ExoKey-<ver>.zip, tags v<ver> and publishes a GitHub release (needs `gh auth login` once).
+# Builds the app, packs build/ExoKey-<ver>.zip, tags v<ver>, publishes the GitHub release (main, needs `gh auth login` once)
+# and a backup release on git.exokey.top (needs a Gitea token, see below). Keeps only the latest release in both.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PATH="/opt/homebrew/bin:$PATH"
@@ -17,11 +18,38 @@ git tag -f "v$VER"
 git push origin HEAD
 git push -f origin "v$VER"
 NOTES="docs/release-notes/$VER.md"
+
+# GitHub — the main place: code and tag first (gh would otherwise tag GitHub's old main), then the release.
+# Only the latest release is kept (the updater and Homebrew need just it); old tags stay as code history.
+git push github HEAD
+git push github "v$VER"
 if gh auth status >/dev/null 2>&1; then
   gh release delete "v$VER" -y --repo jandiradmin/ExoKey 2>/dev/null || true
-  gh release create "v$VER" "$ZIP" "$ZIP.sha256" --repo jandiradmin/ExoKey --title "ExoKey $VER" \
-     $( [ -f "$NOTES" ] && echo --notes-file "$NOTES" || echo --generate-notes ) --prerelease
+  gh release create "v$VER" "$ZIP" "$ZIP.sha256" --repo jandiradmin/ExoKey --title "ExoKey $VER" --verify-tag --latest \
+     $( [ -f "$NOTES" ] && echo --notes-file "$NOTES" || echo --generate-notes )
+  for old in $(gh release list --repo jandiradmin/ExoKey --limit 50 --json tagName -q '.[].tagName'); do
+    [ "$old" != "v$VER" ] && gh release delete "$old" -y --repo jandiradmin/ExoKey
+  done
   echo "Published: https://github.com/jandiradmin/ExoKey/releases/tag/v$VER"
 else
   echo "gh is not logged in. Run: gh auth login   — or upload $ZIP manually at https://github.com/jandiradmin/ExoKey/releases/new?tag=v$VER"
+fi
+
+# git.exokey.top (Gitea) — the backup copy. Needs a token with "write:repository" in ~/.config/exokey-gitea-token.
+GT="$HOME/.config/exokey-gitea-token"
+if [ -f "$GT" ]; then
+  API=https://git.exokey.top/api/v1/repos/yan/ExoKey
+  AUTH="Authorization: token $(tr -d '[:space:]' < "$GT")"
+  BODY=$(python3 -c 'import json,sys,os; n=sys.argv[3]; print(json.dumps({"tag_name":sys.argv[1],"name":"ExoKey "+sys.argv[2],"body":open(n).read() if os.path.exists(n) else ""}))' "v$VER" "$VER" "$NOTES")
+  # everything there now is replaced by this one release
+  for r in $(curl -fsS -H "$AUTH" "$API/releases?limit=50" | python3 -c 'import json,sys; [print(r["id"]) for r in json.load(sys.stdin)]'); do
+    curl -fsS -X DELETE -H "$AUTH" "$API/releases/$r" >/dev/null
+  done
+  id=$(curl -fsS -X POST -H "$AUTH" -H "Content-Type: application/json" -d "$BODY" "$API/releases" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
+  for f in "$ZIP" "$ZIP.sha256"; do
+    curl -fsS -X POST -H "$AUTH" -F "attachment=@$f" "$API/releases/$id/assets?name=$(basename "$f")" >/dev/null
+  done
+  echo "Backup: https://git.exokey.top/yan/ExoKey/releases/tag/v$VER"
+else
+  echo "No $GT: the backup release on git.exokey.top was skipped (code and tag are there)."
 fi
