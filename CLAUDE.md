@@ -10,7 +10,7 @@ github.com/jandiradmin/ExoKey. Site: https://exokey.top (served from `docs/`).
 - **Ask when in doubt** instead of guessing. Don't guess about results: check logs/tests.
 - **Never hardcode specific words** to fix a case — find the general rule.
 - **Do not release** (`scripts/release.sh`, GitHub releases, version bumps) without explicit approval.
-  Published: v0.1.0, v0.2.0, v0.2.1, v0.3.0 (2026-12-01). Release = `scripts/release.sh <ver>` (pushes origin =
+  Published: v0.1.0, v0.2.0, v0.2.1, v0.3.0 (2026-12-01), v0.3.1 (2026-12-02). Release = `scripts/release.sh <ver>` (pushes origin =
   git.exokey.top, GitHub release via gh), then `gh release edit v<ver> --prerelease=false --latest`, push `github` too,
   landing links/version in `docs/index.html`, notes `docs/release-notes/<ver>.md` (EN/UK/RU), Homebrew cask.
 - No Russian services/products anywhere (code, site, docs, keywords).
