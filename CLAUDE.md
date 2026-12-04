@@ -10,7 +10,7 @@ github.com/jandiradmin/ExoKey. Site: https://exokey.top (served from `docs/`).
 - **Ask when in doubt** instead of guessing. Don't guess about results: check logs/tests.
 - **Never hardcode specific words** to fix a case — find the general rule.
 - **Do not release** (`scripts/release.sh`, GitHub releases, version bumps) without explicit approval.
-  Current release: v0.3.1 (2026-12-02); older releases deleted (tags kept). Release = `scripts/release.sh <ver>`: pushes
+  Current release: v0.3.2 (2026-12-04); older releases deleted (tags kept). Release = `scripts/release.sh <ver>`: pushes
   origin (git.exokey.top) and `github`, GitHub release marked latest (GitHub = main download place), deletes older
   releases, backup release on git.exokey.top if `~/.config/exokey-gitea-token` exists. Before it: notes
   `docs/release-notes/<ver>.md` (EN/UK/RU), version in `docs/index.html`. After it: Homebrew cask (both taps).
@@ -66,6 +66,7 @@ scripts/build_app.sh --install     # swift build (release, arm64) → build/ExoK
   `Settings`/`SettingsView`/`L10n` (UI strings RU/UK/EN — add every new string in all three).
 
 ## Tests / tools
+- `tools/record_all.sh` — records the README/site demo GIFs from `docs/demo/index.html` (Playwright, `tools/.venv`).
 - `tools/test/typing_sim.py` — typing simulation of autocomplete (`--no-model`, `--lora`, `--lang`, `--dict`…). Don't `pkill` the app's server in sims.
 - `tools/test/spellcheck/main.swift` — standalone SpellIndex check:
   `xcrun swiftc -O -o /tmp/sc tools/test/spellcheck/main.swift Sources/ExoKey/SpellIndex.swift Sources/ExoKey/WordDictionary.swift Sources/ExoKey/Log.swift && /tmp/sc data/dict`
