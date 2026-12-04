@@ -124,7 +124,11 @@ final class KeyboardView: UIView {
         didSet { UserDefaults.standard.set(lang.rawValue, forKey: "lang"); controller?.primaryLanguage = lang.locale; rebuild() }
     }
     var showGlobe = false { didSet { if showGlobe != oldValue { rebuild() } } }
-    private var symbolsMode = false
+    private var page = KeyboardPage.letters
+    /// Symbols or the number pad: no capitals, word suggestions or key guessing there.
+    private var symbolsMode: Bool { page != .letters }
+    /// The field type the page was last chosen for (a field that wants only digits opens the number pad).
+    private var fieldType: UIKeyboardType?
     private var shift = Shift.off
     private var shiftIsAuto = false
     private var lastShiftTap = Date.distantPast
@@ -213,9 +217,13 @@ final class KeyboardView: UIView {
 
     private func rebuild() {
         caps.flatMap { $0 }.forEach { $0.removeFromSuperview() }
-        var rows: [[Key]] = [Layouts.digits]
-        rows += symbolsMode ? Layouts.symbols : Layouts.letters(lang)
-        rows.append(Layouts.bottom(symbolsMode: symbolsMode, globe: showGlobe))
+        var rows: [[Key]]
+        switch page {
+        case .letters: rows = [Layouts.digits] + Layouts.letters(lang)
+        case .symbols: rows = [Layouts.digits] + Layouts.symbols
+        case .numbers: rows = Layouts.numbers          // the pad has its own digits: no digits row on top
+        }
+        rows.append(Layouts.bottom(page, globe: showGlobe))
         caps = rows.enumerated().map { r, row in row.map { KeyCap(key: $0, row: r) } }
         for cap in caps.flatMap({ $0 }) {
             addSubview(cap)
@@ -234,11 +242,12 @@ final class KeyboardView: UIView {
         let upper = shift != .off
         for cap in caps.flatMap({ $0 }) {
             switch cap.key.kind {
-            case .char(let s): cap.setTitle(upper && !symbolsMode ? s.uppercased() : s, size: cap.key.isDigit ? 22 : 24)
+            case .char(let s): cap.setTitle(upper && !symbolsMode ? s.uppercased() : s, size: cap.key.isDigit ? 22 : page == .numbers ? 26 : 24)
             case .shift: cap.setIcon(shift == .locked ? "capslock.fill" : shift == .once ? "shift.fill" : "shift")
             case .backspace: cap.setIcon("delete.left")
             case .symbols: cap.setTitle("#+=", size: 16)
             case .letters: cap.setTitle(lang == .ru ? "АБВ" : "ABC", size: 16)
+            case .numbers: cap.setTitle("123", size: 16)
             case .globe: cap.setIcon("globe")
             case .space: cap.setTitle("‹  \(lang.title)  ›", size: 15)
             case .ret: cap.setIcon("return")
@@ -268,7 +277,7 @@ final class KeyboardView: UIView {
                 let rects = caps.flatMap { $0 }.map { c in
                     "\(c.debugName)=\(Int(c.frame.minX)),\(Int(c.frame.minY)),\(Int(c.frame.width)),\(Int(c.frame.height))"
                 }
-                KLog.write("keys \(symbolsMode ? "sym" : lang.rawValue) \(Int(bounds.width))x\(Int(bounds.height)) " + rects.joined(separator: " "))
+                KLog.write("keys \(page == .letters ? lang.rawValue : page == .symbols ? "sym" : "num") \(Int(bounds.width))x\(Int(bounds.height)) " + rects.joined(separator: " "))
             }
         }
         let gapX: CGFloat = w > 600 ? 10 : 6, gapY: CGFloat = rowH > 50 ? 12 : 10
@@ -533,8 +542,9 @@ final class KeyboardView: UIView {
             } else {
                 space()
             }
-        case .symbols: symbolsMode = true; rebuild()
-        case .letters: symbolsMode = false; rebuild()
+        case .symbols: setPage(.symbols)
+        case .letters: setPage(.letters)
+        case .numbers: setPage(.numbers)
         case .globe: if let e = event { controller?.handleInputModeList(from: cap, with: e) }
         default: break
         }
@@ -729,7 +739,7 @@ final class KeyboardView: UIView {
         learnLastWord(before)
         let after: String
         // double space → ". " after a word, "? " when the sentence is a question ("где ты сейчас")
-        if lastWasSpace, before.hasSuffix(" "), let c = before.dropLast().last, c.isLetter || c.isNumber {
+        if lastWasSpace, page != .numbers, before.hasSuffix(" "), let c = before.dropLast().last, c.isLetter || c.isNumber {
             let mark = SentenceEnd.mark(String(before.dropLast()))
             proxy?.deleteBackward()
             proxy?.insertText(mark)
@@ -740,7 +750,7 @@ final class KeyboardView: UIView {
             after = before + " "
             lastWasSpace = true
         }
-        if symbolsMode { symbolsMode = false; rebuild() }
+        if page == .symbols { setPage(.letters) }     // the number pad stays: numbers often go with spaces
         autoShift(after)          // right away: the next letter may already be coming
         if let pf = prevFix { bar.show(pf.fixes, typed: ""); lastShown = pf.fixes; latest.bump() } else { scheduleRefresh() }
     }
@@ -917,6 +927,25 @@ final class KeyboardView: UIView {
         }()
         if wants, shift == .off { shift = .once; shiftIsAuto = true; refreshTitles() }
         else if !wants, shift == .once, shiftIsAuto { shift = .off; shiftIsAuto = false; refreshTitles() }
+    }
+
+    // MARK: pages
+
+    func setPage(_ p: KeyboardPage) {
+        guard p != page else { return }
+        page = p
+        KLog.write("page → \(p.rawValue)")
+        rebuild()
+    }
+
+    /// A field that wants only digits (ZIP code, amount, PIN) opens the number pad; leaving it brings the letters back.
+    /// Only when the field type changes, so the 123 / ABC keys still win inside a field.
+    func fieldChanged() {
+        let t = proxy?.keyboardType ?? .default
+        guard t != fieldType else { return }
+        fieldType = t
+        let digitsOnly: [UIKeyboardType] = [.numberPad, .decimalPad, .asciiCapableNumberPad, .phonePad, .numbersAndPunctuation]
+        if digitsOnly.contains(t) { setPage(.numbers) } else if page == .numbers { setPage(.letters) }
     }
 
     // MARK: vibration & settings

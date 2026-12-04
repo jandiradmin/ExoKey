@@ -9,7 +9,12 @@ enum KeyboardLang: String, CaseIterable {
 
 enum KeyKind: Equatable {
     case char(String)     // lowercase text the key types
-    case shift, backspace, symbols, letters, globe, space, ret
+    case shift, backspace, symbols, letters, numbers, globe, space, ret
+}
+
+/// Which set of keys is on screen.
+enum KeyboardPage: String {
+    case letters, symbols, numbers
 }
 
 struct Key {
@@ -64,12 +69,31 @@ enum Layouts {
         [Key(kind: .char("_"), width: 1)] + row("\\|~<>'`") + [Key(kind: .char("…")), Key(kind: .backspace, width: 1)],
     ]
 
-    static func bottom(symbolsMode: Bool, globe: Bool) -> [Key] {
+    /// The number pad: big digit keys in the middle (as on a phone), the symbols used with numbers around them.
+    /// Plain data, so the same pad can be reused by the Android keyboard. (A first version: the side keys are a guess.)
+    static let numbers: [[Key]] = {
+        func k(_ s: String, _ w: CGFloat, _ alts: [String] = []) -> Key { Key(kind: .char(s), alts: alts, width: w) }
+        let side: CGFloat = 1.2, mid: CGFloat = 1.5
+        return [
+            [k("+", side, ["±"]), k("1", mid), k("2", mid), k("3", mid), k("-", side, ["–", "—"])],
+            [k("*", side, ["×"]), k("4", mid), k("5", mid), k("6", mid), k("/", side, ["÷"])],
+            [k("(", side, ["["]), k("7", mid), k("8", mid), k("9", mid), k(")", side, ["]"])],
+            [k("=", side, ["≈", "≠"]), k(",", mid), k("0", mid), k(".", mid), Key(kind: .backspace, width: side)],
+        ]
+    }()
+
+    static func bottom(_ page: KeyboardPage, globe: Bool) -> [Key] {
         // proportions of SwiftKey's bottom row (11-key grid)
-        var r = [Key(kind: symbolsMode ? .letters : .symbols, width: 1.3)]
-        if globe { r.append(Key(kind: .globe, width: 1.2)) }
+        // letters: [#+=][123]…  symbols: [ABC][123]…  numbers: [ABC][#+=]…
+        var r = [Key(kind: page == .letters ? .symbols : .letters, width: 1.3)]
+        r.append(Key(kind: page == .numbers ? .symbols : .numbers, width: 1.1))
+        if globe { r.append(Key(kind: .globe, width: 1.1)) }
         r.append(Key(kind: .space))
-        r.append(Key(kind: .char("."), alts: ["?", ",", "!", "'", "\"", "-", ":", ";"], width: 1.2))
+        if page == .numbers {
+            r.append(Key(kind: .char("%"), alts: [":", "$", "€", "₴"], width: 1.2))
+        } else {
+            r.append(Key(kind: .char("."), alts: ["?", ",", "!", "'", "\"", "-", ":", ";"], width: 1.2))
+        }
         r.append(Key(kind: .ret, width: 1.3))
         return r
     }
