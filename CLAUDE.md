@@ -70,7 +70,7 @@ scripts/build_app.sh --install     # swift build (release, arm64) → build/ExoK
 - `tools/test/spellcheck/main.swift` — standalone SpellIndex check:
   `xcrun swiftc -O -o /tmp/sc tools/test/spellcheck/main.swift Sources/ExoKey/SpellIndex.swift Sources/ExoKey/WordDictionary.swift Sources/ExoKey/Log.swift && /tmp/sc data/dict`
 - `tools/dict_rules/{ru,uk,en}.{ban,keep}` — short-word dictionary cleanup; `tools/dump_short.py`.
-- `tools/train/` — MLX LoRA experiments (all made suggestions worse; adapters off).
+- LoRA fine-tuning (MLX) was tried and made suggestions worse; removed 2026-12-04 (see git history).
 
 ## Site (docs/)
 - `docs/index.html` landing (UA/EN/RU switched in JS, GA `G-LW9CL37B92`, events `download_click`, `donate_click`, `promo_click`),

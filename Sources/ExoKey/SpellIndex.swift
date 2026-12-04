@@ -88,7 +88,17 @@ final class SpellIndex {
                     Self.osa(w, c, a, m, k, &prev2, &prev, &cur)
                 }
                 guard d <= k, d > 0 else { continue }
-                if best == nil || d < best!.d || (d == best!.d && freqs[idx] > freqs[best!.idx]) { best = (d, idx) }
+                // equal distance: the word that keeps the typed first letter wins (people rarely mistype it:
+                // "aproove" → "approve", not the more common "prove"), unless the other is far more common
+                func better() -> Bool {
+                    guard let bb = best else { return true }
+                    if d != bb.d { return d < bb.d }
+                    let keepsFirst = first == w[0], bestKeeps = chars[Int(starts[bb.idx])] == w[0]
+                    let f = Int(freqs[idx]), bf = Int(freqs[bb.idx])
+                    if keepsFirst != bestKeeps { return keepsFirst ? f * 20 > bf : f > bf * 20 }
+                    return f > bf
+                }
+                if better() { best = (d, idx) }
             }
         }
         guard let bb = best else { return nil }

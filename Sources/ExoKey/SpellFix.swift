@@ -418,6 +418,11 @@ final class SpellFix {
         var placed = "caret"
         if let r = CaretLocator.caretRect() {
             origin = NSPoint(x: r.minX - 4, y: primaryH - r.maxY - h - 4)
+        } else if let word = offer?.orig, let t = CaretLocator.textRect(containing: word) {
+            // no caret position (Chromium browsers without full accessibility): under the line or paragraph
+            // that holds the word, not at the bottom of a tall field (a Gmail letter) where nobody looks
+            origin = NSPoint(x: t.minX, y: primaryH - t.maxY - h - 4)
+            placed = "text"
         } else if let f = CaretLocator.fieldRect() {
             origin = NSPoint(x: f.minX + 8, y: primaryH - f.maxY - h - 4)   // under the input field
             placed = "field"

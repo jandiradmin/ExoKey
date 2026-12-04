@@ -11,3 +11,5 @@ tools/.venv/
 data/dict/short_*.txt
 ios/keyboard.log
 xcuserdata/
+__pycache__/
+*.pyc

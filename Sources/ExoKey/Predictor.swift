@@ -872,6 +872,9 @@ final class Predictor {
         for w in UserStore.shared.userCompletions(low, lang) { cands[w, default: 0] += 1_000_000; userTotal += 1_000_000 }
         let ranked = cands.sorted { $0.value > $1.value }
         guard let top = ranked.first else { return "" }
+        // the typed letters are already a word more common than any longer one: the word is likely finished
+        // ("claude" is not the start of "claudette", "brew" of "brewster"); Tab would add letters nobody wanted
+        guard top.value > d.freq(low) else { return "" }
         let f2 = max(second, ranked.count > 1 ? ranked[1].value : 0)
         let total = Double(max(1, dictTotal + userTotal))
         let share = Double(top.value) / total

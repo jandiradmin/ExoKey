@@ -32,6 +32,48 @@ enum CaretLocator {
         return nil
     }
 
+    /// Frame of the text piece (AXStaticText inside the focused field) that holds `word`, the last one that does.
+    /// Chromium without full accessibility answers every character range with an empty box, but its text nodes
+    /// (one per paragraph or line) still have real frames.
+    static func textRect(containing word: String) -> CGRect? {
+        guard word.count >= 2, let root = AXFocus.element(timeout: 0.15) else { return nil }
+        var queue: [(AXUIElement, Int)] = [(root, 0)]
+        var found: CGRect?
+        var seen = 0
+        while !queue.isEmpty, seen < 300 {
+            let (e, depth) = queue.removeFirst()
+            seen += 1
+            var role: CFTypeRef?
+            AXUIElementCopyAttributeValue(e, kAXRoleAttribute as CFString, &role)
+            if (role as? String) == (kAXStaticTextRole as String) {
+                var v: CFTypeRef?
+                if AXUIElementCopyAttributeValue(e, kAXValueAttribute as CFString, &v) == .success,
+                   let s = v as? String, s.range(of: word, options: .caseInsensitive) != nil, let r = frame(e) {
+                    found = r                      // keep going: the last match is nearest the caret
+                }
+                continue
+            }
+            guard depth < 4 else { continue }
+            var ch: CFTypeRef?
+            if AXUIElementCopyAttributeValue(e, kAXChildrenAttribute as CFString, &ch) == .success, let kids = ch as? [AXUIElement] {
+                queue += kids.map { ($0, depth + 1) }
+            }
+        }
+        return found
+    }
+
+    private static func frame(_ e: AXUIElement) -> CGRect? {
+        var pos: CFTypeRef?, size: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(e, kAXPositionAttribute as CFString, &pos) == .success,
+              AXUIElementCopyAttributeValue(e, kAXSizeAttribute as CFString, &size) == .success,
+              let pv = pos, let sv = size else { return nil }
+        var p = CGPoint.zero, s = CGSize.zero
+        AXValueGetValue(pv as! AXValue, .cgPoint, &p)
+        AXValueGetValue(sv as! AXValue, .cgSize, &s)
+        guard s.width > 2, s.height > 2 else { return nil }
+        return CGRect(origin: p, size: s)
+    }
+
     /// Frame of the focused input field (fallback when the caret can't be located).
     static func fieldRect() -> CGRect? {
         guard let e = AXFocus.element(timeout: 0.15) else { return nil }
