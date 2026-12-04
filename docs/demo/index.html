@@ -99,6 +99,17 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .hl { background: color-mix(in srgb, var(--accent) 28%, transparent); border-radius: 4px; transition: background .6s; }
 .res { color: var(--ok); font-weight: 500; }
 
+.subline { margin-top: 14px; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--panel-2); border-radius: 0 8px 8px 0;
+  font: 400 clamp(15px, 2.1vw, 19px)/1.45 var(--font-body); color: var(--fg); animation: pop .5s ease; }
+.subline small { display: block; color: var(--muted); font-size: .8em; margin-top: 2px; }
+.clip { position: absolute; top: 70px; right: 40px; width: min(330px, 70%); background: #23272f; border: 1px solid #3a404c; border-radius: 10px;
+  box-shadow: 0 12px 30px rgb(0 0 0 / .45); padding: 6px; font: 400 14px/1.3 var(--font-body); animation: pop .4s ease; }
+.clip .h { font: 600 11px/1 var(--font-body); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); padding: 6px 8px 8px; }
+.clip div.i { padding: 8px; border-radius: 6px; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.clip div.i b { font: 600 11px/1 var(--font-mono); color: var(--muted); margin-right: 8px; }
+.clip div.i.on { background: #337af2; }
+.clip div.i.on b { color: #fff; }
+
 /* keycap + toast overlay */
 .keys { position: absolute; right: 26px; bottom: 22px; display: flex; gap: 6px; }
 .key {
@@ -219,25 +230,37 @@ const T = {
         text: "З третьої літери ExoKey перевіряє слово за словниками, переписує набране й перемикає розкладку. Кольоровий ярлик біля курсора показує мову." },
       { nav: "Помилки", eyebrow: "Виправлення помилок", title: "Помилка в слові? Tab — і виправлено",
         text: "Якщо слова немає в словнику, ExoKey шукає найближче: пропущена, зайва чи переставлена літера. Підказка під словом, Tab замінює, ⌃⌥Z повертає." },
+      { nav: "Розкладка + помилка", eyebrow: "Помилка в чужій розкладці", title: "Не та розкладка і ще й помилка? Теж виправить",
+        text: "ExoKey перемикає розкладку посеред слова, а помилку пропонує виправити після пробілу. Слово, якого немає в жодній розкладці, він шукає там, де воно має сенс; Tab ще й перемикає розкладку." },
       { nav: "Навчання", eyebrow: "Навчання", title: "Скасували двічі — більше не чіпає",
         text: "⌃⌥Z повертає набране. Після двох скасувань слово стає винятком. Нові слова, імена й скорочення ExoKey запам’ятовує сам." },
       { nav: "Автодоповнення ШІ", eyebrow: "Автодоповнення ШІ", title: "Підказує, що ви хочете написати",
         text: "Сірий текст одразу після курсора. Tab — наступне слово, ⇧Tab — уся підказка. Модель працює на вашому Mac, текст нікуди не надсилається." },
+      { nav: "Підрядник", eyebrow: "Підрядник", title: "Пишете українською — під рядком уже англійською",
+        text: "Зупиніться на секунду, і під текстом з'явиться переклад абзацу англійською. Tab або клік замінює текст. Англійську ExoKey виправляє. Працює на локальній моделі ШІ." },
+      { nav: "Два пробіли", eyebrow: "Два пробіли", title: "Два пробіли — і речення завершене",
+        text: "Після питання ставиться «?», після привітання чи подяки — «!», в інших випадках — крапка." },
       { nav: "Імена", eyebrow: "Імена", title: "Марина, а не марина",
         text: "ExoKey знає імена й назви і в підказках пише їх з великої літери. Як саме пишете ви, він теж запам’ятовує." },
       { nav: "Фрази", eyebrow: "Фрази", title: "Ваші фрази — за кілька літер",
         text: "Збережені фрази підставляються, щойно ви почали їх набирати. Прийняті підказки ExoKey теж запам’ятовує." },
+      { nav: "Буфер обміну", eyebrow: "Історія буфера обміну", title: "⌃⌥V — усе, що ви копіювали",
+        text: "Оберіть стрілками, Return або цифра вставляє. Зберігається лише на цьому Mac 7 днів, паролі не зберігаються." },
       { nav: "Програми", eyebrow: "Розкладка для програм", title: "Кожній програмі — своя мова",
         text: "Перейшли в Telegram — увімкнулась українська, в Термінал — англійська. Налаштовується одним кліком у меню." },
       { nav: "Калькулятор", eyebrow: "Калькулятор", title: "Порахує прямо в тексті",
-        text: "Наберіть приклад і знак «=», ExoKey допише відповідь. Відсотки, дужки, кома чи крапка." },
+        text: "Наберіть приклад і знак «=», ExoKey допише відповідь. Відсотки, одиниці, час, валюти за курсом НБУ і криптовалюти." },
     ],
     s1: [["ghbdsn", "привіт", "UK"], ["Ltyz", "День", "UK"]],
+    cx: { typed: "ghbdsnn", mid: "привітт", fix: "привіт", code: "UK", tail: "усім" },
+    tr: { text: "Я знайшов дуже цікаву штуку, подивись", line: "I found a really interesting thing, take a look" },
+    ds: [["як справи", "?"], ["дякую", "!"], ["до зустрічі", "."]],
+    cb: { a: "Моя адреса: ", items: ["вул. Хрещатик, 22, Київ", "https://exokey.top", "Зустріч о 15:00"], pick: 0, title: "Буфер обміну" },
     s2: { typed: "nfr", fixed: "так", t1: "Скасовано: <b>1 з 2</b>", t2: "«nfr» більше не виправлятиметься" },
     s3: { a: "Дякую за ", ag: "швидку відповідь.", b: " Надішлю ", bg: "документи до кінця дня." },
     s4: { typed: "З пов", rest: "агою, команда ExoKey", saved: "Збережена фраза" },
     s5: { apps: [["Telegram", "UK"], ["Термінал", "EN"], ["Нотатки", "UK"]], text: "Мова перемикається разом із програмою" },
-    s6: [["2+2=", "4"], ["1250*12=", "15000"], ["200+10%=", "220"]],
+    s6: [["1250*12=", "15000"], ["200+10%=", "220"], ["5 miles in km =", " 8.05"], ["18:45-9:30=", "9:15"]],
     sp: [["Технічні ", "хорактестики", "характеристики"], ["", "дякуюю", "дякую"]],
     nm: { a: "Передай ", typed: "мар", rest: "ині", fixed: "Марині", then: " привіт", note: "Імена — з великої літери" },
     notes: "Нотатки", pause: "Пауза", play: "Відтворити",
@@ -250,25 +273,37 @@ const T = {
         text: "From the 3rd letter ExoKey checks the word against dictionaries, rewrites it and switches the layout. A colored label at the cursor shows the language." },
       { nav: "Typos", eyebrow: "Typo correction", title: "A typo? Press Tab and it's fixed",
         text: "When a word isn't in the dictionary, ExoKey finds the closest one: a missing, extra or swapped letter. The fix appears under the word; Tab replaces it, ⌃⌥Z brings yours back." },
+      { nav: "Layout + typo", eyebrow: "Typo in the wrong layout", title: "Wrong layout and a missed space? Fixed too",
+        text: "When a word is no word in any layout, ExoKey looks for it where it makes sense and offers the fix. Tab replaces it and switches the layout." },
       { nav: "Learning", eyebrow: "Learning", title: "Undo it twice and it stays as typed",
         text: "⌃⌥Z brings back what you typed. After two undos the word becomes an exception. New words, names and abbreviations are learned automatically." },
       { nav: "AI autocomplete", eyebrow: "AI autocomplete", title: "Suggests what you mean to write",
         text: "Gray text right after the cursor. Tab takes the next word, ⇧Tab the whole suggestion. The model runs on your Mac; nothing leaves it." },
+      { nav: "Translation line", eyebrow: "Translation line", title: "Write in your language, get English under the line",
+        text: "Pause for a second and a line under the text shows your paragraph in English, or your English corrected. Tab or a click replaces the text. Runs on the local AI model." },
+      { nav: "Double space", eyebrow: "Double space", title: "Two spaces end the sentence",
+        text: "A question gets “?”, a greeting or thanks gets “!”, anything else a period." },
       { nav: "Names", eyebrow: "Names", title: "Marina, not marina",
         text: "ExoKey knows names and places and capitalizes them in suggestions. It also learns how you write them." },
       { nav: "Phrases", eyebrow: "Phrases", title: "Your phrases in a few letters",
         text: "Saved phrases appear as soon as you start typing them. Suggestions you accept are remembered too." },
+      { nav: "Clipboard", eyebrow: "Clipboard history", title: "⌃⌥V brings back what you copied",
+        text: "Pick with the arrows, Return or a digit pastes. Kept only on this Mac for 7 days; passwords are never saved." },
       { nav: "Per-app", eyebrow: "Per-app layouts", title: "Each app gets its own language",
         text: "Switch to Telegram and Ukrainian turns on; switch to Terminal and it's English. Set it with one click in the menu." },
       { nav: "Calculator", eyebrow: "Calculator", title: "Math right in your text",
-        text: "Type an expression and “=”, and ExoKey adds the answer. Percentages, parentheses, comma or dot." },
+        text: "Type an expression and “=”, and ExoKey adds the answer. Percentages, units, times, currencies and crypto." },
     ],
     s1: [["руддщ", "hello", "EN"], ["ghbdsn", "привіт", "UK"]],
+    cx: { typed: "vt;levbh", fix: "между мир", code: "RU", tail: "и" },
+    tr: { text: "i found very interested thing, look", line: "I found a very interesting thing, take a look", mean: "Я знайшов дуже цікаву річ, подивись" },
+    ds: [["how are you", "?"], ["thanks", "!"], ["see you", "."]],
+    cb: { a: "My address: ", items: ["22 Khreshchatyk St, Kyiv", "https://exokey.top", "Meeting at 3 pm"], pick: 0, title: "Clipboard" },
     s2: { typed: "nfr", fixed: "так", t1: "Undone: <b>1 of 2</b>", t2: "“nfr” will no longer be corrected" },
     s3: { a: "Thanks for the ", ag: "quick reply.", b: " I'll send ", bg: "the documents by end of day." },
     s4: { typed: "Best re", rest: "gards, the ExoKey team", saved: "Saved phrase" },
     s5: { apps: [["Telegram", "UK"], ["Terminal", "EN"], ["Notes", "EN"]], text: "The layout follows the app" },
-    s6: [["2+2=", "4"], ["1250*12=", "15000"], ["200+10%=", "220"]],
+    s6: [["1250*12=", "15000"], ["200+10%=", "220"], ["5 miles in km =", " 8.05"], ["18:45-9:30=", "9:15"]],
     sp: [["Please ", "recieve", "receive"], ["the ", "tommorow", "tomorrow"]],
     nm: { a: "Say hi to ", typed: "mar", rest: "ina", fixed: "Marina", then: " for me", note: "Names get a capital letter" },
     notes: "Notes", pause: "Pause", play: "Play",
@@ -280,7 +315,7 @@ const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let lang = "uk";
 try { const s = localStorage.getItem("exokey-demo-lang"); if (s === "en" || s === "uk") lang = s; } catch (e) {}
 let scene = 0, run = 0, playing = true;
-const SCENE_COUNT = 8;
+
 
 class Stop extends Error {}
 function sleep(ms, token) {
@@ -372,6 +407,29 @@ const scenes = [
     }
     await sleep(1600, tok);
   },
+  async tok => { // wrong layout + typo
+    const L = T[lang].cx;
+    badge("EN"); await sleep(500, tok);
+    if (L.mid) {             // the layout is fixed mid-word, the typo is offered after the space
+      await type(L.typed.slice(0, 3), tok, 150);
+      await sleep(220, tok);
+      replaceLast(3, L.mid.slice(0, 3), "hl"); badge(L.code);
+      await sleep(450, tok);
+      lines[lines.length - 1].forEach(s => s.cls = "");
+      await type(L.mid.slice(3), tok, 130);
+    } else await type(L.typed, tok, 140);
+    await type(" ", tok, 100);
+    await sleep(400, tok);
+    caretPlaque = { text: L.fix, back: (L.mid || L.typed).length + 1 }; render();
+    await sleep(1500, tok);
+    key("Tab"); await sleep(250, tok);
+    caretPlaque = null;
+    replaceLast((L.mid || L.typed).length + 1, L.fix, "hl"); push(" "); badge(L.code);
+    await sleep(800, tok);
+    lines[lines.length - 1].forEach(s => s.cls = ""); render();
+    await type(L.tail, tok, 120);
+    await sleep(1800, tok);
+  },
   async tok => { // learning
     const L = T[lang].s2;
     for (let i = 1; i <= 2; i++) {
@@ -407,6 +465,33 @@ const scenes = [
     push(L.bg.slice(first.length)); render();
     await sleep(2200, tok);
   },
+  async tok => { // translation line
+    const L = T[lang].tr;
+    badge(lang === "uk" ? "UK" : "EN");
+    await type(L.text, tok, 70);
+    await sleep(1000, tok);
+    $("extra").innerHTML = `<div class="subline">${L.line}${L.mean ? `<small>${L.mean}</small>` : ""}</div>`;
+    await sleep(2200, tok);
+    key("Tab"); await sleep(250, tok);
+    $("extra").innerHTML = "";
+    lines = [[{ t: L.line, cls: "hl" }]]; render(); badge("EN");
+    await sleep(900, tok);
+    lines[0][0].cls = ""; render();
+    await sleep(1800, tok);
+  },
+  async tok => { // double space
+    const L = T[lang].ds;
+    badge(lang === "uk" ? "UK" : "EN");
+    for (const [w, mark] of L) {
+      await type(w, tok, 100);
+      await type(" ", tok, 120);
+      key("␣ ␣"); await sleep(160, tok);
+      replaceLast(1, mark + " ", "hl"); await sleep(700, tok);
+      lines[lines.length - 1].forEach(s => s.cls = ""); render();
+      await sleep(300, tok);
+    }
+    await sleep(1600, tok);
+  },
   async tok => { // names
     const L = T[lang].nm;
     badge(lang === "uk" ? "UK" : "EN");
@@ -435,6 +520,22 @@ const scenes = [
     key("⇧ Tab"); await sleep(250, tok);
     push(L.rest); render();
     await sleep(2200, tok);
+  },
+  async tok => { // clipboard history
+    const L = T[lang].cb;
+    badge(lang === "uk" ? "UK" : "EN");
+    await type(L.a, tok, 90);
+    await sleep(500, tok);
+    key("⌃ ⌥ V"); await sleep(250, tok);
+    const show = sel => { $("extra").innerHTML = `<div class="clip"><div class="h">${L.title}</div>${L.items.map((t, i) => `<div class="i${i === sel ? " on" : ""}"><b>${i + 1}</b>${t}</div>`).join("")}</div>`; };
+    show(-1); await sleep(700, tok);
+    show(0); await sleep(1000, tok);
+    key("Return"); await sleep(250, tok);
+    $("extra").innerHTML = "";
+    push(L.items[L.pick], "hl"); render();
+    await sleep(900, tok);
+    lines[lines.length - 1].forEach(s => s.cls = ""); render();
+    await sleep(1600, tok);
   },
   async tok => { // per-app
     const L = T[lang].s5;
@@ -510,7 +611,7 @@ async function go(i) {
     await scenes[i](tok);
     if (tok !== run) return;
     bar.style.transition = "width .2s"; bar.style.width = "100%";
-    if (playing) go((i + 1) % SCENE_COUNT);
+    if (playing) go((i + 1) % scenes.length);
   } catch (e) { if (!(e instanceof Stop)) console.error(e); }
 }
 

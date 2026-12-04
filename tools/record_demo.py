@@ -8,7 +8,7 @@ from playwright.sync_api import sync_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 lang = sys.argv[1] if len(sys.argv) > 1 else "en"
 out = ROOT / "docs" / "media" / f"demo-{lang}.gif"
-SECONDS, FPS, WIDTH = float(sys.argv[2]) if len(sys.argv) > 2 else 110, 8, 760
+SECONDS, FPS, WIDTH = float(sys.argv[2]) if len(sys.argv) > 2 else 200, 8, 760
 
 with sync_playwright() as p:
     b = p.chromium.launch(channel="chrome")
