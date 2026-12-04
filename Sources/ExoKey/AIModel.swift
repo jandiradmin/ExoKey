@@ -18,11 +18,11 @@ final class AIModel: NSObject, ObservableObject, URLSessionDownloadDelegate {
         .fast: Variant(file: "model-fast.gguf",
                        url: URL(string: "https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf")!,
                        name: "Qwen3-4B-Instruct-2507 (Q4_K_M)", bytes: 2_497_281_120, sizeText: "2,5",
-                       sha256: "@FAST_SHA@"),
+                       sha256: "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597"),
         .quality: Variant(file: "model-base.gguf",
                           url: URL(string: "https://huggingface.co/mradermacher/Qwen3-4B-Base-GGUF/resolve/main/Qwen3-4B-Base.Q4_K_M.gguf")!,
                           name: "Qwen3-4B-Base (Q4_K_M)", bytes: 2_497_280_736, sizeText: "2,5",
-                          sha256: "@BASE_SHA@"),
+                          sha256: "a7eb1d92eaf34e116f8b522aeeaf4072e66d69b5b10676e0cb7cd9e11889bed6"),
     ]
     static var current: Variant { variants[Settings.shared.aiVariant]! }
     static var modelURL: URL { current.url }
