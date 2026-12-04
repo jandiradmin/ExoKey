@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 
 /// Local language model: on-demand download of llama.cpp server + GGUF model, and the server process.
 final class AIModel: NSObject, ObservableObject, URLSessionDownloadDelegate {
@@ -6,18 +7,22 @@ final class AIModel: NSObject, ObservableObject, URLSessionDownloadDelegate {
 
     // Pinned versions
     static let engineURL = URL(string: "https://github.com/ggml-org/llama.cpp/releases/download/b11840/llama-b11840-bin-macos-arm64.tar.gz")!
+    /// SHA-256 of the pinned downloads: a file that doesn't match is deleted, never run or loaded.
+    static let engineSHA256 = "f24acd73f63f6c54b02dcee483c6d30d71b7b732e216c9215a932268e5c7d6f4"
     struct Variant {
-        let file: String, url: URL, name: String, bytes: Int64, sizeText: String
+        let file: String, url: URL, name: String, bytes: Int64, sizeText: String, sha256: String
     }
     // Default: the model of the early versions (users preferred its phrase suggestions).
     // Alternative: the Base model (better next-word numbers in tests, but users found it worse in practice).
     static let variants: [AIVariant: Variant] = [
         .fast: Variant(file: "model-fast.gguf",
                        url: URL(string: "https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf")!,
-                       name: "Qwen3-4B-Instruct-2507 (Q4_K_M)", bytes: 2_497_281_120, sizeText: "2,5"),
+                       name: "Qwen3-4B-Instruct-2507 (Q4_K_M)", bytes: 2_497_281_120, sizeText: "2,5",
+                       sha256: "@FAST_SHA@"),
         .quality: Variant(file: "model-base.gguf",
                           url: URL(string: "https://huggingface.co/mradermacher/Qwen3-4B-Base-GGUF/resolve/main/Qwen3-4B-Base.Q4_K_M.gguf")!,
-                          name: "Qwen3-4B-Base (Q4_K_M)", bytes: 2_497_280_736, sizeText: "2,5"),
+                          name: "Qwen3-4B-Base (Q4_K_M)", bytes: 2_497_280_736, sizeText: "2,5",
+                          sha256: "@BASE_SHA@"),
     ]
     static var current: Variant { variants[Settings.shared.aiVariant]! }
     static var modelURL: URL { current.url }
@@ -125,6 +130,12 @@ final class AIModel: NSObject, ObservableObject, URLSessionDownloadDelegate {
                 let tgz = dir.appendingPathComponent("engine.tgz")
                 try? fm.removeItem(at: tgz)
                 try fm.moveItem(at: loc, to: tgz)
+                guard Self.sha256(of: tgz) == Self.engineSHA256 else {
+                    try? fm.removeItem(at: tgz)
+                    state = .failed("checksum")
+                    Log.write("ai: engine checksum mismatch — deleted")
+                    return
+                }
                 try? fm.removeItem(at: engineDir)
                 try fm.createDirectory(at: engineDir, withIntermediateDirectories: true)
                 let p = Process()
@@ -137,12 +148,30 @@ final class AIModel: NSObject, ObservableObject, URLSessionDownloadDelegate {
                 task = session.downloadTask(with: Self.modelURL)
                 task?.resume()
             } else {
-                try? fm.removeItem(at: modelFile)
-                try fm.moveItem(at: loc, to: modelFile)
+                // 2.5 GB: checked off the main thread; the model gets its real name only when it matches
+                let part = modelFile.appendingPathExtension("part")
+                let target = modelFile, expected = Self.current.sha256
+                try? fm.removeItem(at: part)
+                try fm.moveItem(at: loc, to: part)
                 task = nil
-                state = .installed
-                Log.write("ai: download done")
-                if Settings.shared.aiEnabled { start() }
+                DispatchQueue.global(qos: .utility).async {
+                    let ok = Self.sha256(of: part) == expected
+                    DispatchQueue.main.async {
+                        guard ok else {
+                            try? fm.removeItem(at: part)
+                            self.state = .failed("checksum")
+                            Log.write("ai: model checksum mismatch — deleted")
+                            return
+                        }
+                        try? fm.removeItem(at: target)
+                        do { try fm.moveItem(at: part, to: target) } catch {
+                            self.state = .failed(error.localizedDescription); return
+                        }
+                        self.state = .installed
+                        Log.write("ai: download done")
+                        if Settings.shared.aiEnabled { self.start() }
+                    }
+                }
             }
         } catch {
             state = .failed(error.localizedDescription)
@@ -154,6 +183,19 @@ final class AIModel: NSObject, ObservableObject, URLSessionDownloadDelegate {
         if e.code == NSURLErrorCancelled { return }
         state = .failed(e.localizedDescription)
         Log.write("ai: download error \(e.code)")
+    }
+
+    /// Streams the file through SHA-256 (no 2.5 GB in memory). Lowercase hex, nil if unreadable.
+    static func sha256(of url: URL) -> String? {
+        guard let h = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? h.close() }
+        var hasher = SHA256()
+        while true {
+            let chunk = autoreleasepool { h.readData(ofLength: 4 << 20) }
+            if chunk.isEmpty { break }
+            hasher.update(data: chunk)
+        }
+        return hasher.finalize().map { String(format: "%02x", $0) }.joined()
     }
 
     // MARK: Server
@@ -171,15 +213,34 @@ final class AIModel: NSObject, ObservableObject, URLSessionDownloadDelegate {
         return loadedAdapters.enumerated().map { ["id": $0.offset, "scale": $0.element == on ? 1.0 : 0.0] }
     }
 
+    /// Between start() and the server process running (the leftover server is being stopped off the main thread).
+    private var launching = false
+
     func start() {
-        guard Settings.shared.aiMode == .model, isInstalled, process == nil, let bin = serverBinary else { return }
+        guard Settings.shared.aiMode == .model, isInstalled, process == nil, !launching, serverBinary != nil else { return }
         state = .starting
-        // kill a server left over from a previous ExoKey run
-        let k = Process()
-        k.executableURL = URL(fileURLWithPath: "/usr/bin/pkill")
-        k.arguments = ["-f", "ExoKey/ai/engine/"]
-        try? k.run(); k.waitUntilExit()
-        Thread.sleep(forTimeInterval: 0.3)
+        launching = true
+        // kill a server left over from a previous ExoKey run — off the main thread (the keyboard tap runs there)
+        DispatchQueue.global(qos: .userInitiated).async {
+            let k = Process()
+            k.executableURL = URL(fileURLWithPath: "/usr/bin/pkill")
+            k.arguments = ["-f", "ExoKey/ai/engine/"]
+            try? k.run(); k.waitUntilExit()
+            Thread.sleep(forTimeInterval: 0.3)
+            DispatchQueue.main.async {
+                self.launching = false
+                self.launch()
+            }
+        }
+    }
+
+    private func launch() {
+        // stopped, switched off or removed while the old server was being stopped
+        guard state == .starting, Settings.shared.aiEnabled, Settings.shared.aiMode == .model, isInstalled,
+              process == nil, let bin = serverBinary else {
+            if state == .starting { state = isInstalled ? .installed : .notInstalled }
+            return
+        }
         let p = Process()
         p.executableURL = bin
         p.currentDirectoryURL = bin.deletingLastPathComponent()
@@ -201,6 +262,9 @@ final class AIModel: NSObject, ObservableObject, URLSessionDownloadDelegate {
                 if wasRunning { self.state = self.isInstalled ? .installed : .notInstalled }
                 // the server died (killed, crashed, out of memory): bring it back instead of silently going without AI
                 if wasRunning, Settings.shared.aiEnabled, Settings.shared.aiMode == .model {
+                    // a server that ran fine for 10 minutes: an old crash says nothing about this one
+                    if let r = self.readySince, Date().timeIntervalSince(r) > 600 { self.restarts = 0 }
+                    self.readySince = nil
                     self.restarts += 1
                     Log.write("ai: server stopped unexpectedly, restarting (\(self.restarts))")
                     let delay = self.restarts > 5 ? 60.0 : 2.0
@@ -227,17 +291,24 @@ final class AIModel: NSObject, ObservableObject, URLSessionDownloadDelegate {
                 guard let self = self else { return }
                 if (resp as? HTTPURLResponse)?.statusCode == 200 {
                     self.state = .ready
+                    self.readySince = Date()
                     Log.write("ai: ready")
                 } else if attempt < 120 {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.waitHealthy(attempt: attempt + 1) }
                 } else {
+                    // never came up: don't leave a dead server holding the port and 2.5 GB of memory
+                    let p = self.process
+                    self.process = nil
+                    p?.terminate()
                     self.state = .failed("server timeout")
+                    Log.write("ai: server did not become ready — stopped")
                 }
             }
         }.resume()
     }
 
     private var restarts = 0
+    private var readySince: Date?
 
     func stop() {
         let p = process
