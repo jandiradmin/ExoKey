@@ -37,6 +37,7 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        keyboard.fieldChanged()
         keyboard.autoShift()
         People.shared.reload(self)
     }
@@ -60,6 +61,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     override func textDidChange(_ textInput: UITextInput?) {
+        keyboard.fieldChanged()          // another field may have taken the focus without the keyboard closing
         keyboard.scheduleRefresh()
     }
 }
