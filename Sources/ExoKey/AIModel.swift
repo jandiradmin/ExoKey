@@ -171,6 +171,15 @@ final class AIModel: NSObject, ObservableObject, URLSessionDownloadDelegate {
         return loadedAdapters.enumerated().map { ["id": $0.offset, "scale": $0.element == on ? 1.0 : 0.0] }
     }
 
+    /// Random key for this server run: llama-server allows any web page (CORS *) by default,
+    /// so without a key every site open in a browser could use the local model.
+    private var apiKey = ""
+    private func serverRequest(_ path: String) -> URLRequest {
+        var r = URLRequest(url: URL(string: "http://127.0.0.1:\(Self.port)\(path)")!)
+        r.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+        return r
+    }
+
     func start() {
         guard Settings.shared.aiMode == .model, isInstalled, process == nil, let bin = serverBinary else { return }
         state = .starting
@@ -183,8 +192,13 @@ final class AIModel: NSObject, ObservableObject, URLSessionDownloadDelegate {
         let p = Process()
         p.executableURL = bin
         p.currentDirectoryURL = bin.deletingLastPathComponent()
+        // key via the environment, not argv: `ps` shows arguments to every user
+        apiKey = UUID().uuidString + UUID().uuidString
+        var env = ProcessInfo.processInfo.environment
+        env["LLAMA_API_KEY"] = apiKey
+        p.environment = env
         p.arguments = ["-m", modelFile.path, "--host", "127.0.0.1", "--port", String(Self.port),
-                       "-c", "8192", "-ngl", "99", "--parallel", "2"]   // 2 slots: the suggestion and the translation line don't evict each other's cache
+                       "-c", "8192", "-ngl", "99", "--parallel", "2", "--no-slots"]   // 2 slots: the suggestion and the translation line don't evict each other's cache
         // add-ons ("Учебник", "Мой стиль"): loaded once, switched on/off per request without a restart
         loadedAdapters = Adapter.allCases.filter { FileManager.default.fileExists(atPath: adapterFile($0).path) }
         if !loadedAdapters.isEmpty {
@@ -220,7 +234,7 @@ final class AIModel: NSObject, ObservableObject, URLSessionDownloadDelegate {
 
     private func waitHealthy(attempt: Int) {
         guard process != nil else { return }
-        var req = URLRequest(url: URL(string: "http://127.0.0.1:\(Self.port)/health")!)
+        var req = serverRequest("/health")
         req.timeoutInterval = 1
         URLSession.shared.dataTask(with: req) { [weak self] _, resp, _ in
             DispatchQueue.main.async {
@@ -252,7 +266,7 @@ final class AIModel: NSObject, ObservableObject, URLSessionDownloadDelegate {
     @discardableResult
     func stream(_ prompt: String, maxTokens: Int, onUpdate: @escaping (String, Bool, Bool) -> Void) -> Task<Void, Never>? {
         guard state == .ready else { return nil }
-        var req = URLRequest(url: URL(string: "http://127.0.0.1:\(Self.port)/completion")!)
+        var req = serverRequest("/completion")
         req.httpMethod = "POST"
         req.timeoutInterval = 5
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -305,7 +319,7 @@ final class AIModel: NSObject, ObservableObject, URLSessionDownloadDelegate {
     /// "please give me the expl" → "anation", where the dictionary alone would say "ain").
     func wordCompletion(_ prompt: String, done: @escaping (String, Double) -> Void) {
         guard state == .ready else { return }
-        var req = URLRequest(url: URL(string: "http://127.0.0.1:\(Self.port)/completion")!)
+        var req = serverRequest("/completion")
         req.httpMethod = "POST"
         req.timeoutInterval = 2
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -330,7 +344,7 @@ final class AIModel: NSObject, ObservableObject, URLSessionDownloadDelegate {
     /// The model's most likely next tokens with probabilities (one step only — fast).
     func nextTokens(_ prompt: String, k: Int = 12, done: @escaping ([(token: String, p: Double)]) -> Void) {
         guard state == .ready else { done([]); return }
-        var req = URLRequest(url: URL(string: "http://127.0.0.1:\(Self.port)/completion")!)
+        var req = serverRequest("/completion")
         req.httpMethod = "POST"
         req.timeoutInterval = 1.5
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -351,7 +365,7 @@ final class AIModel: NSObject, ObservableObject, URLSessionDownloadDelegate {
     /// Returns (text, cutByTokenLimit).
     func complete(_ prompt: String, maxTokens: Int = 28, completion: @escaping (String?, Bool) -> Void) {
         guard state == .ready else { completion(nil, false); return }
-        var req = URLRequest(url: URL(string: "http://127.0.0.1:\(Self.port)/completion")!)
+        var req = serverRequest("/completion")
         req.httpMethod = "POST"
         req.timeoutInterval = 3
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -370,7 +384,7 @@ final class AIModel: NSObject, ObservableObject, URLSessionDownloadDelegate {
     @discardableResult
     func chat(system: String, user: String, maxTokens: Int, completion: @escaping (String?) -> Void) -> URLSessionDataTask? {
         guard state == .ready else { completion(nil); return nil }
-        var req = URLRequest(url: URL(string: "http://127.0.0.1:\(Self.port)/completion")!)
+        var req = serverRequest("/completion")
         req.httpMethod = "POST"
         req.timeoutInterval = 20
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
