@@ -5,17 +5,17 @@
 <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-LW9CL37B92');</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>ExoTools — мережеві утиліти для macOS і Windows</title>
-<meta name="description" content="ExoTools (Exo Network Tools) — безкоштовна програма з відкритим кодом: ping, traceroute, MTR, Geo MTR з картою, DNS, NSLookup, whois, сканер портів, тест швидкості. macOS і Windows. Network tools for macOS and Windows.">
+<title>ExoTools — мережеві утиліти для macOS, Windows і Android</title>
+<meta name="description" content="ExoTools (Exo Network Tools) — безкоштовна програма з відкритим кодом: ping, traceroute, MTR, Geo MTR з картою, DNS, NSLookup, whois, сканер портів, тест швидкості. macOS, Windows і Android. Network tools for macOS, Windows and Android.">
 <link rel="canonical" href="https://exokey.top/exotools/">
 <meta property="og:title" content="ExoTools — Exo Network Tools">
-<meta property="og:description" content="Ping, traceroute, MTR, Geo MTR, DNS, whois, port scan, LAN scan, per-app traffic monitor and speed test in one window. macOS & Windows, open source.">
+<meta property="og:description" content="Ping, traceroute, MTR, Geo MTR, DNS, whois, port scan, LAN scan, per-app traffic monitor and speed test in one window. macOS, Windows & Android, open source.">
 <meta property="og:image" content="https://exokey.top/media/exotools/mtr.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Exo">
 <meta property="og:url" content="https://exokey.top/exotools/">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "ExoTools", "alternateName": "Exo Network Tools", "url": "https://exokey.top/exotools/", "operatingSystem": "macOS, Windows", "applicationCategory": "NetworkingApplication", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "downloadUrl": "https://git.exokey.top/yan/ExoTools/releases", "image": "https://exokey.top/media/exotools/mtr.png", "inLanguage": ["en", "uk", "ru"], "description": "Free network tools for macOS and Windows: ping, traceroute, MTR, Geo MTR with a map, DNS, NSLookup, whois, port scanner, LAN scanner, network monitor, speed test.", "featureList": ["Ping", "Traceroute", "MTR", "Geo MTR on a map", "DNS lookup", "NSLookup", "Whois", "Port scanner", "LAN scanner", "Network monitor", "Speed test"], "author": {"@type": "Person", "name": "Yan Hordashevskyy"}, "sameAs": ["https://git.exokey.top/yan/ExoTools"]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "ExoTools", "alternateName": "Exo Network Tools", "url": "https://exokey.top/exotools/", "operatingSystem": "macOS, Windows, Android", "applicationCategory": "NetworkingApplication", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "downloadUrl": "https://github.com/jandiradmin/ExoTools/releases/latest", "image": "https://exokey.top/media/exotools/mtr.png", "inLanguage": ["en", "uk", "ru"], "description": "Free network tools for macOS, Windows and Android: ping, traceroute, MTR, Geo MTR with a map, DNS, NSLookup, whois, port scanner, LAN scanner, network monitor, speed test.", "featureList": ["Ping", "Traceroute", "MTR", "Geo MTR on a map", "DNS lookup", "NSLookup", "Whois", "Port scanner", "LAN scanner", "Network monitor", "Speed test"], "author": {"@type": "Person", "name": "Yan Hordashevskyy"}, "sameAs": ["https://git.exokey.top/yan/ExoTools"]}</script>
 <link rel="icon" href="/media/exotools/favicon.ico" sizes="48x48">
 <link rel="icon" href="/media/exotools/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/media/exotools/apple-touch-icon.png">
@@ -37,7 +37,7 @@
 html, body { background: var(--bg); color: var(--fg); margin: 0; }
 body { font: 400 17px/1.6 var(--font-body); -webkit-font-smoothing: antialiased; }
 a { color: inherit; }
-img { max-width: 100%; display: block; }
+img { max-width: 100%; height: auto; display: block; }
 .wrap { max-width: 1040px; margin: 0 auto; padding: 0 max(16px, env(safe-area-inset-left, 0px)); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
 .nav .wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 64px; }
@@ -58,6 +58,7 @@ h3 { font: 600 18px/1.3 var(--font-body); margin: 0 0 4px; }
 .btn { display: inline-flex; align-items: center; gap: 8px; border-radius: 12px; padding: 13px 22px; font: 600 16px/1 var(--font-body); text-decoration: none; border: 1px solid var(--line); background: var(--card); }
 .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .note { font-size: 14px; color: var(--muted); }
+.note code { font-size: 13px; user-select: all; }
 .hero-shot { margin-top: 36px; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 30px 80px rgba(0,0,0,.45); background: #111318; }
 .features { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; margin-top: 22px; }
 .feat { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; }
@@ -114,11 +115,13 @@ dialog img { max-width: 96vw; max-height: 92vh; border-radius: 10px; }
   <h1 data-i="h1">Усі мережеві утиліти в одному вікні</h1>
   <p class="lead" data-i="lead">Ping, traceroute, MTR, Geo MTR з картою маршруту, DNS, NSLookup, whois, сканер портів, сканер локальної мережі, монітор трафіку програм і тест швидкості. Без командного рядка, без прав адміністратора на macOS. Безкоштовно і з відкритим кодом.</p>
   <div class="cta">
-    <a class="btn primary" href="https://git.exokey.top/yan/ExoTools/releases" data-dl="mac" data-i="dl_mac">Завантажити для macOS</a>
-    <a class="btn primary" href="https://git.exokey.top/yan/ExoTools/releases" data-dl="win" data-i="dl_win">Завантажити для Windows</a>
+    <a class="btn primary" href="https://github.com/jandiradmin/ExoTools/releases/download/v0.2.3/ExoTools_0.2.3_aarch64.dmg" data-dl="mac" data-i="dl_mac">Завантажити для macOS</a>
+    <a class="btn primary" href="https://github.com/jandiradmin/ExoTools/releases/download/v0.2.3/ExoTools_0.2.3_x64-setup.exe" data-dl="win" data-i="dl_win">Завантажити для Windows</a>
+    <a class="btn primary" href="https://github.com/jandiradmin/ExoTools/releases/download/v0.2.3/ExoTools_0.2.3_android.apk" data-dl="android" data-i="dl_and">Завантажити для Android</a>
     <a class="btn" href="https://git.exokey.top/yan/ExoTools" data-i="src">Код</a>
   </div>
-  <p class="note" data-i="req">macOS 11+ (Apple Silicon) · Windows 10/11 (x64) · v0.2.2 · brew install --cask jandiradmin/tap/exotools</p>
+  <p class="note" data-i="req">macOS 11+ (Apple Silicon) · Windows 10/11 (x64) · Android 7+ · v0.2.3</p>
+  <p class="note">Homebrew: <code>brew install --cask jandiradmin/tap/exotools</code></p>
   <div class="hero-shot"><img src="/media/exotools/mtr.png" width="1240" height="820" alt="ExoTools MTR" loading="eager"></div>
 
   <h2 data-i="f_h2">Що вміє</h2>
@@ -133,9 +136,10 @@ dialog img { max-width: 96vw; max-height: 92vh; border-radius: 10px; }
     <div class="feat"><h3>DNS (dig)</h3><p data-i="f_dns">Будь-який тип запису, системний, Cloudflare, Google, Quad9 або свій резолвер.</p></div>
     <div class="feat"><h3>Whois</h3><p data-i="f_whois">Домени, IP, ASN — сам іде за посиланнями IANA → реєстр → реєстратор.</p></div>
     <div class="feat"><h3>Port scan</h3><p data-i="f_port">TCP-сканер у стилі nmap: top-100, 1–1024, усі порти або свій список, банери сервісів.</p></div>
-    <div class="feat"><h3>LAN scan</h3><p data-i="f_lan">Усі пристрої в локальній мережі: IP, ім'я, MAC, виробник і ping — як arp-scan, без прав адміністратора.</p></div>
+    <div class="feat"><h3>LAN scan</h3><p data-i="f_lan">Усі пристрої в локальній мережі: IP, MAC, виробник і що це за пристрій (Bonjour, UPnP, NetBIOS) — принтер, камера, телевізор. Кнопки Web / Ping / Ports біля кожного.</p></div>
     <div class="feat"><h3>Net monitor</h3><p data-i="f_netmon">Які програми зараз користуються мережею: трафік по кожній (Інтернет / LAN) і їхні з'єднання. macOS.</p></div>
     <div class="feat"><h3>Speed test</h3><p data-i="f_speed">Затримка, джитер, завантаження і віддача.</p></div>
+    <div class="feat"><h3 data-i="f_upd_h">Оновлення</h3><p data-i="f_upd">Сама знаходить нову версію і оновлюється в один клік. Назад і вперед між інструментами: Backspace, бічні кнопки миші, ⌘[ / ⌘].</p></div>
     <div class="feat"><h3 data-i="f_hist_h">Історія</h3><p data-i="f_hist">Останні запити кожного інструмента, ★ обране, «Копіювати звіт», Esc — стоп.</p></div>
   </div>
 
@@ -144,8 +148,9 @@ dialog img { max-width: 96vw; max-height: 92vh; border-radius: 10px; }
 
   <h2 data-i="i_h2">Встановлення</h2>
   <ol class="steps">
-    <li data-i="i_mac">macOS: відкрийте <b>.dmg</b> і перетягніть ExoTools у «Програми». Під час першого запуску: правий клік на програмі → «Відкрити».</li>
+    <li data-i="i_mac">macOS: відкрийте .dmg і перетягніть ExoTools у «Програми» (або brew install --cask jandiradmin/tap/exotools). Під час першого запуску: Системні параметри → Конфіденційність і безпека → «Усе одно відкрити». Далі програма оновлюється сама.</li>
     <li data-i="i_win">Windows: запустіть <b>ExoTools_x64-setup.exe</b>. Якщо SmartScreen попередить — «Докладніше» → «Усе одно запустити». ICMP ping і traceroute потребують запуску від імені адміністратора, TCP ping працює і так.</li>
+    <li data-i="i_and">Android: завантажте ExoTools_0.2.3_android.apk, відкрийте його і дозвольте встановлення з цього джерела. На телефоні немає traceroute, MTR і монітора мережі.</li>
     <li data-i="i_fb">Знайшли помилку чи маєте ідею? <a href="/feedback/?product=exotools">Напишіть нам</a>.</li>
   </ol>
 </main>
@@ -158,11 +163,11 @@ dialog img { max-width: 96vw; max-height: 92vh; border-radius: 10px; }
 const SHOTS = ["mtr", "geomtr", "ping", "trace", "dns", "whois", "portscan"];
 const T = {
   uk: {
-    title: "ExoTools — мережеві утиліти для macOS і Windows",
+    title: "ExoTools — мережеві утиліти для macOS, Windows і Android",
     h1: "Усі мережеві утиліти в одному вікні",
     lead: "Ping, traceroute, MTR, Geo MTR з картою маршруту, DNS, NSLookup, whois, сканер портів, сканер локальної мережі, монітор трафіку програм і тест швидкості. Без командного рядка, без прав адміністратора на macOS. Безкоштовно і з відкритим кодом.",
-    dl_mac: "Завантажити для macOS", dl_win: "Завантажити для Windows", src: "Код",
-    req: "macOS 11+ (Apple Silicon) · Windows 10/11 (x64) · v0.2.2 · brew install --cask jandiradmin/tap/exotools",
+    dl_mac: "Завантажити для macOS", dl_win: "Завантажити для Windows", dl_and: "Завантажити для Android", src: "Код",
+    req: "macOS 11+ (Apple Silicon) · Windows 10/11 (x64) · Android 7+ · v0.2.3",
     f_h2: "Що вміє",
     f_myip: "Публічна IPv4/IPv6, місто, провайдер і ASN, карта. Пошук будь-якої IP-адреси.",
     f_ipconfig: "Інтерфейси, маски, MAC, MTU, шлюз і DNS-сервери — як ipconfig /all.",
@@ -174,23 +179,25 @@ const T = {
     f_dns: "Будь-який тип запису, системний, Cloudflare, Google, Quad9 або свій резолвер.",
     f_whois: "Домени, IP, ASN — сам іде за посиланнями IANA → реєстр → реєстратор.",
     f_port: "TCP-сканер у стилі nmap: top-100, 1–1024, усі порти або свій список, банери сервісів.",
-    f_lan: "Усі пристрої в локальній мережі: IP, ім'я, MAC, виробник і ping — як arp-scan, без прав адміністратора.",
+    f_lan: "Усі пристрої в локальній мережі: IP, MAC, виробник і що це за пристрій (Bonjour, UPnP, NetBIOS) — принтер, камера, телевізор. Кнопки Web / Ping / Ports біля кожного.",
     f_netmon: "Які програми зараз користуються мережею: трафік по кожній (Інтернет / LAN) і їхні з'єднання. macOS.",
     f_speed: "Затримка, джитер, завантаження і віддача.",
+    f_upd_h: "Оновлення", f_upd: "Сама знаходить нову версію і оновлюється в один клік. Назад і вперед між інструментами: Backspace, бічні кнопки миші, ⌘[ / ⌘].",
     f_hist_h: "Історія", f_hist: "Останні запити кожного інструмента, ★ обране, «Копіювати звіт», Esc — стоп.",
     s_h2: "Скріншоти",
     cap: { mtr: ["MTR", "статистика по кожному вузлу в реальному часі"], geomtr: ["Geo MTR", "маршрут на карті з містами та ASN"], ping: ["Ping", "графік затримки та втрати"], trace: ["Traceroute", "ICMP / UDP / TCP"], dns: ["DNS (dig)", "записи та вибір резолвера"], whois: ["Whois", "домени, IP, ASN"], portscan: ["Port scan", "відкриті порти й сервіси"], speed: ["Speed test", "завантаження, віддача, ping"] },
     i_h2: "Встановлення",
-    i_mac: "macOS: відкрийте .dmg і перетягніть ExoTools у «Програми». Під час першого запуску: правий клік на програмі → «Відкрити».",
+    i_mac: "macOS: відкрийте .dmg і перетягніть ExoTools у «Програми» (або brew install --cask jandiradmin/tap/exotools). Під час першого запуску: Системні параметри → Конфіденційність і безпека → «Усе одно відкрити». Далі програма оновлюється сама.",
+    i_and: "Android: завантажте ExoTools_0.2.3_android.apk, відкрийте його і дозвольте встановлення з цього джерела. На телефоні немає traceroute, MTR і монітора мережі.",
     i_win: "Windows: запустіть ExoTools_x64-setup.exe. Якщо SmartScreen попередить — «Докладніше» → «Усе одно запустити». ICMP ping і traceroute потребують запуску від імені адміністратора, TCP ping працює і так.",
     i_fb: "Знайшли помилку чи маєте ідею? Напишіть нам.", fb: "Відгуки"
   },
   en: {
-    title: "ExoTools — network tools for macOS and Windows",
+    title: "ExoTools — network tools for macOS, Windows and Android",
     h1: "All your network tools in one window",
     lead: "Ping, traceroute, MTR, Geo MTR with a route map, DNS, NSLookup, whois, port scanner, LAN scanner, per-app traffic monitor and speed test. No command line, no admin rights on macOS. Free and open source.",
-    dl_mac: "Download for macOS", dl_win: "Download for Windows", src: "Source code",
-    req: "macOS 11+ (Apple Silicon) · Windows 10/11 (x64) · v0.2.2 · brew install --cask jandiradmin/tap/exotools",
+    dl_mac: "Download for macOS", dl_win: "Download for Windows", dl_and: "Download for Android", src: "Source code",
+    req: "macOS 11+ (Apple Silicon) · Windows 10/11 (x64) · Android 7+ · v0.2.3",
     f_h2: "What it does",
     f_myip: "Public IPv4/IPv6, city, ISP and ASN, map. Look up any IP address.",
     f_ipconfig: "Interfaces, masks, MAC, MTU, gateway and DNS servers — like ipconfig /all.",
@@ -202,23 +209,25 @@ const T = {
     f_dns: "Any record type; system, Cloudflare, Google, Quad9 or your own resolver.",
     f_whois: "Domains, IPs, ASNs — follows referrals IANA → registry → registrar.",
     f_port: "nmap-style TCP scanner: top-100, 1–1024, all ports or a custom list, service banners.",
-    f_lan: "Every device on your local network: IP, name, MAC, vendor and ping — like arp-scan, no admin rights.",
+    f_lan: "Every device on your network: IP, MAC, vendor and what it is (Bonjour, UPnP, NetBIOS) — printer, camera, TV. Web / Ping / Ports buttons next to each.",
     f_netmon: "Which apps use the network right now: traffic per app (Internet / LAN) and their connections. macOS.",
     f_speed: "Latency, jitter, download and upload.",
+    f_upd_h: "Updates", f_upd: "Finds new versions and updates itself in one click. Back and forward between tools: Backspace, mouse side buttons, ⌘[ / ⌘].",
     f_hist_h: "History", f_hist: "Recent queries for every tool, ★ favorites, “Copy report”, Esc to stop.",
     s_h2: "Screenshots",
     cap: { mtr: ["MTR", "live per-hop statistics"], geomtr: ["Geo MTR", "the route on a map with cities and ASNs"], ping: ["Ping", "latency chart and packet loss"], trace: ["Traceroute", "ICMP / UDP / TCP"], dns: ["DNS (dig)", "records and resolver choice"], whois: ["Whois", "domains, IPs, ASNs"], portscan: ["Port scan", "open ports and services"], speed: ["Speed test", "download, upload, ping"] },
     i_h2: "Install",
-    i_mac: "macOS: open the .dmg and drag ExoTools to Applications. On first launch: right-click the app → Open.",
+    i_mac: "macOS: open the .dmg and drag ExoTools to Applications (or brew install --cask jandiradmin/tap/exotools). On first launch: System Settings → Privacy & Security → Open Anyway. After that the app updates itself.",
+    i_and: "Android: download ExoTools_0.2.3_android.apk, open it and allow installs from this source. Traceroute, MTR and Net monitor are not available on phones.",
     i_win: "Windows: run ExoTools_x64-setup.exe. If SmartScreen warns you — “More info” → “Run anyway”. ICMP ping and traceroute need “Run as administrator”; TCP ping works without it.",
     i_fb: "Found a bug or have an idea? Tell us.", fb: "Feedback"
   },
   ru: {
-    title: "ExoTools — сетевые утилиты для macOS и Windows",
+    title: "ExoTools — сетевые утилиты для macOS, Windows и Android",
     h1: "Все сетевые утилиты в одном окне",
     lead: "Ping, traceroute, MTR, Geo MTR с картой маршрута, DNS, NSLookup, whois, сканер портов, сканер локальной сети, монитор трафика программ и тест скорости. Без командной строки, без прав администратора на macOS. Бесплатно и с открытым кодом.",
-    dl_mac: "Скачать для macOS", dl_win: "Скачать для Windows", src: "Код",
-    req: "macOS 11+ (Apple Silicon) · Windows 10/11 (x64) · v0.2.2 · brew install --cask jandiradmin/tap/exotools",
+    dl_mac: "Скачать для macOS", dl_win: "Скачать для Windows", dl_and: "Скачать для Android", src: "Код",
+    req: "macOS 11+ (Apple Silicon) · Windows 10/11 (x64) · Android 7+ · v0.2.3",
     f_h2: "Что умеет",
     f_myip: "Публичный IPv4/IPv6, город, провайдер и ASN, карта. Поиск любого IP-адреса.",
     f_ipconfig: "Интерфейсы, маски, MAC, MTU, шлюз и DNS-серверы — как ipconfig /all.",
@@ -230,14 +239,16 @@ const T = {
     f_dns: "Любой тип записи; системный, Cloudflare, Google, Quad9 или свой резолвер.",
     f_whois: "Домены, IP, ASN — сам идёт по ссылкам IANA → реестр → регистратор.",
     f_port: "TCP-сканер в стиле nmap: top-100, 1–1024, все порты или свой список, баннеры сервисов.",
-    f_lan: "Все устройства в локальной сети: IP, имя, MAC, производитель и ping — как arp-scan, без прав администратора.",
+    f_lan: "Все устройства в локальной сети: IP, MAC, производитель и что это за устройство (Bonjour, UPnP, NetBIOS) — принтер, камера, телевизор. Кнопки Web / Ping / Ports рядом с каждым.",
     f_netmon: "Какие программы сейчас пользуются сетью: трафик по каждой (Интернет / LAN) и их соединения. macOS.",
     f_speed: "Задержка, джиттер, загрузка и отдача.",
+    f_upd_h: "Обновления", f_upd: "Сама находит новую версию и обновляется в один клик. Назад и вперёд между инструментами: Backspace, боковые кнопки мыши, ⌘[ / ⌘].",
     f_hist_h: "История", f_hist: "Последние запросы каждого инструмента, ★ избранное, «Копировать отчёт», Esc — стоп.",
     s_h2: "Скриншоты",
     cap: { mtr: ["MTR", "статистика по каждому узлу в реальном времени"], geomtr: ["Geo MTR", "маршрут на карте с городами и ASN"], ping: ["Ping", "график задержки и потери"], trace: ["Traceroute", "ICMP / UDP / TCP"], dns: ["DNS (dig)", "записи и выбор резолвера"], whois: ["Whois", "домены, IP, ASN"], portscan: ["Port scan", "открытые порты и сервисы"], speed: ["Speed test", "загрузка, отдача, ping"] },
     i_h2: "Установка",
-    i_mac: "macOS: откройте .dmg и перетащите ExoTools в «Программы». При первом запуске: правый клик по программе → «Открыть».",
+    i_mac: "macOS: откройте .dmg и перетащите ExoTools в «Программы» (или brew install --cask jandiradmin/tap/exotools). При первом запуске: Системные настройки → Конфиденциальность и безопасность → «Всё равно открыть». Дальше программа обновляется сама.",
+    i_and: "Android: скачайте ExoTools_0.2.3_android.apk, откройте его и разрешите установку из этого источника. На телефоне нет traceroute, MTR и монитора сети.",
     i_win: "Windows: запустите ExoTools_x64-setup.exe. Если SmartScreen предупредит — «Подробнее» → «Выполнить в любом случае». ICMP ping и traceroute требуют запуска от имени администратора, TCP ping работает и так.",
     i_fb: "Нашли ошибку или есть идея? Напишите нам.", fb: "Отзывы"
   }
