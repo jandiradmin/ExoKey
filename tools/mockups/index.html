@@ -1,0 +1,141 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>ExoKey mockups</title>
+<!-- Illustrations for the site (docs/media/shots/*.png), black and white like the site.
+     Rendered by tools/mockups/render.mjs. Replace with real screenshots when there are some. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+:root { --font: "IBM Plex Sans", -apple-system, "Segoe UI", Arial, sans-serif; --mono: "JetBrains Mono", Menlo, monospace; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #000; color: #fff; font-family: var(--font); }
+.shot { width: 640px; height: 400px; background: #000; position: relative; overflow: hidden; display: none; }
+.shot.on { display: block; }
+
+/* iPhone: two phones, cropped to the lower part (text field + keyboard) */
+.phones { display: flex; gap: 26px; justify-content: center; padding-top: 22px; }
+.phone { width: 268px; height: 378px; border: 7px solid #2a2a2a; border-bottom: 0; border-radius: 40px 40px 0 0; background: #0b0b0b; overflow: hidden; display: flex; flex-direction: column; }
+.phone .chat { flex: 1; padding: 14px 12px 8px; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; }
+.bubble { align-self: flex-start; max-width: 80%; background: #1f1f1f; border-radius: 16px; padding: 7px 11px; font-size: 12.5px; line-height: 1.3; }
+.field { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.field .in { flex: 1; border: 1px solid #3a3a3a; border-radius: 18px; padding: 7px 12px; font-size: 13px; min-height: 32px; }
+.field .in .caret { display: inline-block; width: 2px; height: 15px; background: #fff; vertical-align: -3px; margin-left: 1px; }
+.field .send { width: 28px; height: 28px; border-radius: 50%; background: #fff; display: grid; place-items: center; color: #000; font-weight: 700; font-size: 14px; }
+.kb { background: #161616; padding: 0 3px 8px; }
+.bar { display: grid; grid-template-columns: repeat(3, 1fr); height: 34px; align-items: center; text-align: center; font-size: 13.5px; color: #ddd; }
+.bar span + span { border-left: 1px solid #333; }
+.bar span.top { color: #fff; font-weight: 600; }
+.row { display: flex; gap: 4px; justify-content: center; margin-top: 7px; }
+.key { height: 34px; flex: 1 1 0; background: #3b3b3b; border-radius: 5px; display: grid; place-items: center; font-size: 15px; color: #fff; box-shadow: 0 1px 0 #000; }
+.key.f { background: #262626; font-size: 11.5px; }
+.key.w15 { flex-grow: 1.5; } .key.w11 { flex-grow: 1.1; } .key.w12 { flex-grow: 1.2; } .key.w13 { flex-grow: 1.3; } .key.w5 { flex-grow: 5; }
+.digits .key { height: 28px; font-size: 13px; background: #2d2d2d; }
+.num .key { height: 40px; font-size: 19px; }
+.num .key.side { background: #262626; font-size: 16px; }
+.label { position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; font: 600 11px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: #8a8a8a; }
+
+/* Windows: a Notepad window and the taskbar with the ExoKey tray icon */
+.desk { position: absolute; inset: 0; background: radial-gradient(120% 90% at 30% 0%, #1d1d1d, #050505); }
+.win { position: absolute; left: 44px; top: 34px; width: 470px; height: 270px; background: #111; border: 1px solid #3a3a3a; border-radius: 8px; overflow: hidden; box-shadow: 0 20px 50px rgb(0 0 0 / .6); }
+.win .tb { height: 32px; display: flex; align-items: center; justify-content: space-between; padding: 0 0 0 12px; font-size: 12px; color: #ccc; background: #1b1b1b; }
+.win .tb .ctl { display: flex; } .win .tb .ctl span { width: 40px; text-align: center; color: #aaa; }
+.win .menu { display: flex; gap: 16px; font-size: 12px; color: #aaa; padding: 6px 12px; border-bottom: 1px solid #2a2a2a; }
+.win .text { padding: 14px 14px; font: 500 15px/1.7 var(--mono); }
+.win .text s { color: #6b6b6b; }
+.win .text u { text-underline-offset: 4px; text-decoration-thickness: 2px; }
+.win .status { position: absolute; left: 0; right: 0; bottom: 0; height: 24px; border-top: 1px solid #2a2a2a; font-size: 11px; color: #888; display: flex; gap: 18px; align-items: center; padding: 0 12px; }
+.taskbar { position: absolute; left: 0; right: 0; bottom: 0; height: 44px; background: #141414; border-top: 1px solid #2e2e2e; display: flex; align-items: center; justify-content: center; gap: 10px; }
+.taskbar .app { width: 30px; height: 30px; border-radius: 6px; background: #2a2a2a; }
+.taskbar .app.on { background: #3a3a3a; box-shadow: inset 0 -3px 0 #fff; }
+.tray { position: absolute; right: 12px; top: 0; bottom: 0; display: flex; align-items: center; gap: 12px; font-size: 11.5px; color: #ddd; }
+.tray .exo { font: 700 11px/1 var(--mono); background: #fff; color: #000; padding: 5px 6px; border-radius: 4px; outline: 2px solid #fff; outline-offset: 3px; }
+.tray .clock { text-align: right; line-height: 1.25; }
+.popup { position: absolute; right: 14px; bottom: 56px; width: 230px; background: #1b1b1b; border: 1px solid #3a3a3a; border-radius: 8px; padding: 10px 12px; font-size: 12.5px; box-shadow: 0 14px 34px rgb(0 0 0 / .55); }
+.popup b { display: block; font-size: 12px; margin-bottom: 6px; }
+.popup div { color: #bbb; padding: 3px 0; display: flex; justify-content: space-between; }
+.popup kbd { font: 600 10.5px/1 var(--mono); color: #888; }
+</style>
+</head>
+<body>
+
+<!-- iPhone, English letters + number pad -->
+<div class="shot" id="iphone-en">
+  <div class="phones">
+    <div class="phone">
+      <div class="chat"><div class="bubble">See you tomorrow?</div>
+        <div class="field"><div class="in">Sure, good<span class="caret"></span></div><div class="send">↑</div></div></div>
+      <div class="kb">
+        <div class="bar"><span>morning</span><span class="top">night</span><span>luck</span></div>
+        <div class="row digits"><span class="key">1</span><span class="key">2</span><span class="key">3</span><span class="key">4</span><span class="key">5</span><span class="key">6</span><span class="key">7</span><span class="key">8</span><span class="key">9</span><span class="key">0</span></div>
+        <div class="row"><span class="key">q</span><span class="key">w</span><span class="key">e</span><span class="key">r</span><span class="key">t</span><span class="key">y</span><span class="key">u</span><span class="key">i</span><span class="key">o</span><span class="key">p</span></div>
+        <div class="row"><span class="key">a</span><span class="key">s</span><span class="key">d</span><span class="key">f</span><span class="key">g</span><span class="key">h</span><span class="key">j</span><span class="key">k</span><span class="key">l</span></div>
+        <div class="row"><span class="key f w15">⇧</span><span class="key">z</span><span class="key">x</span><span class="key">c</span><span class="key">v</span><span class="key">b</span><span class="key">n</span><span class="key">m</span><span class="key f w15">⌫</span></div>
+        <div class="row"><span class="key f w13">#+=</span><span class="key f w11">123</span><span class="key f w5">English</span><span class="key f w12">.</span><span class="key f w13">⏎</span></div>
+      </div>
+    </div>
+    <div class="phone">
+      <div class="chat"><div class="bubble">How much in total?</div>
+        <div class="field"><div class="in">1200+50=1250<span class="caret"></span></div><div class="send">↑</div></div></div>
+      <div class="kb">
+        <div class="bar"><span></span><span class="top">123</span><span></span></div>
+        <div class="row num"><span class="key side w12">+</span><span class="key w15">1</span><span class="key w15">2</span><span class="key w15">3</span><span class="key side w12">-</span></div>
+        <div class="row num"><span class="key side w12">*</span><span class="key w15">4</span><span class="key w15">5</span><span class="key w15">6</span><span class="key side w12">/</span></div>
+        <div class="row num"><span class="key side w12">(</span><span class="key w15">7</span><span class="key w15">8</span><span class="key w15">9</span><span class="key side w12">)</span></div>
+        <div class="row num"><span class="key side w12">=</span><span class="key w15">,</span><span class="key w15">0</span><span class="key w15">.</span><span class="key side w12">⌫</span></div>
+        <div class="row"><span class="key f w13">ABC</span><span class="key f w11">#+=</span><span class="key f w5">space</span><span class="key f w12">%</span><span class="key f w13">⏎</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- iPhone, Russian letters + number pad -->
+<div class="shot" id="iphone-ru">
+  <div class="phones">
+    <div class="phone">
+      <div class="chat"><div class="bubble">Привет! Как спалось?</div>
+        <div class="field"><div class="in">Доброе<span class="caret"></span></div><div class="send">↑</div></div></div>
+      <div class="kb">
+        <div class="bar"><span>день</span><span class="top">утро</span><span>вечер</span></div>
+        <div class="row digits"><span class="key">1</span><span class="key">2</span><span class="key">3</span><span class="key">4</span><span class="key">5</span><span class="key">6</span><span class="key">7</span><span class="key">8</span><span class="key">9</span><span class="key">0</span></div>
+        <div class="row"><span class="key">й</span><span class="key">ц</span><span class="key">у</span><span class="key">к</span><span class="key">е</span><span class="key">н</span><span class="key">г</span><span class="key">ш</span><span class="key">щ</span><span class="key">з</span><span class="key">х</span></div>
+        <div class="row"><span class="key">ф</span><span class="key">ы</span><span class="key">в</span><span class="key">а</span><span class="key">п</span><span class="key">р</span><span class="key">о</span><span class="key">л</span><span class="key">д</span><span class="key">ж</span><span class="key">э</span></div>
+        <div class="row"><span class="key f">⇧</span><span class="key">я</span><span class="key">ч</span><span class="key">с</span><span class="key">м</span><span class="key">и</span><span class="key">т</span><span class="key">ь</span><span class="key">б</span><span class="key">ю</span><span class="key f">⌫</span></div>
+        <div class="row"><span class="key f w13">#+=</span><span class="key f w11">123</span><span class="key f w5">Русский</span><span class="key f w12">.</span><span class="key f w13">⏎</span></div>
+      </div>
+    </div>
+    <div class="phone">
+      <div class="chat"><div class="bubble">Сколько всего?</div>
+        <div class="field"><div class="in">1200+50=1250<span class="caret"></span></div><div class="send">↑</div></div></div>
+      <div class="kb">
+        <div class="bar"><span></span><span class="top">123</span><span></span></div>
+        <div class="row num"><span class="key side w12">+</span><span class="key w15">1</span><span class="key w15">2</span><span class="key w15">3</span><span class="key side w12">-</span></div>
+        <div class="row num"><span class="key side w12">*</span><span class="key w15">4</span><span class="key w15">5</span><span class="key w15">6</span><span class="key side w12">/</span></div>
+        <div class="row num"><span class="key side w12">(</span><span class="key w15">7</span><span class="key w15">8</span><span class="key w15">9</span><span class="key side w12">)</span></div>
+        <div class="row num"><span class="key side w12">=</span><span class="key w15">,</span><span class="key w15">0</span><span class="key w15">.</span><span class="key side w12">⌫</span></div>
+        <div class="row"><span class="key f w13">ABC</span><span class="key f w11">#+=</span><span class="key f w5">пробел</span><span class="key f w12">%</span><span class="key f w13">⏎</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Windows: Notepad + tray -->
+<div class="shot" id="windows">
+  <div class="desk"></div>
+  <div class="win">
+    <div class="tb"><span>*Untitled – Notepad</span><span class="ctl"><span>–</span><span>▢</span><span>✕</span></span></div>
+    <div class="menu"><span>File</span><span>Edit</span><span>View</span></div>
+    <div class="text"><s>ghbdsn</s> → <u>привіт</u><br><s>руддщ</s> → <u>hello</u><br>привіт, hello, як справи<span style="display:inline-block;width:2px;height:17px;background:#fff;vertical-align:-3px"></span></div>
+    <div class="status"><span>Ln 3, Col 24</span><span>UTF-8</span></div>
+  </div>
+  <div class="popup"><b>ExoKey</b><div>Undo the last fix <kbd>Ctrl+Alt+Z</kbd></div><div>Convert the last word <kbd>Ctrl+Alt+X</kbd></div><div>Pause <kbd>Ctrl+Alt+P</kbd></div></div>
+  <div class="taskbar"><span class="app"></span><span class="app"></span><span class="app on"></span><span class="app"></span>
+    <div class="tray"><span>⌃</span><span class="exo">UK</span><span>УКР</span><span class="clock">18:41<br>08.12.2026</span></div></div>
+</div>
+
+<script>
+const id = new URLSearchParams(location.search).get("shot") || "iphone-en";
+document.getElementById(id).classList.add("on");
+</script>
+</body>
+</html>
