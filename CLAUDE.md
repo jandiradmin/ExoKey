@@ -77,6 +77,8 @@ scripts/build_app.sh --install     # swift build (release, arm64) → build/ExoK
 - `docs/index.html` landing (UA/EN/RU switched in JS, GA `G-LW9CL37B92`, events `download_click`, `donate_click`, `promo_click`),
   `docs/guide/{,uk/,ru/}index.html` user guide (generated; keep all 3 languages in sync, mark unreleased features "0.2"),
   `docs/sitemap.xml`, `docs/robots.txt`, `docs/release-notes/<ver>.md`.
+- `docs/exocalc/` ExoCalc page (UA/EN/RU in JS, live calculator on `docs/exocalc/js/*.js` = copies of ExoCalc `windows/src/{engine,data,datetime}.js`),
+  media in `docs/media/exocalc/`. On an ExoCalc release: recopy the engine, update version and the Windows .exe link.
 - Server `root@2.31.6.223` (nginx, `/var/www/exokey`, cron `git pull` from main) — a push to main deploys the site in ~1 min.
   DNS on Hetzner. Also hosts exocommander.top.
 - Promote sister apps: ExoCalc (github.com/jandiradmin/ExoCalc), ExoCommander (https://exocommander.top).
