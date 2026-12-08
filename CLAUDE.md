@@ -66,7 +66,9 @@ scripts/build_app.sh --install     # swift build (release, arm64) → build/ExoK
   `Settings`/`SettingsView`/`L10n` (UI strings RU/UK/EN — add every new string in all three).
 
 ## Tests / tools
-- `tools/record_all.sh` — records the README/site demo GIFs from `docs/demo/index.html` (Playwright, `tools/.venv`).
+- `tools/record_all.sh` — records the README/site demo (GIF + MP4, one clip and poster per scene in `docs/media/how/`) from
+  `docs/demo/index.html` (`tools/record_demo.mjs`, Node Playwright + ffmpeg) and renders the iPhone/Windows illustrations
+  (`tools/mockups/` → `docs/media/shots/`; replace with real screenshots when there are some).
 - `tools/test/typing_sim.py` — typing simulation of autocomplete (`--no-model`, `--lora`, `--lang`, `--dict`…). Don't `pkill` the app's server in sims.
 - `tools/test/spellcheck/main.swift` — standalone SpellIndex check:
   `xcrun swiftc -O -o /tmp/sc tools/test/spellcheck/main.swift Sources/ExoKey/SpellIndex.swift Sources/ExoKey/WordDictionary.swift Sources/ExoKey/Log.swift && /tmp/sc data/dict`
@@ -74,6 +76,9 @@ scripts/build_app.sh --install     # swift build (release, arm64) → build/ExoK
 - LoRA fine-tuning (MLX) was tried and made suggestions worse; removed 2026-12-04 (see git history).
 
 ## Site (docs/)
+- Site design: black and white only (no accent colours); white bands = `.inv`.
+- `docs/exo-family.js` — the clickable "More Exo apps" cards, included on every page (`<script src="/exo-family.js" defer>`);
+  edit app texts there (UK/EN/RU). /generator/ is not in this repo: add the script there too.
 - `docs/index.html` landing (UA/EN/RU switched in JS, GA `G-LW9CL37B92`, events `download_click`, `donate_click`, `promo_click`),
   `docs/guide/{,uk/,ru/}index.html` user guide (generated; keep all 3 languages in sync, mark unreleased features "0.2"),
   `docs/sitemap.xml`, `docs/robots.txt`, `docs/release-notes/<ver>.md`.

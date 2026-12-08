@@ -300,5 +300,6 @@ document.querySelectorAll(".langs button").forEach(b => b.onclick = () => setLan
 document.querySelectorAll("[data-dl]").forEach(a => a.addEventListener("click", () => { try { gtag("event", "download_click", { product: "exotools", os: a.dataset.dl }); } catch (e) {} }));
 setLang(pickLang());
 </script>
+<script src="/exo-family.js" defer></script>
 </body>
 </html>

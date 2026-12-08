@@ -1,4 +1,5 @@
 #!/bin/bash
-# Records docs/media/demo-en.gif and demo-uk.gif from docs/demo/index.html
+# Records the demo (docs/demo/index.html) into docs/media/demo-{uk,en}.{gif,mp4} and docs/media/how/<lang>-<n>.{mp4,jpg},
+# and renders the iPhone/Windows illustrations into docs/media/shots/. Needs Node with Playwright (Chromium) and ffmpeg.
 cd "$(dirname "$0")/.."
-tools/.venv/bin/python tools/record_demo.py en && tools/.venv/bin/python tools/record_demo.py uk
+node tools/record_demo.mjs uk && node tools/record_demo.mjs en && node tools/mockups/render.mjs
