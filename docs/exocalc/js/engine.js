@@ -7,14 +7,16 @@ import { daysFromCivil, civilFromDays, validDate, addMonths, weekday, MONTHS, DA
 // ───────────────────────── Localization ─────────────────────────
 
 export const L10n = { lang: "ru" };
-const LANG_INDEX = { ru: 0, en: 1, uk: 2 };
+const LANG_INDEX = { ru: 0, en: 1, uk: 2, es: 3, fr: 4 };
 
 export function resolveLang(code, preferred = []) {
-  if (code === "ru" || code === "en" || code === "uk") return code;
+  if (Object.hasOwn(LANG_INDEX, code)) return code;
   for (const p of preferred) {
     if (p.startsWith("uk")) return "uk";
     if (p.startsWith("ru")) return "ru";
     if (p.startsWith("en")) return "en";
+    if (p.startsWith("es")) return "es";
+    if (p.startsWith("fr")) return "fr";
   }
   return "en";
 }
@@ -263,7 +265,9 @@ class Lexer {
       }
       if (isLetter(c)) {
         let j = i + 1;
-        while (j < n && isIdentCont(this.code(j))) j++;
+        // An apostrophe between letters stays in the word: "aujourd’hui".
+        while (j < n && (isIdentCont(this.code(j))
+          || ((this.code(j) === 0x27 || this.code(j) === 0x2019) && j + 1 < n && isLetter(this.code(j + 1))))) j++;
         push("ident", s.slice(i, j), i, j);
         i = j;
         continue;
@@ -272,6 +276,12 @@ class Lexer {
       switch (ch) {
         case "$": case "€": case "£": case "₴": case "¥": case "₿": case "√": case "℃": case "℉":
           push("ident", ch, i, i + 1); i++; break;
+        // Inches and feet right after a number: 1/8", 5' 10".
+        case '"': case "″": case "'": case "′":
+          if (toks.length && toks[toks.length - 1].kind === "num" && toks[toks.length - 1].end === this.base + i) {
+            push("ident", ch === "″" ? '"' : ch === "′" ? "'" : ch, i, i + 1); i++; break;
+          }
+          throw new CalcError(tr("unknownChar", ch));
         case "(": case "[": push("lparen", "(", i, i + 1); i++; break;
         case ")": case "]": push("rparen", ")", i, i + 1); i++; break;
         case ";": case ",": push("sep", ",", i, i + 1); i++; break;
@@ -401,13 +411,13 @@ class Lexer {
 
 // ───────────────────────── Parser ─────────────────────────
 
-const CONV_WORDS = new Set(["in", "to", "as", "into", "в", "во", "у"]);
+const CONV_WORDS = new Set(["in", "to", "as", "into", "в", "во", "у", "en"]);
 const FORMAT_WORDS = { hex: "hex", bin: "bin", binary: "bin", oct: "oct", octal: "oct", sci: "sci", scientific: "sci", dec: "dec", decimal: "dec" };
 const SCALES = {
   k: 1e3, "тис": 1e3, "тисяч": 1e3, "тисячі": 1e3, "мільйон": 1e6, "мільйонів": 1e6, "мільярд": 1e9, "мільярдів": 1e9,
   thousand: 1e3, thousands: 1e3, "тыс": 1e3, "тысяча": 1e3, "тысячи": 1e3, "тысяч": 1e3,
   M: 1e6, mln: 1e6, million: 1e6, millions: 1e6, "млн": 1e6, "миллион": 1e6, "миллиона": 1e6, "миллионов": 1e6,
-  bn: 1e9, billion: 1e9, billions: 1e9, "млрд": 1e9, "миллиард": 1e9, "миллиарда": 1e9, "миллиардов": 1e9,
+  bn: 1e9, billion: 1e9, billions: 1e9, mil: 1e3, "millón": 1e6, millon: 1e6, millones: 1e6, milliard: 1e9, milliards: 1e9, "млрд": 1e9, "миллиард": 1e9, "миллиарда": 1e9, "миллиардов": 1e9,
 };
 const CONSTANTS = { pi: Math.PI, "π": Math.PI, e: Math.E, tau: 2 * Math.PI };
 export const FUNC_ALIASES = {
@@ -420,12 +430,12 @@ export const FUNC_ALIASES = {
   min: "min", max: "max", avg: "avg", average: "avg", sum: "sum", fact: "fact", root: "root",
 };
 const PREFIX_FUNCS = new Set(["sqrt", "cbrt", "abs", "sin", "cos", "tan", "asin", "acos", "atan", "sinh", "cosh", "tanh", "ln", "log", "log2", "exp", "fact"]);
-const RANDOM_WORDS = new Set(["random", "rand", "rnd", "рандом", "случайное", "случайно", "случайный", "випадкове", "випадково", "випадковий"]);
-const RANGE_FROM_WORDS = new Set(["from", "от", "від", "з"]);
-const RANGE_TO_WORDS = new Set(["to", "до", "по"]);
-const PREV_WORDS = new Set(["prev", "ans", "пред", "попер"]);
-const SUM_WORDS = new Set(["sum", "total", "итого", "сумма", "всего", "разом", "підсумок", "усього", "всього"]);
-const AVG_WORDS = new Set(["avg", "average", "среднее", "середнє"]);
+const RANDOM_WORDS = new Set(["random", "rand", "rnd", "рандом", "случайное", "случайно", "случайный", "випадкове", "випадково", "випадковий", "aleatorio", "azar", "aléatoire", "hasard"]);
+const RANGE_FROM_WORDS = new Set(["from", "от", "від", "з", "de", "desde"]);
+const RANGE_TO_WORDS = new Set(["to", "до", "по", "a", "hasta", "à"]);
+const PREV_WORDS = new Set(["prev", "ans", "пред", "попер", "anterior", "préc", "prec"]);
+const SUM_WORDS = new Set(["sum", "total", "итого", "сумма", "всего", "разом", "підсумок", "усього", "всього", "suma", "somme"]);
+const AVG_WORDS = new Set(["avg", "average", "среднее", "середнє", "promedio", "media", "moyenne"]);
 
 const V = (num, unit = null, isPercent = false, format = "dec", kind = "plain", tz = null) => ({ num, unit, isPercent, format, kind, tz });
 const CLOCK = (sec, tz = null) => V(sec, null, false, "dec", "clock", tz);
@@ -655,7 +665,7 @@ class Parser {
           this.i++; l = this.mul(l, this.parseUnary()); continue;
         }
         if (low === "mod") { this.mark(this.i, this.i, "keyword"); this.i++; l = this.modulo(l, this.parseUnary()); continue; }
-        if (l.isPercent && ["of", "от", "від", "off", "on"].includes(low)) {
+        if (l.isPercent && ["of", "от", "від", "de", "off", "on"].includes(low)) {
           this.mark(this.i, this.i, "keyword");
           this.i++;
           const r = this.parseUnary();
@@ -907,7 +917,10 @@ class Parser {
     while (this.cur.kind === "num" && ["time", "length", "mass"].includes(v.unit.dim)) {
       let m = this.matchUnit(this.i + 1);
       if (m && v.unit.dim === "time" && m[0].dim !== "time" && this.at(this.i + 1).text === "m") m = [this.reg.lookup("min"), 1];
-      if (!m || m[0].dim !== v.unit.dim || CONV_WORDS.has(this.at(this.i + 1).text.toLowerCase())) break;
+      // "5 ft 10 in in cm": "in" is the unit when a conversion word or the end follows.
+      const w1 = this.at(this.i + 1).text.toLowerCase(), after = this.at(this.i + 1 + (m ? m[1] : 1));
+      const convHere = CONV_WORDS.has(w1) && !(after.kind === "eof" || (after.kind === "ident" && CONV_WORDS.has(after.text.toLowerCase())));
+      if (!m || m[0].dim !== v.unit.dim || convHere) break;
       const n = this.cur.num;
       this.mark(this.i + 1, this.i + m[1], "unit");
       this.i += 1 + m[1];
@@ -1069,7 +1082,8 @@ class Parser {
       }
       throw new CalcError(tr("divUnits", ua.id, ub.id));
     }
-    if (!a.unit && b.unit) throw new CalcError(tr("divNumUnit", b.unit.id));
+    // "1/8 inch", "3/4 kg": a fraction of the unit.
+    if (!a.unit && b.unit) return V(a.num / b.num, b.unit);
     const r = copy(a); r.num = a.num / b.num; return r;
   }
   // Flow ↔ speed in a round pipe: "1500 m3/h in m/s at 500 mm".

@@ -1,31 +1,31 @@
 // Generated from the macOS sources (Units.swift, Rates.swift, Strings.swift). Keep in sync.
 export const UNIT_DEFS = [
-  ["mm", "length", 0.001, ["millimeter", "millimeters", "millimetre", "millimetres", "мм", "миллиметр", "миллиметров", "миллиметра", "міліметр", "міліметрів"], 0],
-  ["cm", "length", 0.01, ["centimeter", "centimeters", "centimetre", "centimetres", "см", "сантиметр", "сантиметров", "сантиметра"], 0],
+  ["mm", "length", 0.001, ["millimeter", "millimeters", "millimetre", "millimetres", "мм", "миллиметр", "миллиметров", "миллиметра", "міліметр", "міліметрів", "milímetro", "milímetros", "millimètre", "millimètres"], 0],
+  ["cm", "length", 0.01, ["centimeter", "centimeters", "centimetre", "centimetres", "см", "сантиметр", "сантиметров", "сантиметра", "centímetro", "centímetros", "centimètre", "centimètres"], 0],
   ["dm", "length", 0.1, ["decimeter", "decimeters", "дм"], 0],
-  ["m", "length", 1, ["meter", "meters", "metre", "metres", "м", "метр", "метров", "метра", "метры", "метрів"], 0],
-  ["km", "length", 1000, ["kilometer", "kilometers", "kilometre", "kilometres", "км", "километр", "километров", "километра", "кілометр", "кілометрів", "кілометри"], 0],
+  ["m", "length", 1, ["meter", "meters", "metre", "metres", "м", "метр", "метров", "метра", "метры", "метрів", "metro", "metros", "mètre", "mètres"], 0],
+  ["km", "length", 1000, ["kilometer", "kilometers", "kilometre", "kilometres", "км", "километр", "километров", "километра", "кілометр", "кілометрів", "кілометри", "kilómetro", "kilómetros", "kilometro", "kilometros", "kilomètre", "kilomètres"], 0],
   ["µm", "length", 1e-6, ["um", "micrometer", "micrometers", "micron", "microns", "мкм"], 0],
   ["nm", "length", 1e-9, ["nanometer", "nanometers", "нм"], 0],
-  ["in", "length", 0.0254, ["inch", "inches", "дюйм", "дюймов", "дюйма"], 0],
-  ["ft", "length", 0.3048, ["foot", "feet", "фут", "футов", "фута"], 0],
-  ["yd", "length", 0.9144, ["yard", "yards", "ярд", "ярдов", "ярда"], 0],
-  ["mi", "length", 1609.344, ["mile", "miles", "миля", "миль", "мили", "милях", "миля"], 0],
+  ["in", "length", 0.0254, ["\"", "inch", "inches", "дюйм", "дюймов", "дюйма", "pulgada", "pulgadas", "pouce", "pouces"], 0],
+  ["ft", "length", 0.3048, ["'", "foot", "feet", "фут", "футов", "фута", "pie", "pies", "pied", "pieds"], 0],
+  ["yd", "length", 0.9144, ["yard", "yards", "ярд", "ярдов", "ярда", "yarda", "yardas"], 0],
+  ["mi", "length", 1609.344, ["mile", "miles", "миля", "миль", "мили", "милях", "миля", "milla", "millas"], 0],
   ["nmi", "length", 1852, ["nautical mile", "nautical miles", "морская миля", "морских миль"], 0],
   ["mm²", "area", 1e-6, ["mm2", "mm^2", "sq mm", "мм²", "мм2"], 0],
   ["cm²", "area", 1e-4, ["cm2", "cm^2", "sq cm", "см²", "см2"], 0],
   ["m²", "area", 1, ["m2", "m^2", "sq m", "sqm", "square meter", "square meters", "square metre", "м²", "м2", "кв м", "квм"], 0],
   ["km²", "area", 1e6, ["km2", "km^2", "sq km", "square kilometer", "square kilometers", "км²", "км2", "кв км"], 0],
-  ["ha", "area", 1e4, ["hectare", "hectares", "га", "гектар", "гектаров", "гектара"], 0],
+  ["ha", "area", 1e4, ["hectare", "hectares", "га", "гектар", "гектаров", "гектара", "hectárea", "hectáreas"], 0],
   ["сотка", "area", 100, ["сотки", "соток", "ar", "are", "ares"], 0],
   ["ft²", "area", 0.09290304, ["ft2", "ft^2", "sq ft", "sqft", "square foot", "square feet"], 0],
   ["in²", "area", 0.00064516, ["in2", "in^2", "sq in", "square inch", "square inches"], 0],
   ["yd²", "area", 0.83612736, ["yd2", "sq yd", "square yard", "square yards"], 0],
   ["acre", "area", 4046.8564224, ["acres", "ac", "акр", "акров", "акра"], 0],
   ["mi²", "area", 2589988.110336, ["mi2", "sq mi", "square mile", "square miles"], 0],
-  ["ml", "volume", 1e-6, ["mL", "milliliter", "milliliters", "millilitre", "мл", "миллилитр", "миллилитров"], 0],
+  ["ml", "volume", 1e-6, ["mL", "milliliter", "milliliters", "millilitre", "мл", "миллилитр", "миллилитров", "mililitro", "mililitros"], 0],
   ["cl", "volume", 1e-5, ["centiliter", "centiliters"], 0],
-  ["l", "volume", 1e-3, ["L", "liter", "liters", "litre", "litres", "л", "литр", "литров", "литра", "литры", "літр", "літрів", "літри"], 0],
+  ["l", "volume", 1e-3, ["L", "liter", "liters", "litre", "litres", "л", "литр", "литров", "литра", "литры", "літр", "літрів", "літри", "litro", "litros"], 0],
   ["m³", "volume", 1, ["m3", "m^3", "cubic meter", "cubic meters", "cubic metre", "м³", "м3", "куб", "кубов", "куба", "кубометр", "кубометров"], 0],
   ["cm³", "volume", 1e-6, ["cm3", "cm^3", "cc", "см³", "см3"], 0],
   ["mm³", "volume", 1e-09, ["mm3", "mm^3"], 0],
@@ -33,31 +33,31 @@ export const UNIT_DEFS = [
   ["ft³", "volume", 0.028316846592, ["ft3", "ft^3", "cu ft", "cubic foot", "cubic feet"], 0],
   ["in³", "volume", 1.6387064e-05, ["in3", "in^3", "cu in", "cubic inch", "cubic inches"], 0],
   ["yd³", "volume", 0.764554857984, ["yd3", "yd^3", "cu yd", "cubic yard", "cubic yards"], 0],
-  ["gal", "volume", 0.003785411784, ["gallon", "gallons", "галлон", "галлонов", "галлона", "галон", "галонів", "галони"], 0],
+  ["gal", "volume", 0.003785411784, ["gallon", "gallons", "галлон", "галлонов", "галлона", "галон", "галонів", "галони", "galón", "galones"], 0],
   ["qt", "volume", 0.000946352946, ["quart", "quarts"], 0],
   ["pt", "volume", 0.000473176473, ["pint", "pints"], 0],
-  ["cup", "volume", 0.0002365882365, ["cups", "стакан", "стакана", "стаканов"], 0],
+  ["cup", "volume", 0.0002365882365, ["cups", "стакан", "стакана", "стаканов", "taza", "tazas", "tasse", "tasses"], 0],
   ["fl oz", "volume", 2.95735295625e-5, ["floz", "fluid ounce", "fluid ounces"], 0],
   ["tbsp", "volume", 1.478676478125e-5, ["tablespoon", "tablespoons"], 0],
   ["tsp", "volume", 4.92892159375e-6, ["teaspoon", "teaspoons"], 0],
   ["bbl", "volume", 0.158987294928, ["barrel", "barrels", "баррель", "баррелей", "барреля"], 0],
   ["mg", "mass", 1e-6, ["milligram", "milligrams", "мг", "миллиграмм"], 0],
-  ["g", "mass", 1e-3, ["gram", "grams", "gramme", "gr", "г", "гр", "грамм", "граммов", "грамма", "грам", "грамів"], 0],
-  ["kg", "mass", 1, ["kilogram", "kilograms", "kilo", "kilos", "кг", "килограмм", "килограммов", "килограмма", "кило", "кілограм", "кілограмів"], 0],
-  ["t", "mass", 1000, ["ton", "tons", "tonne", "tonnes", "т", "тонна", "тонн", "тонны", "тонну"], 0],
-  ["lb", "mass", 0.45359237, ["lbs", "pound", "pounds", "фунт", "фунтов", "фунта"], 0],
-  ["oz", "mass", 0.028349523125, ["ounce", "ounces", "унция", "унций", "унции"], 0],
+  ["g", "mass", 1e-3, ["gram", "grams", "gramme", "gr", "г", "гр", "грамм", "граммов", "грамма", "грам", "грамів", "gramo", "gramos", "grammes"], 0],
+  ["kg", "mass", 1, ["kilogram", "kilograms", "kilo", "kilos", "кг", "килограмм", "килограммов", "килограмма", "кило", "кілограм", "кілограмів", "kilogramo", "kilogramos", "kilogramme", "kilogrammes"], 0],
+  ["t", "mass", 1000, ["ton", "tons", "tonne", "tonnes", "т", "тонна", "тонн", "тонны", "тонну", "tonelada", "toneladas"], 0],
+  ["lb", "mass", 0.45359237, ["lbs", "pound", "pounds", "фунт", "фунтов", "фунта", "libra", "libras", "livre", "livres"], 0],
+  ["oz", "mass", 0.028349523125, ["ounce", "ounces", "унция", "унций", "унции", "onza", "onzas"], 0],
   ["st", "mass", 6.35029318, ["stone", "stones"], 0],
   ["ct", "mass", 0.0002, ["carat", "carats", "карат", "карата"], 0],
   ["ms", "time", 0.001, ["millisecond", "milliseconds", "мс"], 0],
-  ["s", "time", 1, ["sec", "secs", "second", "seconds", "с", "сек", "секунда", "секунд", "секунды", "секунду", "секунди"], 0],
-  ["min", "time", 60, ["mins", "minute", "minutes", "мин", "минута", "минут", "минуты", "минуту", "хв", "хвилина", "хвилин", "хвилини"], 0],
-  ["h", "time", 3600, ["hr", "hrs", "hour", "hours", "ч", "час", "часа", "часов", "година", "годин", "години"], 0],
-  ["day", "time", 86400, ["days", "d", "день", "дня", "дней", "дн", "сутки", "суток", "днів", "дні", "доба", "діб"], 0],
-  ["week", "time", 604800, ["weeks", "wk", "неделя", "недели", "недель", "нед", "неделю", "тиждень", "тижні", "тижнів"], 0],
-  ["month", "time", 2629746, ["months", "мес", "месяц", "месяца", "месяцев", "місяць", "місяці", "місяців"], 0],
-  ["year", "time", 31556952, ["years", "yr", "yrs", "год", "года", "лет", "рік", "роки", "років"], 0],
-  ["°C", "temperature", 1, ["C", "℃", "°С", "celsius", "цельсий", "цельсия", "цельсію", "цельсіях", "градус цельсия", "градусов цельсия", "градус цельсія", "градусів цельсія", "degree celsius", "degrees celsius"], 273.15],
+  ["s", "time", 1, ["sec", "secs", "second", "seconds", "с", "сек", "секунда", "секунд", "секунды", "секунду", "секунди", "segundo", "segundos", "seconde", "secondes"], 0],
+  ["min", "time", 60, ["mins", "minute", "minutes", "мин", "минута", "минут", "минуты", "минуту", "хв", "хвилина", "хвилин", "хвилини", "minuto", "minutos"], 0],
+  ["h", "time", 3600, ["hr", "hrs", "hour", "hours", "ч", "час", "часа", "часов", "година", "годин", "години", "hora", "horas", "heure", "heures"], 0],
+  ["day", "time", 86400, ["days", "d", "день", "дня", "дней", "дн", "сутки", "суток", "днів", "дні", "доба", "діб", "día", "días", "dia", "dias", "jour", "jours"], 0],
+  ["week", "time", 604800, ["weeks", "wk", "неделя", "недели", "недель", "нед", "неделю", "тиждень", "тижні", "тижнів", "semana", "semanas", "semaine", "semaines"], 0],
+  ["month", "time", 2629746, ["months", "мес", "месяц", "месяца", "месяцев", "місяць", "місяці", "місяців", "mes", "meses", "mois"], 0],
+  ["year", "time", 31556952, ["years", "yr", "yrs", "год", "года", "лет", "рік", "роки", "років", "año", "años", "an", "ans", "année", "années"], 0],
+  ["°C", "temperature", 1, ["C", "℃", "°С", "celsius", "цельсий", "цельсия", "цельсію", "цельсіях", "градус цельсия", "градусов цельсия", "градус цельсія", "градусів цельсія", "degree celsius", "degrees celsius", "centígrado", "centígrados"], 273.15],
   ["°F", "temperature", 5.0 / 9.0, ["F", "℉", "fahrenheit", "фаренгейт", "фаренгейта", "фаренгейтах", "градус фаренгейта", "градусов фаренгейта", "градусів фаренгейта", "degree fahrenheit", "degrees fahrenheit"], 459.67 * 5.0 / 9.0],
   ["K", "temperature", 1, ["kelvin", "kelvins", "кельвин", "кельвина", "кельвін", "кельвіна"], 0],
   ["bit", "data", 0.125, ["b", "bits", "бит", "бита", "битов"], 0],
@@ -75,7 +75,7 @@ export const UNIT_DEFS = [
   ["Mb", "data", 125000, ["Mbit", "megabit", "megabits", "Мбит", "мбит"], 0],
   ["Gb", "data", 1.25e8, ["Gbit", "gigabit", "gigabits", "Гбит", "гбит"], 0],
   ["m/s", "speed", 1, ["mps", "м/с", "m/sec", "meters per second", "metres per second", "м/сек", "метров в секунду", "метрів на секунду"], 0],
-  ["km/h", "speed", 1.0 / 3.6, ["kmh", "kph", "kmph", "км/ч", "кмч", "km/hr", "km/hour", "kilometers per hour", "км/год", "км/час", "километров в час", "кілометрів на годину"], 0],
+  ["km/h", "speed", 1.0 / 3.6, ["kmh", "kph", "kmph", "км/ч", "кмч", "km/hr", "km/hour", "kilometers per hour", "км/год", "км/час", "километров в час", "кілометрів на годину", "km/hora", "kilómetros por hora", "kilomètres par heure"], 0],
   ["km/s", "speed", 1000, ["km/sec", "км/с", "км/сек"], 0],
   ["km/min", "speed", 16.666666666666668, ["km/minute", "km/mn", "км/мин", "км/хв"], 0],
   ["m/min", "speed", 0.016666666666666666, ["m/minute", "м/мин", "м/хв"], 0],
@@ -124,151 +124,209 @@ export const UNIT_DEFS = [
   ["mpg", "fuel", 0.425143707430272, ["mpg us", "us mpg", "miles per gallon", "mile per gallon", "миль на галлон", "миль на галон", "миля на галлон"], 0],
   ["mpg uk", "fuel", 0.3540061899346471, ["mpg imp", "uk mpg", "imperial mpg", "miles per imperial gallon"], 0],
 ];
-export const CURRENCY_ALIASES = [["USD", ["$", "usd", "dollar", "dollars", "buck", "bucks", "доллар", "доллара", "долларов", "доллары", "долларах", "долл", "бакс", "бакса", "баксов", "долар", "долари", "доларів", "доларах"]], ["EUR", ["€", "eur", "euro", "euros", "евро", "євро"]], ["UAH", ["₴", "uah", "hryvnia", "hryvnias", "hryvna", "грн", "гривна", "гривны", "гривен", "гривну", "гривнах", "гривень", "гривня", "гривні", "гривнях"]], ["GBP", ["£", "gbp", "sterling", "фунтов стерлингов", "фунт стерлингов", "фунтів стерлінгів"]], ["JPY", ["¥", "yen", "иена", "иен", "йена"]], ["CNY", ["yuan", "юань", "юаней", "юаня"]], ["PLN", ["zloty", "zł", "злотый", "злотых"]], ["CHF", ["franc", "francs", "франк", "франков"]], ["TRY", ["lira", "лира", "лир"]], ["BTC", ["₿", "bitcoin", "bitcoins", "биткоин", "биткоина", "биткоинов", "биток", "біткоїн", "біткоін"]], ["ETH", ["ether", "ethereum", "эфир", "эфира"]], ["USDT", ["tether"]], ["SOL", ["solana"]], ["DOGE", ["dogecoin"]], ["TON", ["toncoin"]]];
+export const CURRENCY_ALIASES = [["USD", ["$", "usd", "dollar", "dollars", "buck", "bucks", "доллар", "доллара", "долларов", "доллары", "долларах", "долл", "бакс", "бакса", "баксов", "долар", "долари", "доларів", "доларах", "dólar", "dólares", "dolar", "dolares"]], ["EUR", ["€", "eur", "euro", "euros", "евро", "євро"]], ["UAH", ["₴", "uah", "hryvnia", "hryvnias", "hryvna", "грн", "гривна", "гривны", "гривен", "гривну", "гривнах", "гривень", "гривня", "гривні", "гривнях", "grivna", "grivnas"]], ["GBP", ["£", "gbp", "sterling", "фунтов стерлингов", "фунт стерлингов", "фунтів стерлінгів", "libra esterlina", "libras esterlinas", "livre sterling", "livres sterling"]], ["JPY", ["¥", "yen", "иена", "иен", "йена"]], ["CNY", ["yuan", "юань", "юаней", "юаня"]], ["PLN", ["zloty", "zł", "злотый", "злотых"]], ["CHF", ["franc", "francs", "франк", "франков"]], ["TRY", ["lira", "лира", "лир"]], ["BTC", ["₿", "bitcoin", "bitcoins", "биткоин", "биткоина", "биткоинов", "биток", "біткоїн", "біткоін"]], ["ETH", ["ether", "ethereum", "эфир", "эфира"]], ["USDT", ["tether"]], ["SOL", ["solana"]], ["DOGE", ["dogecoin"]], ["TON", ["toncoin"]]];
 export const CRYPTO_IDS = {"BTC": "bitcoin", "ETH": "ethereum", "USDT": "tether", "USDC": "usd-coin", "BNB": "binancecoin", "SOL": "solana", "XRP": "ripple", "TON": "the-open-network", "TRX": "tron", "DOGE": "dogecoin", "LTC": "litecoin", "ADA": "cardano"};
 export const COMMON_CODES = ["USD", "EUR", "UAH", "GBP", "JPY", "CNY", "CHF", "CAD", "AUD", "NZD", "PLN", "CZK", "HUF", "RON", "BGN", "SEK", "NOK", "DKK", "ISK", "TRY", "ILS", "AED", "SAR", "QAR", "GEL", "AMD", "AZN", "KZT", "MDL", "INR", "KRW", "SGD", "HKD", "THB", "VND", "IDR", "MYR", "PHP", "MXN", "BRL", "ARS", "CLP", "COP", "ZAR", "EGP", "XAU", "XAG"];
 export const STRINGS = {
  "unknownChar": [
   "неизвестный символ «{0}»",
   "unknown character “{0}”",
-  "невідомий символ «{0}»"
+  "невідомий символ «{0}»",
+  "carácter desconocido «{0}»",
+  "caractère inconnu « {0} »"
  ],
  "badNumber": [
   "неверное число",
   "invalid number",
-  "невірне число"
+  "невірне число",
+  "número no válido",
+  "nombre non valide"
  ],
  "unclear": [
   "непонятно: «{0}»",
   "unexpected: “{0}”",
-  "незрозуміло: «{0}»"
+  "незрозуміло: «{0}»",
+  "no se entiende: «{0}»",
+  "incompréhensible : « {0} »"
  ],
  "convertTo": [
   "во что перевести?",
   "convert to what?",
-  "у що перевести?"
+  "у що перевести?",
+  "¿convertir a qué?",
+  "convertir en quoi ?"
  ],
  "unknownUnit": [
   "неизвестная единица «{0}»",
   "unknown unit “{0}”",
-  "невідома одиниця «{0}»"
+  "невідома одиниця «{0}»",
+  "unidad desconocida «{0}»",
+  "unité inconnue « {0} »"
  ],
  "pctOfPct": [
   "процент от процента",
   "percent of a percent",
-  "відсоток від відсотка"
+  "відсоток від відсотка",
+  "porcentaje de un porcentaje",
+  "pourcentage d’un pourcentage"
  ],
  "expectedParen": [
   "ожидалась «)»",
   "expected “)”",
-  "очікувалась «)»"
+  "очікувалась «)»",
+  "se esperaba «)»",
+  "« ) » attendue"
  ],
  "incomplete": [
   "выражение не закончено",
   "incomplete expression",
-  "вираз не закінчено"
+  "вираз не закінчено",
+  "expresión incompleta",
+  "expression incomplète"
  ],
  "unexpected": [
   "неожиданное «{0}»",
   "unexpected “{0}”",
-  "несподіване «{0}»"
+  "несподіване «{0}»",
+  "«{0}» inesperado",
+  "« {0} » inattendu"
  ],
  "noPrev": [
   "нет предыдущего результата",
   "no previous result",
-  "немає попереднього результату"
+  "немає попереднього результату",
+  "no hay resultado anterior",
+  "pas de résultat précédent"
  ],
  "curPct": [
   "валюта и процент вместе",
   "currency with a percent",
-  "валюта разом із відсотком"
+  "валюта разом із відсотком",
+  "divisa junto con porcentaje",
+  "devise avec un pourcentage"
  ],
  "unknown": [
   "неизвестно: «{0}»",
   "unknown: “{0}”",
-  "невідомо: «{0}»"
+  "невідомо: «{0}»",
+  "desconocido: «{0}»",
+  "inconnu : « {0} »"
  ],
  "pctConvert": [
   "процент нельзя перевести в {0}",
   "can't convert a percent to {0}",
-  "відсоток не можна перевести в {0}"
+  "відсоток не можна перевести в {0}",
+  "un porcentaje no se puede convertir a {0}",
+  "impossible de convertir un pourcentage en {0}"
  ],
  "pctAdd": [
   "нельзя сложить процент и число",
   "can't add a percent to a number",
-  "не можна додати відсоток до числа"
+  "не можна додати відсоток до числа",
+  "no se puede sumar un porcentaje a un número",
+  "impossible d’ajouter un pourcentage à un nombre"
  ],
  "mulUnits": [
   "нельзя перемножить {0} и {1}",
   "can't multiply {0} by {1}",
-  "не можна перемножити {0} і {1}"
+  "не можна перемножити {0} і {1}",
+  "no se puede multiplicar {0} por {1}",
+  "impossible de multiplier {0} par {1}"
  ],
  "divZero": [
   "деление на ноль",
   "division by zero",
-  "ділення на нуль"
+  "ділення на нуль",
+  "división por cero",
+  "division par zéro"
  ],
  "divUnits": [
   "нельзя разделить {0} на {1}",
   "can't divide {0} by {1}",
-  "не можна поділити {0} на {1}"
+  "не можна поділити {0} на {1}",
+  "no se puede dividir {0} entre {1}",
+  "impossible de diviser {0} par {1}"
  ],
  "needDiameter": [
   "для перевода расхода в скорость укажите диаметр трубы: 1500 m3/h in m/s at 500 mm",
   "flow ↔ speed needs a pipe diameter: 1500 m3/h in m/s at 500 mm",
-  "для переведення витрати у швидкість вкажіть діаметр труби: 1500 m3/h in m/s at 500 mm"
+  "для переведення витрати у швидкість вкажіть діаметр труби: 1500 m3/h in m/s at 500 mm",
+  "caudal ↔ velocidad necesita el diámetro del tubo: 1500 m3/h en m/s at 500 mm",
+  "débit ↔ vitesse : indiquez le diamètre du tuyau : 1500 m3/h en m/s at 500 mm"
  ],
  "divNumUnit": [
   "нельзя разделить число на {0}",
   "can't divide a number by {0}",
-  "не можна поділити число на {0}"
+  "не можна поділити число на {0}",
+  "no se puede dividir un número entre {0}",
+  "impossible de diviser un nombre par {0}"
  ],
  "divGeneric": [
   "нельзя разделить",
   "can't divide",
-  "не можна поділити"
+  "не можна поділити",
+  "no se puede dividir",
+  "division impossible"
  ],
  "powNum": [
   "степень должна быть числом",
   "exponent must be a plain number",
-  "степінь має бути числом"
+  "степінь має бути числом",
+  "el exponente debe ser un número",
+  "l’exposant doit être un nombre"
  ],
  "powUnit": [
   "нельзя возвести {0} в степень",
   "can't raise {0} to a power",
-  "не можна піднести {0} до степеня"
+  "не можна піднести {0} до степеня",
+  "no se puede elevar {0} a una potencia",
+  "impossible d’élever {0} à une puissance"
  ],
  "noReal": [
   "нет действительного результата",
   "no real result",
-  "немає дійсного результату"
+  "немає дійсного результату",
+  "no hay resultado real",
+  "pas de résultat réel"
  ],
  "factorial": [
   "факториал — только целые 0…170",
   "factorial: integers 0…170 only",
-  "факторіал — лише цілі 0…170"
+  "факторіал — лише цілі 0…170",
+  "factorial: solo enteros 0…170",
+  "factorielle : entiers 0…170 seulement"
  ],
  "oneArg": [
   "{0}: нужен один аргумент",
   "{0}: needs one argument",
-  "{0}: потрібен один аргумент"
+  "{0}: потрібен один аргумент",
+  "{0}: necesita un argumento",
+  "{0} : un argument requis"
  ],
  "plainArg": [
   "{0}: нужно число без единиц",
   "{0}: needs a number without units",
-  "{0}: потрібне число без одиниць"
+  "{0}: потрібне число без одиниць",
+  "{0}: necesita un número sin unidades",
+  "{0} : nombre sans unité requis"
  ],
  "angleArg": [
   "{0}: нужен угол",
   "{0}: needs an angle",
-  "{0}: потрібен кут"
+  "{0}: потрібен кут",
+  "{0}: necesita un ángulo",
+  "{0} : angle requis"
  ],
  "sqrtNeg": [
   "корень из отрицательного числа",
   "square root of a negative number",
-  "корінь з від’ємного числа"
+  "корінь з від’ємного числа",
+  "raíz de un número negativo",
+  "racine d’un nombre négatif"
  ],
  "rootUsage": [
+  "root(x; n)",
+  "root(x; n)",
   "root(x; n)",
   "root(x; n)",
   "root(x; n)"
@@ -276,814 +334,1209 @@ export const STRINGS = {
  "randomUsage": [
   "random, random(n) или random(от; до)",
   "random, random(n) or random(from; to)",
-  "random, random(n) або random(від; до)"
+  "random, random(n) або random(від; до)",
+  "random, random(n) o random(desde; hasta)",
+  "random, random(n) ou random(de; à)"
  ],
  "rootZero": [
   "корень нулевой степени",
   "zeroth root",
-  "корінь нульового степеня"
+  "корінь нульового степеня",
+  "raíz de índice cero",
+  "racine d’indice zéro"
  ],
  "oneTwoArgs": [
   "{0}: 1 или 2 аргумента",
   "{0}: 1 or 2 arguments",
-  "{0}: 1 або 2 аргументи"
+  "{0}: 1 або 2 аргументи",
+  "{0}: 1 o 2 argumentos",
+  "{0} : 1 ou 2 arguments"
  ],
  "logPos": [
   "логарифм только для x > 0",
   "logarithm needs x > 0",
-  "логарифм лише для x > 0"
+  "логарифм лише для x > 0",
+  "el logaritmo necesita x > 0",
+  "le logarithme exige x > 0"
  ],
  "logUsage": [
   "log(x) или log(x; основание)",
   "log(x) or log(x; base)",
-  "log(x) або log(x; основа)"
+  "log(x) або log(x; основа)",
+  "log(x) o log(x; base)",
+  "log(x) ou log(x; base)"
  ],
  "badBase": [
   "неверное основание",
   "invalid base",
-  "невірна основа"
+  "невірна основа",
+  "base no válida",
+  "base non valide"
  ],
  "needArgs": [
   "{0}: нужны аргументы",
   "{0}: needs arguments",
-  "{0}: потрібні аргументи"
+  "{0}: потрібні аргументи",
+  "{0}: necesita argumentos",
+  "{0} : arguments requis"
  ],
  "unknownFunc": [
   "неизвестная функция {0}",
   "unknown function {0}",
-  "невідома функція {0}"
+  "невідома функція {0}",
+  "función desconocida {0}",
+  "fonction inconnue {0}"
  ],
  "cantConvert": [
   "нельзя перевести {0} в {1}",
   "can't convert {0} to {1}",
-  "не можна перевести {0} у {1}"
+  "не можна перевести {0} у {1}",
+  "no se puede convertir {0} a {1}",
+  "impossible de convertir {0} en {1}"
  ],
  "noRates": [
   "курсы ещё не загружены",
   "rates not loaded yet",
-  "курси ще не завантажені"
+  "курси ще не завантажені",
+  "los tipos de cambio aún no se han cargado",
+  "les taux ne sont pas encore chargés"
  ],
  "noRate": [
   "нет курса для {0}",
   "no rate for {0}",
-  "немає курсу для {0}"
+  "немає курсу для {0}",
+  "no hay tipo de cambio para {0}",
+  "pas de taux pour {0}"
  ],
  "noResult": [
   "нет результата",
   "no result",
-  "немає результату"
+  "немає результату",
+  "sin resultado",
+  "pas de résultat"
  ],
  "tooBig": [
   "слишком большое число",
   "number too large",
-  "занадто велике число"
+  "занадто велике число",
+  "número demasiado grande",
+  "nombre trop grand"
  ],
  "ambUnit": [
   "«{0}» — это {1}? Регистр важен, сейчас считаю как {2}",
   "“{0}” — {1}? Case matters, using {2}",
-  "«{0}» — це {1}? Регістр важливий, зараз рахую як {2}"
+  "«{0}» — це {1}? Регістр важливий, зараз рахую як {2}",
+  "¿«{0}» es {1}? Importan las mayúsculas, uso {2}",
+  "« {0} » : {1} ? La casse compte, j’utilise {2}"
  ],
  "updAvailable": [
   "⬆ Доступна версия {0} — нажмите, чтобы обновить",
   "⬆ Version {0} is available — click to update",
-  "⬆ Доступна версія {0} — натисніть, щоб оновити"
+  "⬆ Доступна версія {0} — натисніть, щоб оновити",
+  "⬆ La versión {0} está disponible — haz clic para actualizar",
+  "⬆ La version {0} est disponible — cliquez pour mettre à jour"
  ],
  "updCheck": [
   "Проверить обновления",
   "Check for updates",
-  "Перевірити оновлення"
+  "Перевірити оновлення",
+  "Buscar actualizaciones",
+  "Rechercher des mises à jour"
  ],
  "updNone": [
   "Установлена последняя версия {0}",
   "You have the latest version {0}",
-  "Встановлено останню версію {0}"
+  "Встановлено останню версію {0}",
+  "Tienes la última versión {0}",
+  "Vous avez la dernière version {0}"
  ],
  "updChecking": [
   "Проверяю обновления…",
   "Checking for updates…",
-  "Перевіряю оновлення…"
+  "Перевіряю оновлення…",
+  "Buscando actualizaciones…",
+  "Recherche de mises à jour…"
  ],
  "updInstalling": [
   "Загружаю и устанавливаю {0}…",
   "Downloading and installing {0}…",
-  "Завантажую і встановлюю {0}…"
+  "Завантажую і встановлюю {0}…",
+  "Descargando e instalando {0}…",
+  "Téléchargement et installation de {0}…"
  ],
  "updFailed": [
   "Не удалось обновить: {0}",
   "Update failed: {0}",
-  "Не вдалося оновити: {0}"
+  "Не вдалося оновити: {0}",
+  "Error al actualizar: {0}",
+  "Échec de la mise à jour : {0}"
  ],
  "updInstall": [
   "Обновить",
   "Update",
-  "Оновити"
+  "Оновити",
+  "Actualizar",
+  "Mettre à jour"
  ],
  "updates": [
   "Обновления",
   "Updates",
-  "Оновлення"
+  "Оновлення",
+  "Actualizaciones",
+  "Mises à jour"
  ],
  "versionW": [
   "Версия {0}",
   "Version {0}",
-  "Версія {0}"
+  "Версія {0}",
+  "Versión {0}",
+  "Version {0}"
  ],
- "chainFix": ["в цепочке {0}, а должно быть {1} — считаю от {1}", "chain says {0}, should be {1} — continuing from {1}", "у ланцюжку {0}, а має бути {1} — рахую від {1}"],
- "noteFix": ["после = написано {0}, а ответ {1}", "after = it says {0}, the answer is {1}", "після = написано {0}, а відповідь {1}"],
- "timeNeedsUnit": ["добавьте единицу: + 1 h, + 15 min", "add a unit: + 1 h, + 15 min", "додайте одиницю: + 1 h, + 15 min"],
- "dateNeedsUnit": ["добавьте единицу: + 10 дней", "add a unit: + 10 days", "додайте одиницю: + 10 днів"],
- "dateWholeDays": ["к дате прибавляются целые дни", "dates take whole days", "до дати додаються цілі дні"],
- "dateOp": ["так с датой или временем нельзя", "can't do that with a date or time", "так з датою чи часом не можна"],
- "badDate": ["неверная дата", "invalid date", "невірна дата"],
- "dayOff": ["({0} дн)", "({0} d)", "({0} дн)"],
- "wd0": ["воскресенье", "Sunday", "неділя"],
- "wd1": ["понедельник", "Monday", "понеділок"],
- "wd2": ["вторник", "Tuesday", "вівторок"],
- "wd3": ["среда", "Wednesday", "середа"],
- "wd4": ["четверг", "Thursday", "четвер"],
- "wd5": ["пятница", "Friday", "пʼятниця"],
- "wd6": ["суббота", "Saturday", "субота"],
- "hTime": ["Время и часовые пояса", "Time and time zones", "Час і часові пояси"],
- "hDates": ["Даты", "Dates", "Дати"],
- "dateFormat": ["Формат даты", "Date format", "Формат дати"],
+ "chainFix": ["в цепочке {0}, а должно быть {1} — считаю от {1}", "chain says {0}, should be {1} — continuing from {1}", "у ланцюжку {0}, а має бути {1} — рахую від {1}", "la cadena dice {0}, debería ser {1} — sigo desde {1}", "la chaîne indique {0}, il faut {1} — je continue avec {1}"],
+ "noteFix": ["после = написано {0}, а ответ {1}", "after = it says {0}, the answer is {1}", "після = написано {0}, а відповідь {1}", "tras = pone {0}, la respuesta es {1}", "après = il est écrit {0}, la réponse est {1}"],
+ "timeNeedsUnit": ["добавьте единицу: + 1 h, + 15 min", "add a unit: + 1 h, + 15 min", "додайте одиницю: + 1 h, + 15 min", "añade una unidad: + 1 h, + 15 min", "ajoutez une unité : + 1 h, + 15 min"],
+ "dateNeedsUnit": ["добавьте единицу: + 10 дней", "add a unit: + 10 days", "додайте одиницю: + 10 днів", "añade una unidad: + 10 días", "ajoutez une unité : + 10 jours"],
+ "dateWholeDays": ["к дате прибавляются целые дни", "dates take whole days", "до дати додаються цілі дні", "a una fecha se suman días enteros", "on ajoute des jours entiers à une date"],
+ "dateOp": ["так с датой или временем нельзя", "can't do that with a date or time", "так з датою чи часом не можна", "eso no se puede hacer con una fecha u hora", "impossible avec une date ou une heure"],
+ "badDate": ["неверная дата", "invalid date", "невірна дата", "fecha no válida", "date non valide"],
+ "dayOff": ["({0} дн)", "({0} d)", "({0} дн)", "({0} d)", "({0} j)"],
+ "wd0": ["воскресенье", "Sunday", "неділя", "domingo", "dimanche"],
+ "wd1": ["понедельник", "Monday", "понеділок", "lunes", "lundi"],
+ "wd2": ["вторник", "Tuesday", "вівторок", "martes", "mardi"],
+ "wd3": ["среда", "Wednesday", "середа", "miércoles", "mercredi"],
+ "wd4": ["четверг", "Thursday", "четвер", "jueves", "jeudi"],
+ "wd5": ["пятница", "Friday", "пʼятниця", "viernes", "vendredi"],
+ "wd6": ["суббота", "Saturday", "субота", "sábado", "samedi"],
+ "hTime": ["Время и часовые пояса", "Time and time zones", "Час і часові пояси", "Hora y zonas horarias", "Heure et fuseaux horaires"],
+ "hDates": ["Даты", "Dates", "Дати", "Fechas", "Dates"],
+ "dateFormat": ["Формат даты", "Date format", "Формат дати", "Formato de fecha", "Format de date"],
  "intOnly": [
   "hex/bin/oct — только для целых",
   "hex/bin/oct: integers only",
-  "hex/bin/oct — лише для цілих"
+  "hex/bin/oct — лише для цілих",
+  "hex/bin/oct: solo enteros",
+  "hex/bin/oct : entiers seulement"
  ],
  "about": [
   "О программе ExoCalc",
   "About ExoCalc",
-  "Про ExoCalc"
+  "Про ExoCalc",
+  "Acerca de ExoCalc",
+  "À propos d’ExoCalc"
  ],
  "settings…": [
   "Настройки…",
   "Settings…",
-  "Налаштування…"
+  "Налаштування…",
+  "Ajustes…",
+  "Réglages…"
  ],
  "closeWindow": [
   "Закрыть окно",
   "Close Window",
-  "Закрити вікно"
+  "Закрити вікно",
+  "Cerrar ventana",
+  "Fermer la fenêtre"
  ],
  "quit": [
   "Выйти из ExoCalc",
   "Quit ExoCalc",
-  "Вийти з ExoCalc"
+  "Вийти з ExoCalc",
+  "Salir de ExoCalc",
+  "Quitter ExoCalc"
  ],
  "edit": [
   "Правка",
   "Edit",
-  "Редагування"
+  "Редагування",
+  "Edición",
+  "Édition"
  ],
  "undo": [
   "Отменить",
   "Undo",
-  "Скасувати"
+  "Скасувати",
+  "Deshacer",
+  "Annuler"
  ],
  "redo": [
   "Повторить",
   "Redo",
-  "Повторити"
+  "Повторити",
+  "Rehacer",
+  "Rétablir"
  ],
  "cut": [
   "Вырезать",
   "Cut",
-  "Вирізати"
+  "Вирізати",
+  "Cortar",
+  "Couper"
  ],
  "copy": [
   "Копировать",
   "Copy",
-  "Копіювати"
+  "Копіювати",
+  "Copiar",
+  "Copier"
  ],
  "paste": [
   "Вставить",
   "Paste",
-  "Вставити"
+  "Вставити",
+  "Pegar",
+  "Coller"
  ],
  "selectAll": [
   "Выделить всё",
   "Select All",
-  "Виділити все"
+  "Виділити все",
+  "Seleccionar todo",
+  "Tout sélectionner"
  ],
  "copyLine": [
   "Копировать строку с результатом",
   "Copy Line with Result",
-  "Копіювати рядок з результатом"
+  "Копіювати рядок з результатом",
+  "Copiar línea con resultado",
+  "Copier la ligne avec le résultat"
  ],
  "copyResult": [
   "Копировать только результат",
   "Copy Result Only",
-  "Копіювати лише результат"
+  "Копіювати лише результат",
+  "Copiar solo el resultado",
+  "Copier le résultat seul"
  ],
  "copyAll": [
   "Копировать весь лист с результатами",
   "Copy Whole Sheet with Results",
-  "Копіювати весь аркуш з результатами"
+  "Копіювати весь аркуш з результатами",
+  "Copiar toda la hoja con resultados",
+  "Copier toute la feuille avec les résultats"
  ],
  "find…": [
   "Найти…",
   "Find…",
-  "Знайти…"
+  "Знайти…",
+  "Buscar…",
+  "Rechercher…"
  ],
  "complete": [
   "Автодополнение",
   "Autocomplete",
-  "Автодоповнення"
+  "Автодоповнення",
+  "Autocompletar",
+  "Saisie semi-automatique"
  ],
  "sheet": [
   "Лист",
   "Sheet",
-  "Аркуш"
+  "Аркуш",
+  "Hoja",
+  "Feuille"
  ],
  "examples": [
   "Вставить примеры",
   "Insert Examples",
-  "Вставити приклади"
+  "Вставити приклади",
+  "Insertar ejemplos",
+  "Insérer des exemples"
  ],
  "clearSheet": [
   "Очистить лист",
   "Clear Sheet",
-  "Очистити аркуш"
+  "Очистити аркуш",
+  "Borrar hoja",
+  "Effacer la feuille"
  ],
  "history": [
   "История",
   "History",
-  "Історія"
+  "Історія",
+  "Historial",
+  "Historique"
  ],
  "bigger": [
   "Крупнее",
   "Bigger",
-  "Більше"
+  "Більше",
+  "Más grande",
+  "Plus grand"
  ],
  "smaller": [
   "Мельче",
   "Smaller",
-  "Менше"
+  "Менше",
+  "Más pequeño",
+  "Plus petit"
  ],
  "actualSize": [
   "Обычный размер",
   "Actual Size",
-  "Звичайний розмір"
+  "Звичайний розмір",
+  "Tamaño real",
+  "Taille réelle"
  ],
  "refreshRates": [
   "Обновить курсы",
   "Refresh Rates",
-  "Оновити курси"
+  "Оновити курси",
+  "Actualizar tipos de cambio",
+  "Actualiser les taux"
  ],
  "help": [
   "Справка",
   "Help",
-  "Довідка"
+  "Довідка",
+  "Ayuda",
+  "Aide"
  ],
  "helpItem": [
   "Справка ExoCalc",
   "ExoCalc Help",
-  "Довідка ExoCalc"
+  "Довідка ExoCalc",
+  "Ayuda de ExoCalc",
+  "Aide d’ExoCalc"
  ],
  "helpAlt": [
   "Справка (⌘/)",
   "Help (⌘/)",
-  "Довідка (⌘/)"
+  "Довідка (⌘/)",
+  "Ayuda (⌘/)",
+  "Aide (⌘/)"
  ],
  "showHide": [
   "Показать / скрыть  ({0})",
   "Show / Hide  ({0})",
-  "Показати / сховати  ({0})"
+  "Показати / сховати  ({0})",
+  "Mostrar / ocultar  ({0})",
+  "Afficher / masquer  ({0})"
  ],
  "settingsTitle": [
   "Настройки ExoCalc",
   "ExoCalc Settings",
-  "Налаштування ExoCalc"
+  "Налаштування ExoCalc",
+  "Ajustes de ExoCalc",
+  "Réglages d’ExoCalc"
  ],
  "helpTitle": [
   "Справка ExoCalc",
   "ExoCalc Help",
-  "Довідка ExoCalc"
+  "Довідка ExoCalc",
+  "Ayuda de ExoCalc",
+  "Aide d’ExoCalc"
  ],
  "historyTitle": [
   "История ExoCalc",
   "ExoCalc History",
-  "Історія ExoCalc"
+  "Історія ExoCalc",
+  "Historial de ExoCalc",
+  "Historique d’ExoCalc"
  ],
  "stDefault": [
   "F1 — справка · {0} — показать/скрыть · ⌘, — настройки · курсы: {1}",
   "F1 — help · {0} — show/hide · ⌘, — settings · rates: {1}",
-  "F1 — довідка · {0} — показати/сховати · ⌘, — налаштування · курси: {1}"
+  "F1 — довідка · {0} — показати/сховати · ⌘, — налаштування · курси: {1}",
+  "F1 — ayuda · {0} — mostrar/ocultar · ⌘, — ajustes · tipos: {1}",
+  "F1 — aide · {0} — afficher/masquer · ⌘, — réglages · taux : {1}"
  ],
  "stResult": [
   "Клик по результату — копировать · ⌘клик по выражению или ⇧⌘C — «выражение = результат» · ⌥⌘C — весь лист",
   "Click a result to copy · ⌘-click an expression or ⇧⌘C — “expression = result” · ⌥⌘C — whole sheet",
-  "Клік по результату — копіювати · ⌘клік по виразу або ⇧⌘C — «вираз = результат» · ⌥⌘C — весь аркуш"
+  "Клік по результату — копіювати · ⌘клік по виразу або ⇧⌘C — «вираз = результат» · ⌥⌘C — весь аркуш",
+  "Clic en un resultado — copiar · ⌘clic en una expresión o ⇧⌘C — «expresión = resultado» · ⌥⌘C — toda la hoja",
+  "Clic sur un résultat — copier · ⌘clic sur une expression ou ⇧⌘C — « expression = résultat » · ⌥⌘C — toute la feuille"
  ],
  "copied": [
   "Скопировано: {0}",
   "Copied: {0}",
-  "Скопійовано: {0}"
+  "Скопійовано: {0}",
+  "Copiado: {0}",
+  "Copié : {0}"
  ],
  "copiedAll": [
   "Скопирован весь лист с результатами",
   "Whole sheet copied with results",
-  "Скопійовано весь аркуш з результатами"
+  "Скопійовано весь аркуш з результатами",
+  "Hoja completa copiada con resultados",
+  "Feuille entière copiée avec les résultats"
  ],
  "cleared": [
   "Лист очищен (⌘Z — вернуть, строки сохранены в истории)",
   "Sheet cleared (⌘Z to undo, lines saved to history)",
-  "Аркуш очищено (⌘Z — повернути, рядки збережено в історії)"
+  "Аркуш очищено (⌘Z — повернути, рядки збережено в історії)",
+  "Hoja borrada (⌘Z para deshacer, líneas guardadas en el historial)",
+  "Feuille effacée (⌘Z pour annuler, lignes enregistrées dans l’historique)"
  ],
  "hotkeyBusy": [
   "Сочетание {0} занято — выберите другое в настройках",
   "{0} is taken — choose another in Settings",
-  "Поєднання {0} зайняте — оберіть інше в налаштуваннях"
+  "Поєднання {0} зайняте — оберіть інше в налаштуваннях",
+  "{0} está ocupado — elige otro en Ajustes",
+  "{0} est déjà pris — choisissez-en un autre dans les Réglages"
  ],
  "ratesFailed": [
   "Не удалось обновить курсы — используется сохранённый кэш",
   "Couldn't refresh rates — using cached rates",
-  "Не вдалося оновити курси — використовується кеш"
+  "Не вдалося оновити курси — використовується кеш",
+  "No se pudieron actualizar los tipos — se usa la caché",
+  "Impossible d’actualiser les taux — taux en cache utilisés"
  ],
  "never": [
   "нет",
   "never",
-  "немає"
+  "немає",
+  "nunca",
+  "jamais"
  ],
  "ratesNotLoaded": [
   "Курсы ещё не загружены",
   "Rates not loaded yet",
-  "Курси ще не завантажені"
+  "Курси ще не завантажені",
+  "Tipos de cambio aún no cargados",
+  "Taux pas encore chargés"
  ],
  "ratesUpdated": [
   "Обновлено: {0}",
   "Updated: {0}",
-  "Оновлено: {0}"
+  "Оновлено: {0}",
+  "Actualizado: {0}",
+  "Mis à jour : {0}"
  ],
  "nbuOn": [
   "НБУ на {0}",
   "NBU as of {0}",
-  "НБУ на {0}"
+  "НБУ на {0}",
+  "NBU a {0}",
+  "BNU au {0}"
  ],
  "updating": [
   "Обновление…",
   "Updating…",
-  "Оновлення…"
+  "Оновлення…",
+  "Actualizando…",
+  "Mise à jour…"
  ],
  "numbers": [
   "Числа",
   "Numbers",
-  "Числа"
+  "Числа",
+  "Números",
+  "Nombres"
  ],
  "decimalSep": [
   "Десятичный разделитель",
   "Decimal separator",
-  "Десятковий роздільник"
+  "Десятковий роздільник",
+  "Separador decimal",
+  "Séparateur décimal"
  ],
  "dot": [
   "Точка — 1.5",
   "Dot — 1.5",
-  "Крапка — 1.5"
+  "Крапка — 1.5",
+  "Punto — 1.5",
+  "Point — 1.5"
  ],
  "comma": [
   "Запятая — 1,5",
   "Comma — 1,5",
-  "Кома — 1,5"
+  "Кома — 1,5",
+  "Coma — 1,5",
+  "Virgule — 1,5"
  ],
  "groupSep": [
   "Разделитель тысяч",
   "Thousands separator",
-  "Роздільник тисяч"
+  "Роздільник тисяч",
+  "Separador de miles",
+  "Séparateur de milliers"
  ],
  "gNone": [
   "Нет — 1000000",
   "None — 1000000",
-  "Немає — 1000000"
+  "Немає — 1000000",
+  "Ninguno — 1000000",
+  "Aucun — 1000000"
  ],
  "gSpace": [
   "Пробел — 1 000 000",
   "Space — 1 000 000",
-  "Пробіл — 1 000 000"
+  "Пробіл — 1 000 000",
+  "Espacio — 1 000 000",
+  "Espace — 1 000 000"
  ],
  "gComma": [
   "Запятая — 1,000,000",
   "Comma — 1,000,000",
-  "Кома — 1,000,000"
+  "Кома — 1,000,000",
+  "Coma — 1,000,000",
+  "Virgule — 1,000,000"
  ],
  "gDot": [
   "Точка — 1.000.000",
   "Dot — 1.000.000",
-  "Крапка — 1.000.000"
+  "Крапка — 1.000.000",
+  "Punto — 1.000.000",
+  "Point — 1.000.000"
  ],
  "gApos": [
   "Апостроф — 1'000'000",
   "Apostrophe — 1'000'000",
-  "Апостроф — 1'000'000"
+  "Апостроф — 1'000'000",
+  "Apóstrofo — 1'000'000",
+  "Apostrophe — 1'000'000"
  ],
  "decimals": [
   "Знаков после запятой: {0}",
   "Decimal places: {0}",
-  "Знаків після коми: {0}"
+  "Знаків після коми: {0}",
+  "Decimales: {0}",
+  "Décimales : {0}"
  ],
  "trimZeros": [
   "Убирать лишние нули (2.50 → 2.5)",
   "Trim trailing zeros (2.50 → 2.5)",
-  "Прибирати зайві нулі (2.50 → 2.5)"
+  "Прибирати зайві нулі (2.50 → 2.5)",
+  "Quitar ceros finales (2.50 → 2.5)",
+  "Supprimer les zéros finaux (2.50 → 2.5)"
  ],
  "inputNote": [
   "Ввод понимает любой формат: 300,000.00 · 300 000,00 · 30000,00",
   "Input accepts any format: 300,000.00 · 300 000,00 · 30000,00",
-  "Введення розуміє будь-який формат: 300,000.00 · 300 000,00 · 30000,00"
+  "Введення розуміє будь-який формат: 300,000.00 · 300 000,00 · 30000,00",
+  "Se acepta cualquier formato: 300,000.00 · 300 000,00 · 30000,00",
+  "Tous les formats sont acceptés : 300,000.00 · 300 000,00 · 30000,00"
  ],
  "example": [
   "Пример",
   "Example",
-  "Приклад"
+  "Приклад",
+  "Ejemplo",
+  "Exemple"
  ],
  "font": [
   "Шрифт",
   "Font",
-  "Шрифт"
+  "Шрифт",
+  "Fuente",
+  "Police"
  ],
  "systemMono": [
   "Системный моноширинный (SF Mono)",
   "System monospaced (SF Mono)",
-  "Системний моноширинний (SF Mono)"
+  "Системний моноширинний (SF Mono)",
+  "Monoespaciada del sistema (SF Mono)",
+  "Police à chasse fixe du système (SF Mono)"
  ],
  "fontSize": [
   "Размер: {0}  (⌘= / ⌘-)",
   "Size: {0}  (⌘= / ⌘-)",
-  "Розмір: {0}  (⌘= / ⌘-)"
+  "Розмір: {0}  (⌘= / ⌘-)",
+  "Tamaño: {0}  (⌘= / ⌘-)",
+  "Taille : {0}  (⌘= / ⌘-)"
  ],
  "behavior": [
   "Поведение",
   "Behavior",
-  "Поведінка"
+  "Поведінка",
+  "Comportamiento",
+  "Comportement"
  ],
  "language": [
   "Язык интерфейса",
   "Language",
-  "Мова інтерфейсу"
+  "Мова інтерфейсу",
+  "Idioma",
+  "Langue"
  ],
  "langSystem": [
   "Как в системе",
   "System",
-  "Як у системі"
+  "Як у системі",
+  "Sistema",
+  "Système"
  ],
  "hotkey": [
   "Горячая клавиша (глобальная)",
   "Global hotkey",
-  "Гаряча клавіша (глобальна)"
+  "Гаряча клавіша (глобальна)",
+  "Atajo global",
+  "Raccourci global"
  ],
  "pressKeys": [
   "Нажмите сочетание… (Esc — отмена)",
   "Press keys… (Esc to cancel)",
-  "Натисніть поєднання… (Esc — скасувати)"
+  "Натисніть поєднання… (Esc — скасувати)",
+  "Pulsa las teclas… (Esc para cancelar)",
+  "Appuyez sur les touches… (Échap pour annuler)"
  ],
  "showDock": [
   "Значок в Dock",
   "Show in Dock",
-  "Значок у Dock"
+  "Значок у Dock",
+  "Mostrar en el Dock",
+  "Afficher dans le Dock"
  ],
  "showMenuBar": [
   "Значок в строке меню",
   "Show in menu bar",
-  "Значок у рядку меню"
+  "Значок у рядку меню",
+  "Mostrar en la barra de menús",
+  "Afficher dans la barre des menus"
  ],
  "hideOnDeactivate": [
   "Прятать окно при переходе в другое приложение",
   "Hide when switching to another app",
-  "Ховати вікно при переході в іншу програму"
+  "Ховати вікно при переході в іншу програму",
+  "Ocultar al cambiar a otra app",
+  "Masquer en passant à une autre app"
  ],
  "alwaysOnTop": [
   "Поверх всех окон",
   "Always on top",
-  "Поверх усіх вікон"
+  "Поверх усіх вікон",
+  "Siempre visible",
+  "Toujours au premier plan"
  ],
  "showHints": [
   "Подсказки об ошибках в строках",
   "Show error hints",
-  "Підказки про помилки в рядках"
+  "Підказки про помилки в рядках",
+  "Mostrar avisos de error",
+  "Afficher les erreurs"
  ],
  "launchAtLogin": [
   "Запускать при входе в систему",
   "Launch at login",
-  "Запускати під час входу"
+  "Запускати під час входу",
+  "Abrir al iniciar sesión",
+  "Ouvrir à la connexion"
  ],
  "rates": [
   "Курсы валют",
   "Exchange rates",
-  "Курси валют"
+  "Курси валют",
+  "Tipos de cambio",
+  "Taux de change"
  ],
  "useNBU": [
   "Гривна по официальному курсу НБУ",
   "Hryvnia at the official NBU rate",
-  "Гривня за офіційним курсом НБУ"
+  "Гривня за офіційним курсом НБУ",
+  "Grivna al tipo oficial del NBU",
+  "Hryvnia au taux officiel de la BNU"
  ],
  "refreshNow": [
   "Обновить сейчас",
   "Refresh now",
-  "Оновити зараз"
+  "Оновити зараз",
+  "Actualizar ahora",
+  "Actualiser"
  ],
  "ratesSources": [
   "Мировые курсы — open.er-api.com, крипта — CoinGecko, НБУ — bank.gov.ua. Обновляются каждые 4 часа и хранятся офлайн.",
   "World rates — open.er-api.com, crypto — CoinGecko, NBU — bank.gov.ua. Refreshed every 4 hours and cached offline.",
-  "Світові курси — open.er-api.com, крипта — CoinGecko, НБУ — bank.gov.ua. Оновлюються кожні 4 години й зберігаються офлайн."
+  "Світові курси — open.er-api.com, крипта — CoinGecko, НБУ — bank.gov.ua. Оновлюються кожні 4 години й зберігаються офлайн.",
+  "Tipos mundiales — open.er-api.com, cripto — CoinGecko, NBU — bank.gov.ua. Se actualizan cada 4 horas y se guardan sin conexión.",
+  "Taux mondiaux — open.er-api.com, crypto — CoinGecko, BNU — bank.gov.ua. Actualisés toutes les 4 heures et conservés hors ligne."
  ],
  "searchHistory": [
   "Поиск по истории",
   "Search history",
-  "Пошук в історії"
+  "Пошук в історії",
+  "Buscar en el historial",
+  "Rechercher dans l’historique"
  ],
  "clearAll": [
   "Очистить всё",
   "Clear All",
-  "Очистити все"
+  "Очистити все",
+  "Borrar todo",
+  "Tout effacer"
  ],
  "insertToSheet": [
   "Вставить в лист",
   "Insert into Sheet",
-  "Вставити в аркуш"
+  "Вставити в аркуш",
+  "Insertar en la hoja",
+  "Insérer dans la feuille"
  ],
  "copyExprResult": [
   "Копировать «выражение = результат»",
   "Copy “expression = result”",
-  "Копіювати «вираз = результат»"
+  "Копіювати «вираз = результат»",
+  "Copiar «expresión = resultado»",
+  "Copier « expression = résultat »"
  ],
  "delete": [
   "Удалить",
   "Delete",
-  "Видалити"
+  "Видалити",
+  "Eliminar",
+  "Supprimer"
  ],
  "historyCount": [
   "Записей: {0} · двойной клик — вставить в лист",
   "Entries: {0} · double-click to insert",
-  "Записів: {0} · подвійний клік — вставити в аркуш"
+  "Записів: {0} · подвійний клік — вставити в аркуш",
+  "Entradas: {0} · doble clic para insertar",
+  "Entrées : {0} · double-clic pour insérer"
  ],
  "historyHintTouch": [
   "Нажмите — вставить в лист · смахните — удалить",
   "Tap to insert into the sheet · swipe to delete",
-  "Натисніть — вставити в аркуш · змахніть — видалити"
+  "Натисніть — вставити в аркуш · змахніть — видалити",
+  "Toca para insertar en la hoja · desliza para eliminar",
+  "Touchez pour insérer dans la feuille · balayez pour supprimer"
  ],
  "historyEmpty": [
   "История пуста",
   "No history yet",
-  "Історія порожня"
+  "Історія порожня",
+  "Aún no hay historial",
+  "Historique vide"
  ],
  "clearConfirm": [
   "Строки листа сохранятся в истории",
   "The sheet's lines will be saved to history",
-  "Рядки аркуша збережуться в історії"
+  "Рядки аркуша збережуться в історії",
+  "Las líneas de la hoja se guardarán en el historial",
+  "Les lignes de la feuille seront enregistrées dans l’historique"
  ],
  "clearedTouch": [
   "Лист очищен, строки сохранены в истории",
   "Sheet cleared, lines saved to history",
-  "Аркуш очищено, рядки збережено в історії"
+  "Аркуш очищено, рядки збережено в історії",
+  "Hoja borrada, líneas guardadas en el historial",
+  "Feuille effacée, lignes enregistrées dans l’historique"
  ],
  "fromDevice": [
   "с {0}, {1}",
   "from {0}, {1}",
-  "з {0}, {1}"
+  "з {0}, {1}",
+  "desde {0}, {1}",
+  "depuis {0}, {1}"
  ],
  "sheetFromCloud": [
   "Лист обновлён с другого устройства",
   "Sheet updated from another device",
-  "Аркуш оновлено з іншого пристрою"
+  "Аркуш оновлено з іншого пристрою",
+  "Hoja actualizada desde otro dispositivo",
+  "Feuille mise à jour depuis un autre appareil"
  ],
  "icloudSync": [
   "Синхронизация iCloud",
   "iCloud Sync",
-  "Синхронізація iCloud"
+  "Синхронізація iCloud",
+  "Sincronización con iCloud",
+  "Synchronisation iCloud"
  ],
  "icloudSyncHint": [
   "Лист, история и настройки на всех устройствах с этим Apple ID. Если лист изменили на двух устройствах, остаётся более новый, строки другого попадают в историю. Курсы не синхронизируются.",
   "Sheet, history and settings on all devices with this Apple ID. If the sheet was changed on two devices, the newer one stays and the other one's lines go to history. Rates are not synced.",
-  "Аркуш, історія та налаштування на всіх пристроях із цим Apple ID. Якщо аркуш змінили на двох пристроях, лишається новіший, рядки іншого потрапляють в історію. Курси не синхронізуються."
+  "Аркуш, історія та налаштування на всіх пристроях із цим Apple ID. Якщо аркуш змінили на двох пристроях, лишається новіший, рядки іншого потрапляють в історію. Курси не синхронізуються.",
+  "Hoja, historial y ajustes en todos los dispositivos con este Apple ID. Si la hoja se cambió en dos dispositivos, se queda la más reciente y las líneas de la otra van al historial. Los tipos de cambio no se sincronizan.",
+  "Feuille, historique et réglages sur tous les appareils avec cet identifiant Apple. Si la feuille a été modifiée sur deux appareils, la plus récente est conservée et les lignes de l’autre vont dans l’historique. Les taux ne sont pas synchronisés."
  ],
  "demoTitle": [
   "Демо-урок",
   "Demo Lesson",
-  "Демо-урок"
+  "Демо-урок",
+  "Lección de demostración",
+  "Leçon de démonstration"
  ],
  "demoNext": [
   "Дальше",
   "Next",
-  "Далі"
+  "Далі",
+  "Siguiente",
+  "Suivant"
  ],
  "demoSkip": [
   "Пропустить",
   "Skip",
-  "Пропустити"
+  "Пропустити",
+  "Omitir",
+  "Passer"
  ],
  "demoStart": [
   "Начать",
   "Start",
-  "Почати"
+  "Почати",
+  "Empezar",
+  "Commencer"
  ],
  "demo1": [
   "Пишите выражение как в заметке — ответ сразу появляется справа.",
   "Type an expression like a note — the answer appears on the right.",
-  "Пишіть вираз як у нотатці — відповідь одразу з'являється праворуч."
+  "Пишіть вираз як у нотатці — відповідь одразу з'являється праворуч.",
+  "Escribe una expresión como en una nota — la respuesta aparece a la derecha.",
+  "Tapez une expression comme une note — la réponse apparaît à droite."
  ],
  "demo2": [
   "Проценты пишутся как говорятся.",
   "Percentages are written the way you say them.",
-  "Відсотки пишуться так, як кажуться."
+  "Відсотки пишуться так, як кажуться.",
+  "Los porcentajes se escriben como se dicen.",
+  "Les pourcentages s’écrivent comme on les dit."
  ],
  "demo3": [
   "Валюты и крипта: курсы обновляются сами.",
   "Currencies and crypto: rates update by themselves.",
-  "Валюти й крипта: курси оновлюються самі."
+  "Валюти й крипта: курси оновлюються самі.",
+  "Divisas y cripto: los tipos se actualizan solos.",
+  "Devises et crypto : les taux se mettent à jour tout seuls."
  ],
  "demo4": [
   "Единицы измерения переводятся словом «в».",
   "Units convert with the word “in”.",
-  "Одиниці вимірювання переводяться словом «у»."
+  "Одиниці вимірювання переводяться словом «у».",
+  "Las unidades se convierten con la palabra «en».",
+  "Les unités se convertissent avec le mot « en »."
  ],
  "demo5": [
   "Время и даты: разница, сложение, дни до даты.",
   "Time and dates: differences, additions, days until a date.",
-  "Час і дати: різниця, додавання, дні до дати."
+  "Час і дати: різниця, додавання, дні до дати.",
+  "Hora y fechas: diferencias, sumas, días hasta una fecha.",
+  "Heures et dates : écarts, additions, jours jusqu’à une date."
  ],
  "demo6": [
   "Переменные: дайте числу имя и считайте с ним.",
   "Variables: give a number a name and calculate with it.",
-  "Змінні: дайте числу ім'я і рахуйте з ним."
+  "Змінні: дайте числу ім'я і рахуйте з ним.",
+  "Variables: dale un nombre a un número y calcula con él.",
+  "Variables : donnez un nom à un nombre et calculez avec."
  ],
  "demo7": [
   "Нажмите на зелёный результат — он скопируется. Удерживайте клавишу — там спрятаны ещё значки. Клавиша ( ) сама ставит нужную скобку.",
   "Tap a green result to copy it. Hold a key to see the extras hidden behind it. The ( ) key puts the right bracket by itself.",
-  "Натисніть на зелений результат — він скопіюється. Утримуйте клавішу — там сховані ще значки. Клавіша ( ) сама ставить потрібну дужку."
+  "Натисніть на зелений результат — він скопіюється. Утримуйте клавішу — там сховані ще значки. Клавіша ( ) сама ставить потрібну дужку.",
+  "Toca un resultado verde para copiarlo. Mantén pulsada una tecla para ver los extras que esconde. La tecla ( ) pone sola el paréntesis correcto.",
+  "Touchez un résultat vert pour le copier. Maintenez une touche pour voir les extras cachés. La touche ( ) place toute seule la bonne parenthèse."
  ],
  "demo7d": [
   "Кликните по зелёному результату — он скопируется. ⇧-клик копирует «выражение = результат».",
   "Click a green result to copy it. ⇧-click copies “expression = result”.",
-  "Клікніть по зеленому результату — він скопіюється. ⇧-клік копіює «вираз = результат»."
+  "Клікніть по зеленому результату — він скопіюється. ⇧-клік копіює «вираз = результат».",
+  "Haz clic en un resultado verde para copiarlo. ⇧-clic copia «expresión = resultado».",
+  "Cliquez sur un résultat vert pour le copier. ⇧-clic copie « expression = résultat »."
  ],
  "demoDoneD": [
   "Готово! Лист чистый — пишите своё. Примеры и этот урок — в справке (F1).",
   "Done! The sheet is clean — write your own. Examples and this lesson are in Help (F1).",
-  "Готово! Аркуш чистий — пишіть своє. Приклади й цей урок — у довідці (F1)."
+  "Готово! Аркуш чистий — пишіть своє. Приклади й цей урок — у довідці (F1).",
+  "¡Listo! La hoja está limpia — escribe lo tuyo. Los ejemplos y esta lección están en la Ayuda (F1).",
+  "Terminé ! La feuille est vide — à vous de jouer. Les exemples et cette leçon sont dans l’Aide (F1)."
  ],
  "demoDone": [
   "Готово! Лист чистый — пишите своё. Примеры и этот урок — в справке «?».",
   "Done! The sheet is clean — write your own. Examples and this lesson are in Help “?”.",
-  "Готово! Аркуш чистий — пишіть своє. Приклади й цей урок — у довідці «?»."
+  "Готово! Аркуш чистий — пишіть своє. Приклади й цей урок — у довідці «?».",
+  "¡Listo! La hoja está limpia — escribe lo tuyo. Los ejemplos y esta lección están en la Ayuda «?».",
+  "Terminé ! La feuille est vide — à vous de jouer. Les exemples et cette leçon sont dans l’Aide « ? »."
  ],
  "helpHeader": [
   "ExoCalc — справка",
   "ExoCalc — Help",
-  "ExoCalc — довідка"
+  "ExoCalc — довідка",
+  "ExoCalc — ayuda",
+  "ExoCalc — aide"
  ],
  "helpIntro": [
   "Пишите выражения обычными словами. Кликните по примеру — он добавится в лист.",
   "Type expressions in plain words. Click an example to add it to the sheet.",
-  "Пишіть вирази звичайними словами. Клікніть по прикладу — він додасться в аркуш."
+  "Пишіть вирази звичайними словами. Клікніть по прикладу — він додасться в аркуш.",
+  "Escribe expresiones con palabras normales. Haz clic en un ejemplo para añadirlo a la hoja.",
+  "Tapez des expressions avec des mots simples. Cliquez sur un exemple pour l’ajouter à la feuille."
  ],
  "hArith": [
   "Арифметика",
   "Arithmetic",
-  "Арифметика"
+  "Арифметика",
+  "Aritmética",
+  "Arithmétique"
  ],
  "hNumbers": [
   "Числа в любом формате",
   "Numbers in any format",
-  "Числа в будь-якому форматі"
+  "Числа в будь-якому форматі",
+  "Números en cualquier formato",
+  "Nombres dans tous les formats"
  ],
  "hPercent": [
   "Проценты",
   "Percentages",
-  "Відсотки"
+  "Відсотки",
+  "Porcentajes",
+  "Pourcentages"
  ],
  "hFunc": [
   "Функции и константы",
   "Functions and constants",
-  "Функції та константи"
+  "Функції та константи",
+  "Funciones y constantes",
+  "Fonctions et constantes"
  ],
  "hCurrency": [
   "Валюты (мир, НБУ, крипта)",
   "Currencies (world, NBU, crypto)",
-  "Валюти (світ, НБУ, крипта)"
+  "Валюти (світ, НБУ, крипта)",
+  "Divisas (mundo, NBU, cripto)",
+  "Devises (monde, BNU, crypto)"
  ],
  "hUnits": [
   "Единицы измерения",
   "Units",
-  "Одиниці виміру"
+  "Одиниці виміру",
+  "Unidades",
+  "Unités"
  ],
  "hBases": [
   "Системы счисления и масштаб",
   "Number bases and scale",
-  "Системи числення та масштаб"
+  "Системи числення та масштаб",
+  "Bases numéricas y escala",
+  "Bases et ordres de grandeur"
  ],
  "hVars": [
   "Переменные",
   "Variables",
-  "Змінні"
+  "Змінні",
+  "Variables",
+  "Variables"
  ],
  "hTotals": [
   "Итоги блока (до пустой строки)",
   "Block totals (up to an empty line)",
-  "Підсумки блоку (до порожнього рядка)"
+  "Підсумки блоку (до порожнього рядка)",
+  "Totales del bloque (hasta una línea vacía)",
+  "Totaux du bloc (jusqu’à une ligne vide)"
  ],
  "hKeys": [
   "Клавиши и приёмы",
   "Keys and tips",
-  "Клавіші та прийоми"
+  "Клавіші та прийоми",
+  "Teclas y trucos",
+  "Touches et astuces"
  ],
  "tHotkey": [
   "показать / спрятать окно из любого приложения (меняется в настройках)",
   "show / hide from any app (change in Settings)",
-  "показати / сховати вікно з будь-якої програми (змінюється в налаштуваннях)"
+  "показати / сховати вікно з будь-якої програми (змінюється в налаштуваннях)",
+  "mostrar / ocultar desde cualquier app (se cambia en Ajustes)",
+  "afficher / masquer depuis n’importe quelle app (modifiable dans les Réglages)"
  ],
  "tEsc": [
   "спрятать окно",
   "hide the window",
-  "сховати вікно"
+  "сховати вікно",
+  "ocultar la ventana",
+  "masquer la fenêtre"
  ],
  "tClickKey": [
   "клик по результату",
   "click a result",
-  "клік по результату"
+  "клік по результату",
+  "clic en un resultado",
+  "clic sur un résultat"
  ],
  "tClick": [
   "скопировать результат",
   "copy the result",
-  "скопіювати результат"
+  "скопіювати результат",
+  "copiar el resultado",
+  "copier le résultat"
  ],
  "tShiftClick": [
   "скопировать «выражение = результат»",
   "copy “expression = result”",
-  "скопіювати «вираз = результат»"
+  "скопіювати «вираз = результат»",
+  "copiar «expresión = resultado»",
+  "copier « expression = résultat »"
  ],
  "tCtrlC": [
   "скопировать только результат текущей строки",
   "copy the current line's result",
-  "скопіювати лише результат поточного рядка"
+  "скопіювати лише результат поточного рядка",
+  "copiar el resultado de la línea actual",
+  "copier le résultat de la ligne courante"
  ],
  "tAltC": [
   "скопировать весь лист с результатами",
   "copy the whole sheet with results",
-  "скопіювати весь аркуш з результатами"
+  "скопіювати весь аркуш з результатами",
+  "copiar toda la hoja con resultados",
+  "copier toute la feuille avec les résultats"
  ],
  "tK": [
   "очистить лист (строки уходят в историю, ⌘Z — вернуть)",
   "clear the sheet (lines go to history, ⌘Z to undo)",
-  "очистити аркуш (рядки йдуть в історію, ⌘Z — повернути)"
+  "очистити аркуш (рядки йдуть в історію, ⌘Z — повернути)",
+  "borrar la hoja (las líneas van al historial, ⌘Z para deshacer)",
+  "effacer la feuille (les lignes vont dans l’historique, ⌘Z pour annuler)"
  ],
  "tY": [
   "история вычислений",
   "calculation history",
-  "історія обчислень"
+  "історія обчислень",
+  "historial de cálculos",
+  "historique des calculs"
  ],
  "tF5": [
   "автодополнение единиц, валют, функций, переменных",
   "autocomplete units, currencies, functions, variables",
-  "автодоповнення одиниць, валют, функцій, змінних"
+  "автодоповнення одиниць, валют, функцій, змінних",
+  "autocompletar unidades, divisas, funciones, variables",
+  "compléter unités, devises, fonctions, variables"
  ],
  "tFont": [
   "размер шрифта",
   "font size",
-  "розмір шрифту"
+  "розмір шрифту",
+  "tamaño de fuente",
+  "taille de police"
  ],
  "tR": [
   "обновить курсы",
   "refresh rates",
-  "оновити курси"
+  "оновити курси",
+  "actualizar tipos de cambio",
+  "actualiser les taux"
  ],
  "tComma": [
   "настройки: язык, разделители, знаки, шрифт, горячая клавиша",
   "settings: language, separators, decimals, font, hotkey",
-  "налаштування: мова, роздільники, знаки, шрифт, гаряча клавіша"
+  "налаштування: мова, роздільники, знаки, шрифт, гаряча клавіша",
+  "ajustes: idioma, separadores, decimales, fuente, atajo",
+  "réglages : langue, séparateurs, décimales, police, raccourci"
  ],
  "tConvKey": [
   "in, to, в, во, у, →",
   "in, to, as, →",
-  "у, в, in, to, →"
+  "у, в, in, to, →",
+  "en, in, to, →",
+  "en, in, to, →"
  ],
  "tConv": [
   "перевод в другую единицу или валюту",
   "convert to another unit or currency",
-  "переведення в іншу одиницю чи валюту"
+  "переведення в іншу одиницю чи валюту",
+  "convertir a otra unidad o divisa",
+  "convertir en une autre unité ou devise"
  ],
  "tCommentKey": [
   "# или //",
   "# or //",
-  "# або //"
+  "# або //",
+  "# o //",
+  "# ou //"
  ],
  "tComment": [
   "комментарий; «Текст: 100» — подпись перед числом",
   "comment; “Label: 100” adds a label",
-  "коментар; «Текст: 100» — підпис перед числом"
+  "коментар; «Текст: 100» — підпис перед числом",
+  "comentario; «Texto: 100» añade una etiqueta",
+  "commentaire ; « Texte : 100 » ajoute une étiquette"
  ],
  "tTotalsKey": [
   "пред, итого, среднее",
   "prev, total, avg",
-  "попер, разом, середнє"
+  "попер, разом, середнє",
+  "anterior, total, promedio",
+  "préc, total, moyenne"
  ],
  "tTotals": [
   "предыдущий результат, сумма и среднее блока",
   "previous result, block sum and average",
-  "попередній результат, сума та середнє блоку"
+  "попередній результат, сума та середнє блоку",
+  "resultado anterior, suma y promedio del bloque",
+  "résultat précédent, somme et moyenne du bloc"
  ],
  "tArgs": [
   "разделитель аргументов функций",
   "function argument separator",
-  "роздільник аргументів функцій"
+  "роздільник аргументів функцій",
+  "separador de argumentos de funciones",
+  "séparateur d’arguments des fonctions"
+ ],
+ "kgMoney": [
+  "валюта",
+  "money",
+  "валюта",
+  "divisa",
+  "devise"
+ ],
+ "kgCrypto": [
+  "крипта",
+  "crypto",
+  "крипта",
+  "cripto",
+  "crypto"
+ ],
+ "kgLength": [
+  "длина",
+  "length",
+  "довжина",
+  "longitud",
+  "longueur"
+ ],
+ "kgMass": [
+  "масса",
+  "mass",
+  "маса",
+  "masa",
+  "masse"
+ ],
+ "kgVolume": [
+  "объём",
+  "volume",
+  "об’єм",
+  "volumen",
+  "volume"
+ ],
+ "kgTime": [
+  "время",
+  "time",
+  "час",
+  "tiempo",
+  "temps"
+ ],
+ "kgSpeed": [
+  "скорость",
+  "speed",
+  "швидкість",
+  "velocidad",
+  "vitesse"
+ ],
+ "kgTemp": [
+  "темп.",
+  "temp",
+  "темп.",
+  "temp.",
+  "temp."
+ ],
+ "kgArea": [
+  "площадь",
+  "area",
+  "площа",
+  "área",
+  "surface"
+ ],
+ "kgData": [
+  "данные",
+  "data",
+  "дані",
+  "datos",
+  "données"
+ ],
+ "kgOther": [
+  "разное",
+  "other",
+  "інше",
+  "otros",
+  "autres"
  ]
 };
