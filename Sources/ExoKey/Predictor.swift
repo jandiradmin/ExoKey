@@ -502,6 +502,16 @@ final class Predictor {
             present(applyNames(p, partial: partial, lang: lang), ctx, lang)
             return
         }
+        // 1b) a name from Contacts being typed ("Оха" → "нов"): the model and the dictionary don't know surnames
+        if s.contactsEnabled {
+            ContactPicker.shared.ensureLoaded()
+            if let n = contactNameCompletion(partial, before: String(text.dropLast(partial.count)), lang) {
+                if debug { Log.write("ai: contact name") }
+                present(n.rest, ctx, lang)
+                namePartial = n.capitalizeTyped ? partial : ""
+                return
+            }
+        }
         // 2) the model leads, as in the early versions: it finishes the current word AND continues the phrase.
         //    The dictionary only cuts misspelled words. When the model has nothing, whole words from the screen,
         //    the dictionary or the user's habits fill in.
@@ -574,6 +584,51 @@ final class Predictor {
             return d.isEmpty ? nil : d
         }
         return bigramNext(text, lang)
+    }
+
+    /// The rest of a contact's first name, last name or nickname that starts with the word being typed.
+    /// Typed with a capital: any such name that isn't an ordinary word ("Менеджер", "Полис"). Typed in lower case
+    /// (3+ letters): only real first names. In lower case or at the start of a sentence (where every word has a capital)
+    /// only when the dictionary has no more likely word ("мар" ≠ "март", "При" ≠ "Приходько" — it is "Привет").
+    /// Not when the typed word already is a contact's name ("Ян", not "Яна").
+    /// Shown only when one name clearly fits: the only one, or the one the user writes or the contacts have far more often.
+    private func contactNameCompletion(_ partial: String, before: String, _ lang: Lang) -> (rest: String, capitalizeTyped: Bool)? {
+        guard partial.count >= 2, let f = partial.first else { return nil }
+        let capital = f.isUppercase
+        guard capital || partial.count >= 3 else { return nil }
+        guard !ContactPicker.shared.isNameWord(ContactPicker.wordKey(partial)) else { return nil }
+        let sentenceStart = before.trimmingCharacters(in: .whitespaces).last.map { ".!?\n".contains($0) } ?? true
+        let nc = NameCase.shared
+        let dictWord: (String) -> Bool = { k in Lang.allCases.contains { (Engine.shared.dicts[$0]?.freq(k) ?? 0) > 0 } }
+        var cands = ContactPicker.shared.nameWords(startingWith: partial).filter { c in
+            let k = TextNorm.normalize(c.word, lang)
+            return nc.isName(k, lang) || (capital && !dictWord(k))
+        }
+        guard !cands.isEmpty else { return nil }
+        if !capital || sentenceStart {
+            let low = TextNorm.normalize(partial, lang)
+            if let top = Engine.shared.dicts[lang]?.topK(low, k: 1).first,
+               !cands.contains(where: { TextNorm.normalize($0.word, lang) == top.word }) { return nil }
+        }
+        let used: (String) -> Int = { w in
+            let k = TextNorm.normalize(w, lang)
+            return UserStore.shared.count("cap:\(lang.rawValue):\(k)") + UserStore.shared.count("uw:\(lang.rawValue):\(k)")
+        }
+        cands.sort { a, b in
+            let ua = used(a.word), ub = used(b.word)
+            if ua != ub { return ua > ub }
+            if a.n != b.n { return a.n > b.n }
+            return a.word.count < b.word.count
+        }
+        if cands.count > 1 {
+            let a = cands[0], b = cands[1]
+            let ua = used(a.word), ub = used(b.word)
+            guard (ua > 0 && ua >= 2 * ub) || (ua == ub && a.n >= 2 * b.n) else { return nil }
+        }
+        var rest = String(cands[0].word.dropFirst(partial.count))
+        guard !rest.isEmpty else { return nil }
+        if partial.count > 1, partial == partial.uppercased() { rest = rest.uppercased() }
+        return (rest, !capital)
     }
 
     /// Prompt = (style examples) + meaningful context above the field + the user's draft.
@@ -763,6 +818,7 @@ final class Predictor {
         guard low.count > 1 else { return true }
         if seen.contains(w.lowercased()) || seen.contains(low) { return true }
         if ClipboardHistory.shared.contains(word: low) { return true }
+        if Settings.shared.contactsEnabled, ContactPicker.shared.isNameWord(ContactPicker.wordKey(w)) { return true }
         if (Engine.shared.dicts[lang]?.freq(low) ?? 0) > 0 { return true }
         for l in Lang.allCases where l != lang { if (Engine.shared.dicts[l]?.freq(low) ?? 0) > 0 { return true } }
         return UserStore.shared.count("uw:\(lang.rawValue):\(low)") > 0 || UserStore.shared.isWord(low, lang)
