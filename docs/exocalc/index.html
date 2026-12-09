@@ -15,7 +15,7 @@
 <meta property="og:site_name" content="Exo">
 <meta property="og:url" content="https://exokey.top/exocalc/">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "ExoCalc", "url": "https://exokey.top/exocalc/", "operatingSystem": "macOS, Windows, iOS, iPadOS", "applicationCategory": "UtilitiesApplication", "applicationSubCategory": "Calculator", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "downloadUrl": "https://github.com/jandiradmin/ExoCalc/releases/latest", "image": "https://exokey.top/media/exocalc/mac-1.jpg", "inLanguage": ["en", "uk", "ru"], "description": "Free notepad calculator: type calculations line by line in plain words and see results on the right. Currency and crypto conversion, the NBU hryvnia rate, units, percentages, time and dates, variables and totals.", "featureList": ["Notepad calculator", "Currency converter", "Crypto rates", "Unit converter", "Percentages", "Time and dates", "Variables and totals", "iCloud sync"], "author": {"@type": "Person", "name": "Yan Hordashevskyy"}, "sameAs": ["https://github.com/jandiradmin/ExoCalc", "https://git.exokey.top/yan/ExoCalc"]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "ExoCalc", "url": "https://exokey.top/exocalc/", "operatingSystem": "macOS, Windows, Android, iOS, iPadOS", "applicationCategory": "UtilitiesApplication", "applicationSubCategory": "Calculator", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "downloadUrl": "https://github.com/jandiradmin/ExoCalc/releases/latest", "image": "https://exokey.top/media/exocalc/mac-1.jpg", "inLanguage": ["en", "uk", "ru"], "description": "Free notepad calculator: type calculations line by line in plain words and see results on the right. Currency and crypto conversion, the NBU hryvnia rate, units, percentages, time and dates, variables and totals.", "featureList": ["Notepad calculator", "Currency converter", "Crypto rates", "Unit converter", "Percentages", "Time and dates", "Variables and totals", "iCloud sync"], "author": {"@type": "Person", "name": "Yan Hordashevskyy"}, "sameAs": ["https://github.com/jandiradmin/ExoCalc", "https://git.exokey.top/yan/ExoCalc"]}</script>
 <link rel="icon" href="/media/exocalc/favicon.ico" sizes="48x48">
 <link rel="icon" href="/media/exocalc/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/media/exocalc/apple-touch-icon.png">
@@ -139,10 +139,11 @@ dialog img { max-width: 96vw; max-height: 92vh; border-radius: 10px; }
   <div class="cta">
     <a class="btn primary" href="https://github.com/jandiradmin/ExoCalc/releases/latest/download/ExoCalc-macOS.zip" data-dl="mac" data-i="dl_mac">Завантажити для macOS</a>
     <a class="btn primary" href="https://github.com/jandiradmin/ExoCalc/releases/download/v1.4.0/ExoCalc_1.4.0_x64-setup.exe" data-dl="win" data-i="dl_win">Завантажити для Windows</a>
+    <a class="btn primary" href="https://github.com/jandiradmin/ExoCalc/releases/download/v1.4.0/ExoCalc_1.4.0_android.apk" data-dl="android" data-i="dl_and">Завантажити для Android</a>
     <span class="btn soon" data-i="dl_ios">iPhone та iPad — скоро в App Store</span>
     <a class="btn" href="https://github.com/jandiradmin/ExoCalc" data-i="src">Код</a>
   </div>
-  <p class="note" data-i="req">macOS 12+ (Apple Silicon та Intel) · Windows 10/11 (x64) · iOS 16+ · v1.4.0</p>
+  <p class="note" data-i="req">macOS 12+ (Apple Silicon та Intel) · Windows 10/11 (x64) · Android 7+ · iOS 16+ · v1.4.0</p>
   <p class="note">Homebrew: <code>brew install --cask jandiradmin/tap/exocalc</code></p>
 
   <div class="pad" id="try">
@@ -185,6 +186,7 @@ dialog img { max-width: 96vw; max-height: 92vh; border-radius: 10px; }
   <ol class="steps">
     <li data-i="i_mac">macOS: завантажте ExoCalc-macOS.zip, розпакуйте й перетягніть ExoCalc у «Програми». Програма підписана й перевірена Apple, далі оновлюється сама. Або через Homebrew.</li>
     <li data-i="i_win">Windows: запустіть ExoCalc_1.4.0_x64-setup.exe. Якщо SmartScreen попередить — «Докладніше» → «Усе одно запустити». Оновлення приходять самі.</li>
+    <li data-i="i_and">Android: завантажте ExoCalc_1.4.0_android.apk і відкрийте його на телефоні. Android попросить дозволити встановлення з цього джерела — дозвольте. Нові версії ставляться поверх тим самим способом.</li>
     <li data-i="i_ios">iPhone та iPad: версія проходить перевірку в App Store, посилання з’явиться тут.</li>
     <li data-i="i_fb">Знайшли помилку чи маєте ідею? Напишіть нам.</li>
   </ol>
@@ -222,8 +224,8 @@ const T = {
     title: "ExoCalc — калькулятор-блокнот для Mac, Windows, iPhone і iPad",
     h1: "Рахуйте так, як пишете нотатки",
     lead: "Пишіть обчислення рядками звичайними словами, а відповідь з’являється праворуч просто під час набору. Валюти й криптовалюти за актуальним курсом, одиниці, відсотки, час і дати, змінні й підсумки. Безкоштовно, без реклами й реєстрації.",
-    dl_mac: "Завантажити для macOS", dl_win: "Завантажити для Windows", dl_ios: "iPhone та iPad — скоро в App Store", src: "Код",
-    req: "macOS 12+ (Apple Silicon та Intel) · Windows 10/11 (x64) · iOS 16+ · v1.4.0",
+    dl_mac: "Завантажити для macOS", dl_win: "Завантажити для Windows", dl_and: "Завантажити для Android", dl_ios: "iPhone та iPad — скоро в App Store", src: "Код",
+    req: "macOS 12+ (Apple Silicon та Intel) · Windows 10/11 (x64) · Android 7+ · iOS 16+ · v1.4.0",
     pad_title: "Спробуйте прямо тут", pad_hint: "Пишіть свої рядки. Клік по результату — скопіювати.", pad_play: "▶ Показати приклад", pad_stop: "■ Зупинити", pad_clear: "Очистити", copied: "Скопійовано: ",
     pad_note: "Це справжній рушій ExoCalc, той самий, що у версії для Windows. Курси завантажуються з open.er-api.com, НБУ та CoinGecko.",
     v_h2: "Як це працює", v_win: "поїздка: витрати, підсумок у доларах і гривнях", v_ios: "клавіатура з валютами й одиницями, довідка, історія",
@@ -236,6 +238,7 @@ const T = {
     i_h2: "Встановлення",
     i_mac: "macOS: завантажте ExoCalc-macOS.zip, розпакуйте й перетягніть ExoCalc у «Програми». Програма підписана й перевірена Apple, далі оновлюється сама. Або через Homebrew.",
     i_win: "Windows: запустіть ExoCalc_1.4.0_x64-setup.exe. Якщо SmartScreen попередить — «Докладніше» → «Усе одно запустити». Оновлення приходять самі.",
+    i_and: "Android: завантажте ExoCalc_1.4.0_android.apk і відкрийте його на телефоні. Android попросить дозволити встановлення з цього джерела — дозвольте. Нові версії ставляться поверх тим самим способом.",
     i_ios: "iPhone та iPad: версія проходить перевірку в App Store, посилання з’явиться тут.",
     i_fb: "Знайшли помилку чи маєте ідею? Напишіть нам.", fb: "Відгуки"
   },
@@ -243,8 +246,8 @@ const T = {
     title: "ExoCalc — notepad calculator for Mac, Windows, iPhone and iPad",
     h1: "Calculate the way you write notes",
     lead: "Type calculations line by line in plain words, and the answer appears on the right as you type. Live currency and crypto rates, units, percentages, time and dates, variables and totals. Free, no ads, no sign-up.",
-    dl_mac: "Download for macOS", dl_win: "Download for Windows", dl_ios: "iPhone & iPad — coming to the App Store", src: "Source code",
-    req: "macOS 12+ (Apple Silicon and Intel) · Windows 10/11 (x64) · iOS 16+ · v1.4.0",
+    dl_mac: "Download for macOS", dl_win: "Download for Windows", dl_and: "Download for Android", dl_ios: "iPhone & iPad — coming to the App Store", src: "Source code",
+    req: "macOS 12+ (Apple Silicon and Intel) · Windows 10/11 (x64) · Android 7+ · iOS 16+ · v1.4.0",
     pad_title: "Try it right here", pad_hint: "Type your own lines. Click a result to copy it.", pad_play: "▶ Show an example", pad_stop: "■ Stop", pad_clear: "Clear", copied: "Copied: ",
     pad_note: "This is the real ExoCalc engine, the same as in the Windows app. Rates come from open.er-api.com, the National Bank of Ukraine and CoinGecko.",
     v_h2: "See it in action", v_win: "a trip budget with totals in dollars and hryvnias", v_ios: "keypad with currencies and units, help, history",
@@ -257,6 +260,7 @@ const T = {
     i_h2: "Install",
     i_mac: "macOS: download ExoCalc-macOS.zip, unzip it and drag ExoCalc to Applications. The app is signed and notarized by Apple and updates itself. Or use Homebrew.",
     i_win: "Windows: run ExoCalc_1.4.0_x64-setup.exe. If SmartScreen warns you — “More info” → “Run anyway”. Updates arrive automatically.",
+    i_and: "Android: download ExoCalc_1.4.0_android.apk and open it on your phone. Android will ask to allow installs from this source — allow it. New versions install over it the same way.",
     i_ios: "iPhone and iPad: the app is in App Store review; the link will appear here.",
     i_fb: "Found a bug or have an idea? Tell us.", fb: "Feedback"
   },
@@ -264,8 +268,8 @@ const T = {
     title: "ExoCalc — калькулятор-блокнот для Mac, Windows, iPhone и iPad",
     h1: "Считайте так, как пишете заметки",
     lead: "Пишите вычисления строками обычными словами, а ответ появляется справа прямо во время набора. Валюты и криптовалюты по актуальному курсу, единицы, проценты, время и даты, переменные и итоги. Бесплатно, без рекламы и регистрации.",
-    dl_mac: "Скачать для macOS", dl_win: "Скачать для Windows", dl_ios: "iPhone и iPad — скоро в App Store", src: "Код",
-    req: "macOS 12+ (Apple Silicon и Intel) · Windows 10/11 (x64) · iOS 16+ · v1.4.0",
+    dl_mac: "Скачать для macOS", dl_win: "Скачать для Windows", dl_and: "Скачать для Android", dl_ios: "iPhone и iPad — скоро в App Store", src: "Код",
+    req: "macOS 12+ (Apple Silicon и Intel) · Windows 10/11 (x64) · Android 7+ · iOS 16+ · v1.4.0",
     pad_title: "Попробуйте прямо здесь", pad_hint: "Пишите свои строки. Щелчок по результату — скопировать.", pad_play: "▶ Показать пример", pad_stop: "■ Остановить", pad_clear: "Очистить", copied: "Скопировано: ",
     pad_note: "Это настоящий движок ExoCalc, тот же, что в версии для Windows. Курсы загружаются с open.er-api.com, НБУ и CoinGecko.",
     v_h2: "Как это работает", v_win: "поездка: расходы, итог в долларах и гривнах", v_ios: "клавиатура с валютами и единицами, справка, история",
@@ -278,6 +282,7 @@ const T = {
     i_h2: "Установка",
     i_mac: "macOS: скачайте ExoCalc-macOS.zip, распакуйте и перетащите ExoCalc в «Программы». Программа подписана и проверена Apple, дальше обновляется сама. Или через Homebrew.",
     i_win: "Windows: запустите ExoCalc_1.4.0_x64-setup.exe. Если SmartScreen предупредит — «Подробнее» → «Выполнить в любом случае». Обновления приходят сами.",
+    i_and: "Android: скачайте ExoCalc_1.4.0_android.apk и откройте его на телефоне. Android попросит разрешить установку из этого источника — разрешите. Новые версии ставятся поверх так же.",
     i_ios: "iPhone и iPad: версия проходит проверку в App Store, ссылка появится здесь.",
     i_fb: "Нашли ошибку или есть идея? Напишите нам.", fb: "Отзывы"
   }
