@@ -27,6 +27,7 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: ExoKey
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
         NSContactsUsageDescription: ExoKey подсказывает имена и e-mail ваших контактов при наборе. Данные остаются на iPhone.
         UILaunchScreen: {}
@@ -79,6 +80,7 @@ targets:
       path: Keyboard/Info.plist
       properties:
         CFBundleDisplayName: ExoKey
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.keyboard-service
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController

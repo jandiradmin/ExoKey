@@ -88,9 +88,13 @@ scripts/build_app.sh --install     # swift build (release, arm64) → build/ExoK
   team RU5B5M38AJ, app group `group.com.jandiradmin.exokeymobile`. Not on the App Store yet (TestFlight only).
 - Build & install on Yan's iPhone (connected by cable or Wi-Fi):
 ```
-cd ios && xcodebuild -project ExoKeyMobile.xcodeproj -scheme ExoKeyMobile -configuration Release -destination 'id=00008150-000054D23CF0401C' -derivedDataPath build -allowProvisioningUpdates build
+cd ios && xcodebuild -project ExoKeyMobile.xcodeproj -scheme ExoKeyMobile -configuration Release -destination 'id=00008150-000054D23CF0401C' -derivedDataPath build -allowProvisioningUpdates CURRENT_PROJECT_VERSION=1000 build
 xcrun devicectl device install app --device 00008150-000054D23CF0401C build/Build/Products/Release-iphoneos/ExoKeyMobile.app
 ```
+- **Build numbers:** a build from the Mac gets 1000 (`CURRENT_PROJECT_VERSION=1000`), so TestFlight does not take it for an
+  old one: on 2026-12-10 the phone had TestFlight build 4 instead of the newer Mac build 1, and the number pad was gone.
+  Never pass 1000 to the archive: there the number stays 1 and Apple gives the next one (5 was uploaded 2026-12-10).
+  To go back from a Mac build to TestFlight: install it by hand in the TestFlight app.
 - TestFlight (paid team RU5B5M38AJ, app record exists; first build uploaded 2026-11-28): archive + upload, build number set by Apple:
 ```
 cd ios && xcodebuild -project ExoKeyMobile.xcodeproj -scheme ExoKeyMobile -configuration Release -destination 'generic/platform=iOS' -archivePath build/ExoKey.xcarchive -allowProvisioningUpdates archive
