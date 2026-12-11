@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-LW9CL37B92"></script>
+<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-LW9CL37B92');</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Media Grabber — розширення для завантаження медіа й зручного YouTube</title>
+<meta name="description" content="Media Grabber — безкоштовне розширення для Chrome, Vivaldi, Edge і Brave: зберігає картинки, відео й аудіо зі сторінок, додає кнопки на відео, сітку YouTube, гучність і швидкість колесом миші. Browser extension to save media and control YouTube with the mouse wheel.">
+<link rel="canonical" href="https://exokey.top/mediagrabber/">
+<meta property="og:title" content="Media Grabber — browser extension">
+<meta property="og:description" content="Save media from any page, buttons on videos, YouTube grid, volume and speed by mouse wheel. Free, open source.">
+<meta property="og:image" content="https://exokey.top/media/mediagrabber/youtube.jpg">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Exo">
+<meta property="og:url" content="https://exokey.top/mediagrabber/">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Media Grabber", "url": "https://exokey.top/mediagrabber/", "operatingSystem": "macOS, Windows, Linux", "applicationCategory": "BrowserApplication", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "downloadUrl": "https://github.com/jandiradmin/MediaGrabber/releases/latest", "license": "https://opensource.org/licenses/MIT", "image": "https://exokey.top/media/mediagrabber/youtube.jpg", "inLanguage": "ru", "author": {"@type": "Person", "name": "Yan Hordashevskyy"}, "sameAs": ["https://github.com/jandiradmin/MediaGrabber"]}</script>
+<link rel="icon" href="/media/mediagrabber/icon-128.png" type="image/png">
+<meta name="theme-color" content="#0e1013">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root {
+  --bg: #0e1013; --bg-2: #14171c; --card: #191d23; --line: #2a2f38;
+  --fg: #eef0f3; --muted: #98a0ae; --accent: #9a9aff; --accent-ink: #0d0d26;
+  --res: #9fd65a; --kw: #c79bf2; --unit: #7fb5f0; --com: #7d8594;
+  --font-display: "Unbounded", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { background: var(--bg); color: var(--fg); margin: 0; }
+body { font: 400 17px/1.6 var(--font-body); -webkit-font-smoothing: antialiased; }
+a { color: inherit; }
+img, video { max-width: 100%; height: auto; display: block; }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 0 max(16px, env(safe-area-inset-left, 0px)); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+.nav .wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 64px; }
+.logo { display: flex; align-items: center; gap: 10px; text-decoration: none; font: 700 20px/1 var(--font-display); }
+.logo svg { width: 30px; height: 30px; }
+.langs { display: inline-flex; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+.langs button { border: 0; background: transparent; color: var(--muted); font: 600 12px/1 var(--font-body); letter-spacing: .06em; padding: 8px 11px; border-radius: 999px; cursor: pointer; }
+.langs button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+.brand-row { display: flex; align-items: center; gap: 14px; margin-top: 36px; }
+.app-mark { width: 64px; height: 64px; border-radius: 15px; }
+.eyebrow { color: var(--accent); font: 500 13px/1 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; }
+h1 { font: 700 clamp(28px, 5.5vw, 48px)/1.12 var(--font-display); margin: 14px 0 14px; text-wrap: balance; }
+h2 { font: 700 clamp(22px, 3.4vw, 28px)/1.25 var(--font-display); margin: 72px 0 8px; text-wrap: balance; }
+h3 { font: 600 18px/1.3 var(--font-body); margin: 0 0 4px; }
+.lead { color: var(--muted); font-size: 19px; max-width: 740px; }
+.muted { color: var(--muted); }
+.cta { display: flex; flex-wrap: wrap; gap: 12px; margin: 26px 0 8px; }
+.btn { display: inline-flex; align-items: center; gap: 8px; border-radius: 12px; padding: 13px 22px; font: 600 16px/1 var(--font-body); text-decoration: none; border: 1px solid var(--line); background: var(--card); cursor: pointer; color: var(--fg); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn.soon { cursor: default; color: var(--muted); }
+.note { font-size: 14px; color: var(--muted); margin: 6px 0; }
+.note code { font-size: 13px; user-select: all; }
+.features { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; margin-top: 22px; }
+.feat { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; }
+.feat p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.5; }
+.feat code { display: block; margin-top: 10px; font-size: 13px; color: var(--fg); background: var(--bg-2); white-space: pre-wrap; }
+.gallery.phones { grid-template-columns: repeat(auto-fill, minmax(min(46%, 220px), 1fr)); }
+figure { margin: 0; }
+figure a { display: block; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: #111318; }
+figure a:hover { border-color: var(--accent); }
+figcaption { margin-top: 10px; font-size: 15px; color: var(--muted); }
+figcaption b { color: var(--fg); font-weight: 600; }
+h3.sub { margin: 34px 0 0; color: var(--muted); font: 500 13px/1 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; }
+.steps { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 6px 22px 6px 40px; margin-top: 18px; }
+.steps li { margin: 12px 0; }
+code { font: 400 14px/1.5 var(--font-mono); background: var(--bg-2); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; }
+footer { color: var(--muted); font-size: 14px; padding: 64px 0 32px; }
+dialog { padding: 0; border: 0; background: transparent; max-width: 96vw; max-height: 96vh; }
+dialog::backdrop { background: rgba(0,0,0,.82); }
+dialog img { max-width: 96vw; max-height: 92vh; border-radius: 10px; }
+.shot { margin-top: 30px; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 30px 80px rgba(0,0,0,.45); }
+.shot img { width: 100%; }
+.tbl { overflow-x: auto; margin-top: 22px; }
+table { border-collapse: collapse; width: 100%; min-width: 520px; font-size: 15px; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+th { color: var(--muted); font-weight: 600; }
+pre { background: var(--bg-2); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; overflow-x: auto; font: 400 14px/1.6 var(--font-mono); user-select: all; }
+</style>
+<!-- Matomo -->
+<script>
+  var _paq = window._paq = window._paq || [];
+  _paq.push(['trackPageView']);
+  _paq.push(['enableLinkTracking']);
+  (function() {
+    var u="//dredgers.com.ua/stats/";
+    _paq.push(['setTrackerUrl', u+'matomo.php']);
+    _paq.push(['setSiteId', '2']);
+    var d=document, g=d.createElement('script'), s=d.getElementsByTagName('script')[0];
+    g.async=true; g.src=u+'matomo.js'; s.parentNode.insertBefore(g,s);
+  })();
+</script>
+<!-- End Matomo Code -->
+</head>
+<body>
+<header class="nav"><div class="wrap">
+    <a class="logo" href="/" aria-label="Exo">
+      <svg viewBox="0 0 120 120" aria-hidden="true"><path d="M86 10 H38 A28 28 0 0 0 10 38 V82 A28 28 0 0 0 38 110 H82 A28 28 0 0 0 110 82 V34" fill="none" stroke="#F2F4F8" stroke-width="12" stroke-linecap="round"/><circle cx="101" cy="19" r="8" fill="#3DD68C"/><path d="M40 49 H78 M69 40 L78 49 L69 58 M80 71 H42 M51 62 L42 71 L51 80" fill="none" stroke="#3DD68C" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Exo
+    </a>
+    <div class="langs" role="group" aria-label="Language">
+      <button data-lang="uk" aria-pressed="true">UA</button>
+      <button data-lang="en" aria-pressed="false">EN</button>
+      <button data-lang="ru" aria-pressed="false">RU</button>
+    </div>
+</div></header>
+<main class="wrap">
+  <div class="brand-row"><img class="app-mark" src="/media/mediagrabber/icon-128.png" width="64" height="64" alt="Media Grabber"><div class="eyebrow">Media Grabber · browser extension</div></div>
+  <h1 data-i="h1">Зберігайте медіа зі сторінок і керуйте відео колесом миші</h1>
+  <p class="lead" data-i="lead">Розширення для Chrome, Vivaldi, Edge і Brave. Знаходить на сторінці картинки, відео, аудіо й документи та зберігає вибране. Додає кнопки просто на відео, а на YouTube — щільну сітку, гучність і швидкість колесом. Безкоштовно, без реклами й реєстрації.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/jandiradmin/MediaGrabber/releases/latest/download/MediaGrabber.zip" data-dl="zip" data-i="dl">Завантажити розширення</a>
+    <a class="btn" href="https://github.com/jandiradmin/MediaGrabber" data-i="src">Код</a>
+  </div>
+  <p class="note" data-i="req">Chrome, Vivaldi, Edge, Brave · v1.7.0 · ліцензія MIT · інтерфейс розширення російською</p>
+  <figure class="shot"><a href="/media/mediagrabber/youtube.jpg"><img src="/media/mediagrabber/youtube.jpg" width="1600" height="900" alt="Media Grabber, YouTube"></a></figure>
+  <h2 data-i="f_h2">Що вміє</h2><div class="features" id="features"></div>
+  <h2 data-i="i_h2">Встановлення</h2><ol class="steps" id="install"></ol>
+  <h2 data-i="u_h2">Як користуватися</h2><ul class="steps" id="usage"></ul>
+  <h2 data-i="p_h2">Що де працює</h2><div class="tbl"><table id="plat"></table></div><p class="note" data-i="p_note">На Windows розширення ще не перевірене повністю. Якщо щось не працює, напишіть нам.</p>
+  <h2 data-i="y_h2">yt-dlp на Mac</h2><p data-i="y_p">Один раз виконайте в Терміналі (вкажіть свій шлях до папки розширення) і перезапустіть браузер:</p>
+  <pre>brew install yt-dlp ffmpeg
+bash ~/MediaGrabber/native/install.sh</pre>
+  <p class="note"><a href="https://github.com/jandiradmin/MediaGrabber#readme" data-i="y_d">Як підключити дубляж, описано в README.</a></p>
+  <h2 data-i="s_h2">Скріншоти</h2>
+  <div class="gallery">
+    <figure><a href="/media/mediagrabber/results.jpg"><img loading="lazy" src="/media/mediagrabber/results.jpg" width="1600" height="1079" alt=""></a><figcaption data-i="c2">Усе знайдене на сторінці</figcaption></figure>
+    <figure><a href="/media/mediagrabber/settings.jpg"><img loading="lazy" src="/media/mediagrabber/settings.jpg" width="1000" height="1533" alt=""></a><figcaption data-i="c3">Налаштування</figcaption></figure>
+  </div>
+  <h2 data-i="pr_h2">Приватність</h2><p data-i="pr">Розширення нічого не збирає й не надсилає розробнику, налаштування зберігаються у браузері. Завантажуйте лише те, на що маєте права, і дотримуйтеся правил сайтів.</p>
+  <p><a href="https://github.com/jandiradmin/MediaGrabber/issues" data-i="fb">Повідомити про помилку</a></p>
+  <p class="note" data-i="credit">Кадри: Big Buck Bunny, © Blender Foundation, CC BY 3.0. Media Grabber не пов’язаний із YouTube, Instagram, IINA та PotPlayer.</p>
+</main>
+<footer class="wrap"><a href="/">ExoKey</a> · <a href="/exocalc/">ExoCalc</a> · <a href="https://exocommander.top">ExoCommander</a> · <a href="/exotools/">ExoIPtools</a> · <a href="/generator/">ExoGenerator</a> · <a href="https://github.com/jandiradmin/MediaGrabber">GitHub</a></footer>
+<script>
+const T = {"uk": {"title": "Media Grabber — розширення для завантаження медіа й зручного YouTube", "h1": "Зберігайте медіа зі сторінок і керуйте відео колесом миші", "lead": "Розширення для Chrome, Vivaldi, Edge і Brave. Знаходить на сторінці картинки, відео, аудіо й документи та зберігає вибране. Додає кнопки просто на відео, а на YouTube — щільну сітку, гучність і швидкість колесом. Безкоштовно, без реклами й реєстрації.", "dl": "Завантажити розширення", "src": "Код", "req": "Chrome, Vivaldi, Edge, Brave · v1.7.0 · ліцензія MIT · інтерфейс розширення російською", "f_h2": "Що вміє", "f": [["Файли зі сторінки", "Натисніть значок розширення: відкриється список усього знайденого. Фільтр за типом, розміром і назвою, потім «Завантаження» або будь-яка папка."], ["Кнопки на відео", "Наведіть мишу на відео: відкрити у плеєрі, завантажити, скопіювати посилання. Зайві кнопки можна вимкнути."], ["Instagram", "Ролик зі звуком одним файлом або лише відеодоріжка, у найкращій знайденій якості."], ["Гучність і швидкість", "На YouTube колесо над відео змінює гучність, з Ctrl або Alt (⌥) — швидкість із кроком 0,1. Перемикатися в браузер не треба, досить навести мишу."], ["Сітка YouTube", "До 10 колонок на головній. Shorts та ігри можна сховати."], ["Якість і пам’ять", "Найкраща доступна якість вмикається сама, гучність і швидкість запам’ятовуються."], ["yt-dlp", "Завантаження відео зі сторінки через yt-dlp однією кнопкою. Поки лише macOS."], ["Дубляж", "Озвучує англійське відео російською через локальний SoniTranslate. Поки лише macOS."]], "s_h2": "Скріншоти", "c1": "Кнопки на відео та швидкість колесом", "c2": "Усе знайдене на сторінці", "c3": "Налаштування", "p_h2": "Що де працює", "yes": "так", "no": "ще ні", "rows": ["Файли зі сторінки, Instagram", "YouTube: сітка, якість, гучність, швидкість", "Кнопка ▶ «Відкрити у плеєрі»", "yt-dlp і дубляж"], "p_note": "На Windows розширення ще не перевірене повністю. Якщо щось не працює, напишіть нам.", "i_h2": "Встановлення", "i": ["Завантажте MediaGrabber.zip і розпакуйте в папку, яку не видалятимете.", "Відкрийте chrome://extensions і ввімкніть «Режим розробника».", "Натисніть «Завантажити розпаковане розширення» й виберіть папку MediaGrabber.", "Закріпіть значок на панелі та перезавантажте відкриті вкладки.", "Для кнопки ▶ встановіть IINA (Mac) або PotPlayer (Windows)."], "u_h2": "Як користуватися", "u": ["Файли зі сторінки: натисніть значок розширення, позначте потрібне, натисніть «Скачать в «Загрузки»». Якщо сторінка довантажує вміст, прокрутіть її та натисніть «Пересканировать».", "Відео: наведіть мишу, у кутку з’явиться панель. Підказка під кнопкою пояснює, що вона робить.", "YouTube: колесо над відео — гучність, Ctrl або Alt (⌥) + колесо — швидкість. З клавіатури швидкість змінюють Ctrl або Alt (⌥) + ↑ / ↓, для цього браузер має бути активним.", "Сітка: значок-решітка у шапці YouTube. Усі інші параметри — кнопка «Настройки» на сторінці результатів."], "y_h2": "yt-dlp на Mac", "y_p": "Один раз виконайте в Терміналі (вкажіть свій шлях до папки розширення) і перезапустіть браузер:", "y_d": "Як підключити дубляж, описано в README.", "pr_h2": "Приватність", "pr": "Розширення нічого не збирає й не надсилає розробнику, налаштування зберігаються у браузері. Завантажуйте лише те, на що маєте права, і дотримуйтеся правил сайтів.", "fb": "Повідомити про помилку", "credit": "Кадри: Big Buck Bunny, © Blender Foundation, CC BY 3.0. Media Grabber не пов’язаний із YouTube, Instagram, IINA та PotPlayer."}, "en": {"title": "Media Grabber — save media from any page, control YouTube with the wheel", "h1": "Save media from pages and control video with the mouse wheel", "lead": "An extension for Chrome, Vivaldi, Edge and Brave. It finds the images, video, audio and documents on a page and saves the ones you pick. It puts buttons right on videos and gives YouTube a dense grid plus wheel volume and speed. Free, no ads, no sign-up.", "dl": "Download the extension", "src": "Source code", "req": "Chrome, Vivaldi, Edge, Brave · v1.7.0 · MIT license · the extension’s interface is in Russian", "f_h2": "What it does", "f": [["Files from a page", "Click the extension icon to list everything found. Filter by type, size and name, then save to Downloads or any folder."], ["Buttons on videos", "Hover over a video to open it in a player, download it or copy the link. Buttons you do not need can be turned off."], ["Instagram", "A clip with sound as one file, or the video track only, in the best quality found."], ["Volume and speed", "On YouTube the wheel over the video changes the volume; with Ctrl or Alt (⌥), the speed in 0.1 steps. No need to switch to the browser, just point at the video."], ["YouTube grid", "Up to 10 columns on the home page. Shorts and games can be hidden."], ["Quality and memory", "The best available quality turns on by itself; volume and speed are remembered."], ["yt-dlp", "Download the page’s video through yt-dlp with one button. macOS only for now."], ["Dubbing", "Voices an English video in Russian with a local SoniTranslate. macOS only for now."]], "s_h2": "Screenshots", "c1": "Buttons on a video and wheel speed", "c2": "Everything found on a page", "c3": "Settings", "p_h2": "What works where", "yes": "yes", "no": "not yet", "rows": ["Files from a page, Instagram", "YouTube: grid, quality, volume, speed", "▶ “Open in player” button", "yt-dlp and dubbing"], "p_note": "The extension has not been fully tested on Windows yet. If something does not work, tell us.", "i_h2": "Install", "i": ["Download MediaGrabber.zip and unzip it into a folder you will keep.", "Open chrome://extensions and turn on “Developer mode”.", "Click “Load unpacked” and choose the MediaGrabber folder.", "Pin the icon to the toolbar and reload the tabs you have open.", "For the ▶ button, install IINA (Mac) or PotPlayer (Windows)."], "u_h2": "How to use", "u": ["Files from a page: click the extension icon, mark what you need, press “Скачать в «Загрузки»” (save to Downloads). If the page loads more as you scroll, scroll it and press “Пересканировать” (rescan).", "Videos: hover, and a panel appears in the corner. A tip under each button says what it does.", "YouTube: wheel over the video for volume, Ctrl or Alt (⌥) + wheel for speed. From the keyboard, Ctrl or Alt (⌥) + ↑ / ↓ changes the speed; the browser must be active for that.", "Grid: the grid icon in the YouTube header. Everything else: the “Настройки” (settings) button on the results page."], "y_h2": "yt-dlp on a Mac", "y_p": "Run this once in Terminal (with the path to your extension folder) and restart the browser:", "y_d": "The README explains how to set up dubbing.", "pr_h2": "Privacy", "pr": "The extension collects nothing and sends nothing to the developer; settings stay in the browser. Download only what you have the right to, and follow the rules of the sites you use.", "fb": "Report a problem", "credit": "Frames: Big Buck Bunny, © Blender Foundation, CC BY 3.0. Media Grabber is not affiliated with YouTube, Instagram, IINA or PotPlayer."}, "ru": {"title": "Media Grabber — расширение для скачивания медиа и удобного YouTube", "h1": "Сохраняйте медиа со страниц и управляйте видео колесом мыши", "lead": "Расширение для Chrome, Vivaldi, Edge и Brave. Находит на странице картинки, видео, аудио и документы и сохраняет выбранное. Добавляет кнопки прямо на видео, а на YouTube — плотную сетку, громкость и скорость колесом. Бесплатно, без рекламы и регистрации.", "dl": "Скачать расширение", "src": "Код", "req": "Chrome, Vivaldi, Edge, Brave · v1.7.0 · лицензия MIT · интерфейс расширения на русском", "f_h2": "Что умеет", "f": [["Файлы со страницы", "Нажмите значок расширения: откроется список всего найденного. Фильтр по типу, размеру и имени, затем «Загрузки» или любая папка."], ["Кнопки на видео", "Наведите мышь на видео: открыть в плеере, скачать, скопировать ссылку. Лишние кнопки можно отключить."], ["Instagram", "Ролик со звуком одним файлом или только видеодорожка, в лучшем найденном качестве."], ["Громкость и скорость", "На YouTube колесо над видео меняет громкость, с Ctrl или Alt (⌥) — скорость с шагом 0,1. Переключаться в браузер не нужно, достаточно навести мышь."], ["Сетка YouTube", "До 10 колонок на главной. Shorts и игры можно скрыть."], ["Качество и память", "Лучшее доступное качество включается само, громкость и скорость запоминаются."], ["yt-dlp", "Скачивание видео со страницы через yt-dlp одной кнопкой. Пока только macOS."], ["Дубляж", "Озвучивает английское видео по-русски через локальный SoniTranslate. Пока только macOS."]], "s_h2": "Скриншоты", "c1": "Кнопки на видео и скорость колесом", "c2": "Всё найденное на странице", "c3": "Настройки", "p_h2": "Что где работает", "yes": "да", "no": "пока нет", "rows": ["Файлы со страницы, Instagram", "YouTube: сетка, качество, громкость, скорость", "Кнопка ▶ «Открыть в плеере»", "yt-dlp и дубляж"], "p_note": "На Windows расширение ещё не проверено целиком. Если что-то не работает, напишите нам.", "i_h2": "Установка", "i": ["Скачайте MediaGrabber.zip и распакуйте в папку, которую не будете удалять.", "Откройте chrome://extensions и включите «Режим разработчика».", "Нажмите «Загрузить распакованное расширение» и выберите папку MediaGrabber.", "Закрепите значок на панели и перезагрузите открытые вкладки.", "Для кнопки ▶ установите IINA (Mac) или PotPlayer (Windows)."], "u_h2": "Как пользоваться", "u": ["Файлы со страницы: нажмите значок расширения, отметьте нужное, нажмите «Скачать в «Загрузки»». Если страница догружает содержимое, прокрутите её и нажмите «Пересканировать».", "Видео: наведите мышь, в углу появится панель. Подсказка под кнопкой объясняет, что она делает.", "YouTube: колесо над видео — громкость, Ctrl или Alt (⌥) + колесо — скорость. С клавиатуры скорость меняют Ctrl или Alt (⌥) + ↑ / ↓, для этого браузер должен быть активен.", "Сетка: значок-решётка в шапке YouTube. Всё остальное — кнопка «Настройки» на странице результатов."], "y_h2": "yt-dlp на Mac", "y_p": "Один раз выполните в Терминале (укажите свой путь к папке расширения) и перезапустите браузер:", "y_d": "Как подключить дубляж, описано в README.", "pr_h2": "Приватность", "pr": "Расширение ничего не собирает и не отправляет разработчику, настройки хранятся в браузере. Скачивайте только то, на что у вас есть права, и соблюдайте правила сайтов.", "fb": "Сообщить об ошибке", "credit": "Кадры: Big Buck Bunny, © Blender Foundation, CC BY 3.0. Media Grabber не связан с YouTube, Instagram, IINA и PotPlayer."}};
+const $ = s => document.querySelector(s);
+const el = (tag, text, ...kids) => { const n = document.createElement(tag); if (text) n.textContent = text; n.append(...kids); return n; };
+function setLang(l) {
+  const L = T[l];
+  document.documentElement.lang = l; document.title = L.title;
+  document.querySelectorAll("[data-i]").forEach(n => { n.textContent = L[n.dataset.i]; });
+  document.querySelectorAll(".langs button").forEach(b => b.setAttribute("aria-pressed", b.dataset.lang === l));
+  $("#features").replaceChildren(...L.f.map(([h, p]) => { const d = el("div", "", el("h3", h), el("p", p)); d.className = "feat"; return d; }));
+  $("#install").replaceChildren(...L.i.map(t => el("li", t)));
+  $("#usage").replaceChildren(...L.u.map(t => el("li", t)));
+  const cells = [[L.yes, L.yes], [L.yes, L.yes], ["IINA", "PotPlayer"], [L.yes, L.no]];
+  $("#plat").replaceChildren(el("tr", "", el("th"), el("th", "macOS"), el("th", "Windows")),
+    ...L.rows.map((r, i) => el("tr", "", el("td", r), ...cells[i].map(c => el("td", c)))));
+  try { localStorage.setItem("exokey-lang", l); } catch (e) {}
+}
+function pickLang() {
+  try { const s = localStorage.getItem("exokey-lang"); if (T[s]) return s; } catch (e) {}
+  const n = (navigator.language || "en").slice(0, 2);
+  return T[n] ? n : "en";
+}
+document.querySelectorAll(".langs button").forEach(b => b.onclick = () => setLang(b.dataset.lang));
+document.querySelectorAll("[data-dl]").forEach(a => a.addEventListener("click", () => { try { gtag("event", "download_click", { product: "mediagrabber", os: a.dataset.dl }); } catch (e) {} }));
+setLang(pickLang());
+</script>
+</body>
+</html>
