@@ -494,6 +494,7 @@ const isHMS = (v) => v.kind === "plain" && v.format === "hms";
 const isTimeUnit = (v) => v.kind === "plain" && v.unit && v.unit.dim === "time" && !v.isPercent;
 const isPlainNum = (v) => v.kind === "plain" && !v.unit && !v.isPercent;
 const copy = (v) => ({ ...v });
+const AND_WORDS = new Set(["and", "и", "і", "та", "y", "et", "und"]);
 
 class Parser {
   constructor(tokens, reg, ctx) {
@@ -593,7 +594,7 @@ class Parser {
       this.i += 2;
       const v = this.parseConversion();
       this.finish();
-      this.ctx.vars.set(name, v);
+      this.ctx.vars.set(name, { ...v, sub: null });
       return v;
     }
     let v = this.parseConversion();
@@ -640,6 +641,21 @@ class Parser {
   finish() {
     if (this.cur.kind !== "eof") throw new CalcError(tr("unclear", this.cur.text));
   }
+  // "in ft in", "in ft+in", "в футах и дюймах", "in lb oz": a smaller unit of the same kind
+  // right after a conversion, at the end of the line, shows the remainder in it (see Parser.swift).
+  compoundSub(main) {
+    let k = this.i;
+    const tk = this.at(k);
+    if (this.isOp(tk, "+") || (tk.kind === "ident" && AND_WORDS.has(tk.text.toLowerCase()))) k++;
+    if (this.at(k).kind !== "ident" || this.ctx.vars.has(this.at(k).text)) return null;
+    const m = this.matchUnit(k);
+    if (!m || m[0].dim !== main.dim || main.dim === "currency" || m[0].id === main.id || m[0].factor >= main.factor
+      || m[0].offset || main.offset || m[0].factor <= 0 || this.at(k + m[1]).kind !== "eof") return null;
+    if (k > this.i) this.mark(this.i, this.i, "keyword");
+    this.mark(k, k + m[1] - 1, "unit");
+    this.i = k + m[1];
+    return m[0];
+  }
   parseConversion() { return this.continueOps(this.parseExpr(), false); }
   continueOps(start, allowPower) {
     let v = start;
@@ -677,6 +693,8 @@ class Parser {
           continue;
         }
         v = this.convert(v, m[0]);
+        const sub = this.compoundSub(m[0]);
+        if (sub) { v = copy(v); v.sub = sub; }
         continue;
       }
       if (tok.kind === "op" && (tok.text === "+" || tok.text === "-")) {
@@ -1409,8 +1427,9 @@ export class Engine {
       if (v) {
         res.value = v;
         res.display = this.format(v);
-        ctx.prev = v;
-        ctx.block.push(v);
+        const stored = v.sub ? { ...v, sub: null } : v;
+        ctx.prev = stored;
+        ctx.block.push(stored);
       }
       res.highlights.push(...parser.marks, ...parser.lateMarks);
       res.warning = parser.warnings[0] || null;
@@ -1435,6 +1454,7 @@ export class Engine {
       return (v.num < 0 ? "-" : "") + prefix + Math.abs(v.num).toString(radix).toUpperCase() + suffix;
     }
     if (v.format === "sci") return this.sci(v.num, Math.max(this.settings.decimals, 3)) + suffix;
+    if (v.sub && v.unit && !v.isPercent) return this.compound(v.num, v.unit, v.sub);
     const dec = v.unit && v.unit.isCrypto ? Math.max(this.settings.decimals, 8) : this.settings.decimals;
     let s = this.number(v.num, dec);
     if (v.isPercent) s += "%";
@@ -1442,6 +1462,17 @@ export class Engine {
     return s + suffix;
   }
 
+  // 5.84 ft with sub-unit in → "5′ 10.08″"; 176.37 lb with oz → "176 lb 5.92 oz".
+  compound(x, u, s) {
+    const ax = Math.abs(x), per = u.factor / s.factor, p = 10 ** this.settings.decimals;
+    let whole = Math.floor(ax + 1e-9);
+    let rest = Math.round(Math.max(0, ax - whole) * per * p) / p;
+    if (rest >= per - 1e-9) { whole += 1; rest = 0; }
+    const feet = u.id === "ft" && s.id === "in";
+    const a = this.number(whole, 0) + (feet ? "′" : " " + u.id);
+    const b = this.number(rest, this.settings.decimals) + (feet ? "″" : " " + s.id);
+    return (x < 0 ? "-" : "") + a + " " + b;
+  }
   formatClock(v) {
     const total = Math.round(v.num);
     const dayOff = Math.floor(total / 86400), sec = total - dayOff * 86400;
