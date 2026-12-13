@@ -62,6 +62,62 @@ enum CaretLocator {
         return found
     }
 
+    /// The last one-line piece of text seen in a field: gives the font size for paragraphs of several lines.
+    private static var sample: (field: AXUIElement, style: CaretEstimate.Style)?
+
+    /// Caret at the end of the line being typed, worked out from the frames of the text nodes (see CaretEstimate).
+    /// For web pages that give no box for a character. `before` / `after`: the field's text around the caret.
+    static func estimatedCaret(in field: AXUIElement, before: String, after: String) -> CGRect? {
+        func plain(_ s: Substring) -> String {      // a typed space is often U+00A0 in web editors
+            String(s.map { $0.isWhitespace ? " " : $0 })
+        }
+        func trimmed(_ s: String) -> String { s.trimmingCharacters(in: .whitespaces) }
+        func spaces(_ s: String) -> Int { s.reversed().prefix { $0 == " " }.count }
+        let lines = before.split(separator: "\n", omittingEmptySubsequences: false)
+        let typed = plain(lines.last ?? "")
+        let end = trimmed(typed)
+        guard !end.isEmpty else { return nil }
+        if let s = sample, !CFEqual(s.field, field) { sample = nil }
+
+        // text nodes in document order
+        let attrs = [kAXRoleAttribute, kAXValueAttribute, kAXPositionAttribute, kAXSizeAttribute, kAXChildrenAttribute] as CFArray
+        let deadline = Date().addingTimeInterval(0.08)
+        var stack = [field], found: [(text: String, frame: CGRect)] = [], seen = 0
+        var widest: CaretEstimate.Style?
+        while let e = stack.popLast() {
+            seen += 1
+            // a huge letter: no answer is better than a place in the wrong paragraph
+            guard seen < 500, Date() < deadline else { return nil }
+            var out: CFArray?
+            guard AXUIElementCopyMultipleAttributeValues(e, attrs, AXCopyMultipleAttributeOptions(), &out) == .success,
+                  let v = out as? [AnyObject], v.count == 5 else { continue }
+            if (v[0] as? String) == (kAXStaticTextRole as String) {
+                guard let t = v[1] as? String, CFGetTypeID(v[2]) == AXValueGetTypeID(), CFGetTypeID(v[3]) == AXValueGetTypeID() else { continue }
+                var p = CGPoint.zero, s = CGSize.zero
+                guard AXValueGetValue(v[2] as! AXValue, .cgPoint, &p), AXValueGetValue(v[3] as! AXValue, .cgSize, &s) else { continue }
+                let text = plain(Substring(t)), f = CGRect(origin: p, size: s)
+                guard !trimmed(text).isEmpty else { continue }
+                found.append((text, f))
+                if let st = CaretEstimate.style(of: text, frame: f), st.width > widest?.width ?? 0 { widest = st }
+            } else if let kids = v[4] as? [AXUIElement] {
+                stack += kids.reversed()
+            }
+        }
+
+        // the widest piece on the page now (the zoom may have changed); the older one only when a new one is too short
+        if let w = widest, w.width > w.height * 8 || sample == nil { sample = (field, w) }
+
+        // the node with the end of the line; the same words may also stand in other lines: count them from the end
+        let matches = found.filter { end.hasSuffix(trimmed($0.text)) }
+        guard let longest = matches.map({ trimmed($0.text).count }).max() else { return nil }
+        let same = matches.filter { trimmed($0.text).count == longest }
+        let key = trimmed(same[0].text)
+        let below = after.split(separator: "\n").filter { trimmed(plain($0)).hasSuffix(key) }.count
+        guard below < same.count else { return nil }
+        let node = same[same.count - 1 - below]
+        return CaretEstimate.caret(node: node.text, missing: max(0, spaces(typed) - spaces(node.text)), frame: node.frame, style: sample?.style)
+    }
+
     private static func frame(_ e: AXUIElement) -> CGRect? {
         var pos: CFTypeRef?, size: CFTypeRef?
         guard AXUIElementCopyAttributeValue(e, kAXPositionAttribute as CFString, &pos) == .success,

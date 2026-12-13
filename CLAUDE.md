@@ -40,6 +40,11 @@ scripts/build_app.sh --install     # swift build (release, arm64) → build/ExoK
 - Electron apps (Claude desktop, Codex, Slack…) report the caret/AX text 1–2 chars off — never trust `textBeforeCaret`
   without verifying it ends with what was just typed.
 
+- Chromium browsers give no caret box on web pages (Gmail: `ai: skip no-caret`) unless **Text metrics** is on in `chrome://accessibility`
+  (per page "Inline text: true"); it was off again after a Vivaldi restart (2026-12-10). `CaretEstimate` + `CaretLocator.estimatedCaret`
+  work the caret out from text node frames (log: `ai: shown … at estimate`). Accuracy test: `tools/test/caret/run.sh`.
+  Not covered: several-line paragraphs with no longer one-line text seen in the field, plain `<textarea>`/`<input>` (no text nodes expected).
+
 ## Architecture (Sources/ExoKey)
 - `KeyTap` — CGEventTap (HID level). Synthetic events are tagged (`Injector.tag`) and ignored by the tap.
 - `Engine` — the core: word state (`keys` = physical keystrokes), mid-word and end-of-word layout decisions, undo,
@@ -94,7 +99,9 @@ xcrun devicectl device install app --device 00008150-000054D23CF0401C build/Buil
 - **Build numbers:** a build from the Mac gets 1000 (`CURRENT_PROJECT_VERSION=1000`), so TestFlight does not take it for an
   old one: on 2026-12-10 the phone had TestFlight build 4 instead of the newer Mac build 1, and the number pad was gone.
   Never pass 1000 to the archive: there the number stays 1 and Apple gives the next one (5 was uploaded 2026-12-10).
-  To go back from a Mac build to TestFlight: install it by hand in the TestFlight app.
+  **It does not help:** on 2026-12-13 TestFlight put build 5 over the Mac build 1000 again (fractions, translation gone).
+  Before testing a Mac build: TestFlight → ExoKey → Automatic Updates off; or upload the build to TestFlight.
+  Check what is on the phone: `xcrun devicectl device info apps --device <id> --bundle-id com.jandiradmin.exokeymobile`.
 - TestFlight (paid team RU5B5M38AJ, app record exists; first build uploaded 2026-11-28): archive + upload, build number set by Apple:
 ```
 cd ios && xcodebuild -project ExoKeyMobile.xcodeproj -scheme ExoKeyMobile -configuration Release -destination 'generic/platform=iOS' -archivePath build/ExoKey.xcarchive -allowProvisioningUpdates archive

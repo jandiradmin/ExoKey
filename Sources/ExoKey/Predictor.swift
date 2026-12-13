@@ -29,7 +29,7 @@ final class Predictor {
     private var lastInsertLang: Lang = .en
     private var keysSinceInsert = 0
 
-    enum AnchorKind { case char, caret, field }
+    enum AnchorKind { case char, caret, estimate, field }
 
     var isVisible: Bool { panel.isVisible && !suggestion.isEmpty }
 
@@ -232,13 +232,25 @@ final class Predictor {
     // MARK: Accessibility
 
     /// Chrome/Electron expose their text to accessibility only on request.
-    func enableAccessibility(for app: NSRunningApplication?) {
-        guard let pid = app?.processIdentifier, !enabledPids.contains(pid) else { return }
-        enabledPids.insert(pid)
+    /// `again`: the app still shows no focused field (a browser that started its accessibility off): ask once more,
+    /// at most every 3 s.
+    func enableAccessibility(for app: NSRunningApplication?, again: Bool = false) {
+        guard let pid = app?.processIdentifier else { return }
+        if again {
+            guard Date().timeIntervalSince(enableRetried[pid] ?? .distantPast) > 3 else { return }
+            enableRetried[pid] = Date()
+        } else {
+            guard !enabledPids.contains(pid) else { return }
+            enabledPids.insert(pid)
+        }
         let el = AXUIElementCreateApplication(pid)
-        AXUIElementSetAttributeValue(el, "AXManualAccessibility" as CFString, kCFBooleanTrue)
-        AXUIElementSetAttributeValue(el, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
+        let manual = AXUIElementSetAttributeValue(el, "AXManualAccessibility" as CFString, kCFBooleanTrue)
+        let enhanced = AXUIElementSetAttributeValue(el, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
+        if again || manual != .success || enhanced != .success {
+            Log.write("ai: accessibility on\(again ? " (again)" : "") manual=\(manual.rawValue) enhanced=\(enhanced.rawValue) app=\(app?.bundleIdentifier ?? "-")")
+        }
     }
+    private var enableRetried: [pid_t: Date] = [:]
 
     private struct Ctx { let text: String; let anchor: CGRect; let kind: AnchorKind }
 
@@ -365,7 +377,10 @@ final class Predictor {
 
     private func readContext() -> Ctx? {
         enableAccessibility(for: NSWorkspace.shared.frontmostApplication)
-        guard let e = AXFocus.element(timeout: 0.25) else { return fail("no-focus") }
+        guard let e = AXFocus.element(timeout: 0.25) else {
+            enableAccessibility(for: NSWorkspace.shared.frontmostApplication, again: true)
+            return fail("no-focus")
+        }
         var sub: CFTypeRef?
         if AXUIElementCopyAttributeValue(e, kAXSubroleAttribute as CFString, &sub) == .success,
            (sub as? String) == (kAXSecureTextFieldSubrole as String) { return nil }
@@ -453,6 +468,11 @@ final class Predictor {
                 lastReason = ""
                 return Ctx(text: text, anchor: rect, kind: .caret)
             }
+        }
+        // 2a) Chromium without "Text metrics": no boxes for characters, but the text nodes have frames
+        if !terminal, let rect = CaretLocator.estimatedCaret(in: e, before: text, after: after) {
+            lastReason = ""
+            return Ctx(text: text, anchor: rect, kind: .estimate)
         }
         // 2b) the page didn't answer this time (busy web apps time out): continue from the last good position
         //     in the same field, shifted by the characters typed since
