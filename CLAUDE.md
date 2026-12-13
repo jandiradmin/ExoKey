@@ -101,6 +101,7 @@ xcrun devicectl device install app --device 00008150-000054D23CF0401C build/Buil
   Never pass 1000 to the archive: there the number stays 1 and Apple gives the next one (5 was uploaded 2026-12-10).
   **It does not help:** on 2026-12-13 TestFlight put build 5 over the Mac build 1000 again (fractions, translation gone).
   Before testing a Mac build: TestFlight → ExoKey → Automatic Updates off; or upload the build to TestFlight.
+  Build 6 (emoji, shortcuts, translation, the new number pad, ExoCalc calculator) uploaded 2026-12-13.
   Check what is on the phone: `xcrun devicectl device info apps --device <id> --bundle-id com.jandiradmin.exokeymobile`.
 - TestFlight (paid team RU5B5M38AJ, app record exists; first build uploaded 2026-11-28): archive + upload, build number set by Apple:
 ```
