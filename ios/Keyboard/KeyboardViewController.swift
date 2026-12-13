@@ -25,7 +25,7 @@ final class KeyboardViewController: UIInputViewController {
         let landscape = screen.width > screen.height
         let pad = traitCollection.userInterfaceIdiom == .pad
         let rowH: CGFloat = pad ? (landscape ? 64 : 58) : (landscape ? 40 : 54)
-        let h = rowH * 5 + 10 + KeyboardView.barHeight
+        let h = rowH * 5 + 10 + KeyboardView.topHeight
         if height == nil {
             height = view.heightAnchor.constraint(equalToConstant: h)
             height?.priority = .defaultHigh + 1

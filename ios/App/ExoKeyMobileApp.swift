@@ -1,5 +1,6 @@
 import SwiftUI
 import Contacts
+import Translation
 
 @main
 struct ExoKeyMobileApp: App {
@@ -46,6 +47,7 @@ struct ContentView: View {
                 } footer: {
                     Text("Имена и адреса остаются на iPhone. Клавиатура подсказывает адрес, когда набираете «имя@» или пишете в поле e-mail; «@Имя» — карточка контакта: что вставить (имя, телефон, e-mail, компания). После изменений в контактах нажмите «Подключить контакты» ещё раз.")
                 }
+                TranslationSection()
                 Section("Проверка") {
                     TextField("Печатайте здесь", text: $text, axis: .vertical)
                         .lineLimit(3...8)
@@ -99,4 +101,64 @@ struct SharedContact: Codable {
     let e: [String]    // e-mails
     var p: [String]? = nil   // phones
     var o: String? = nil     // company
+}
+
+/// Russian ↔ English for the translation line: the switch, and the download of the languages
+/// (the keyboard can't show Apple's download sheet, the app can).
+struct TranslationSection: View {
+    @State private var on = Shared.defaults.bool(forKey: "translate")
+    @State private var status = ""
+    @State private var config: Any?
+
+    var body: some View {
+        Section {
+            Toggle("Перевод RU ↔ EN над подсказками", isOn: $on)
+                .onChange(of: on) { _, v in Shared.defaults.set(v, forKey: "translate") }
+            if #available(iOS 26.0, *) {
+                Button("Скачать языки (русский и английский)") { start() }
+                    .modifier(Download(config: config as? TranslationSession.Configuration, status: $status))
+            } else {
+                Text("Нужна iOS 26 или новее").foregroundStyle(.secondary)
+            }
+            if !status.isEmpty { Text(status).foregroundStyle(.secondary) }
+        } header: {
+            Text("Перевод")
+        } footer: {
+            Text("Пишете по-русски — над подсказками появляется английский, пишете по-английски — русский. Нажатие на строку заменяет абзац переводом. Переводит iPhone сам, текст никуда не отправляется.")
+        }
+        .onAppear { check() }
+    }
+
+    private func start() {
+        guard #available(iOS 26.0, *) else { return }
+        status = "Скачивание…"
+        // a new configuration each time: the download sheet comes again if it was closed
+        config = TranslationSession.Configuration(source: Locale.Language(identifier: "ru"), target: Locale.Language(identifier: "en"))
+    }
+
+    private func check() {
+        guard #available(iOS 26.0, *) else { return }
+        Task {
+            let a = LanguageAvailability()
+            let ru = await a.status(from: Locale.Language(identifier: "ru"), to: Locale.Language(identifier: "en"))
+            let en = await a.status(from: Locale.Language(identifier: "en"), to: Locale.Language(identifier: "ru"))
+            status = ru == .installed && en == .installed ? "Языки скачаны" : ru == .unsupported ? "Перевод недоступен на этом iPhone" : "Языки ещё не скачаны"
+        }
+    }
+}
+
+@available(iOS 26.0, *)
+private struct Download: ViewModifier {
+    let config: TranslationSession.Configuration?
+    @Binding var status: String
+    func body(content: Content) -> some View {
+        content.translationTask(config) { session in
+            do {
+                try await session.prepareTranslation()
+                status = "Языки скачаны"
+            } catch {
+                status = "Не скачалось: \(error.localizedDescription)"
+            }
+        }
+    }
 }

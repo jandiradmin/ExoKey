@@ -168,6 +168,12 @@ final class KeyboardView: UIView {
     private let preview = PreviewBalloon()
     private let bar = SuggestionBar()
     static let barHeight: CGFloat = 46      // words row; the phrase row comes back when there is a phrase source for Russian
+    /// The translation line (a setting): above the suggestions, the keyboard grows by its height.
+    /// Read once and after the settings close (it is checked on every touch).
+    static var translateOn = KLog.defaults.bool(forKey: "translate")
+    /// Everything above the keys.
+    static var topHeight: CGFloat { barHeight + (translateOn ? TranslationStrip.height : 0) }
+    private let strip = TranslationStrip()
 
     init(controller: UIInputViewController) {
         self.controller = controller
@@ -192,6 +198,8 @@ final class KeyboardView: UIView {
         KLog.defaults.removeObject(forKey: "logLines")      // the old log kept in settings (heavy)
         KLog.write("mode: \(Self.simple ? "simple" : "full")")
         addSubview(bar)
+        strip.addAction(UIAction { [weak self] _ in self?.applyTranslation() }, for: .touchUpInside)
+        addSubview(strip)
         rebuild()
     }
     required init?(coder: NSCoder) { fatalError() }
@@ -258,8 +266,11 @@ final class KeyboardView: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         let w = bounds.width, h = bounds.height
-        bar.frame = CGRect(x: 0, y: 0, width: w, height: Self.barHeight)
-        let side: CGFloat = 3, top: CGFloat = Self.barHeight + 2, bottom: CGFloat = 4
+        let stripH = Self.translateOn ? TranslationStrip.height : 0
+        strip.isHidden = stripH == 0
+        strip.frame = CGRect(x: 0, y: 0, width: w, height: stripH)
+        bar.frame = CGRect(x: 0, y: stripH, width: w, height: Self.barHeight)
+        let side: CGFloat = 3, top: CGFloat = Self.topHeight + 2, bottom: CGFloat = 4
         // row heights: the digits row is lower (as in SwiftKey)
         let weights = caps.map { $0.first?.key.isDigit == true ? Layouts.digitsRowWeight : 1 }
         let rowH = (h - top - bottom) / max(1, weights.reduce(0, +))
@@ -319,7 +330,7 @@ final class KeyboardView: UIView {
     /// The key under a finger: the row by height, then the nearest key in it (gaps and margins count too).
     private func cap(at p: CGPoint) -> KeyCap? {
         guard !caps.isEmpty else { return nil }
-        guard p.y >= Self.barHeight else { return nil }
+        guard p.y >= Self.topHeight else { return nil }
         let r = min(caps.count - 1, max(0, (rowTops.lastIndex { $0 <= p.y } ?? 0)))
         return caps[r].min { abs($0.frame.midX - p.x) - $0.frame.width / 2 < abs($1.frame.midX - p.x) - $1.frame.width / 2 }
     }
@@ -598,7 +609,7 @@ final class KeyboardView: UIView {
                 let f = cap.frame
                 let left = i == 0 ? f.minX : (f.minX - row[i - 1].frame.maxX) / 2
                 let right = i == row.count - 1 ? bounds.width - f.maxX : (row[i + 1].frame.minX - f.maxX) / 2
-                let top = r == 0 ? f.minY - Self.barHeight : (f.minY - caps[r - 1][0].frame.maxY) / 2
+                let top = r == 0 ? f.minY - Self.topHeight : (f.minY - caps[r - 1][0].frame.maxY) / 2
                 let bottom = r == caps.count - 1 ? bounds.height - f.maxY : (caps[r + 1][0].frame.minY - f.maxY) / 2
                 cap.hitOutset = UIEdgeInsets(top: max(0, top), left: max(0, left), bottom: max(0, bottom), right: max(0, right))
             }
@@ -677,6 +688,7 @@ final class KeyboardView: UIView {
             let revisited = moved && self.checkRevisit(ctx)
             let t3 = CACurrentMediaTime()
             if !revisited { self.updateSuggestions(ctx) }
+            self.scheduleTranslation(ctx)
             let t4 = CACurrentMediaTime()
             if t4 - t0 > 0.05 {
                 KLog.write("slow refresh \(Int((t4 - t0) * 1000))ms: read \(Int((t1 - t0) * 1000)) shift \(Int((t2 - t1) * 1000)) revisit \(Int((t3 - t2) * 1000)) suggest \(Int((t4 - t3) * 1000))")
@@ -964,7 +976,17 @@ final class KeyboardView: UIView {
     private func openSettings() {
         guard panel == nil else { return }
         let p = SettingsPanel(fullAccess: controller?.hasFullAccess == true)
-        p.onClose = { [weak self] in self?.panel?.removeFromSuperview(); self?.panel = nil; self?.updateSuggestions() }
+        p.onClose = { [weak self] in
+            guard let self else { return }
+            self.panel?.removeFromSuperview(); self.panel = nil; self.updateSuggestions()
+            // the translation line may have been switched: the keyboard height and the rows change
+            Self.translateOn = KLog.defaults.bool(forKey: "translate")
+            self.controller?.view.setNeedsLayout()
+            self.setNeedsLayout()
+            self.translated = nil
+            self.strip.show(nil)
+            self.scheduleRefresh()
+        }
         p.onButtonTest = { [weak self] in
             guard let self else { return }
             self.panel?.removeFromSuperview(); self.panel = nil
@@ -985,6 +1007,80 @@ final class KeyboardView: UIView {
         p.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         addSubview(p)
         panel = p
+    }
+
+    // MARK: translation line
+
+    private var translateItem: DispatchWorkItem?
+    /// The paragraph that was translated, and its translation.
+    private var translated: (source: String, text: String)?
+    private var translateCache: [String: String] = [:]
+
+    /// The paragraph being typed: the text after the last line break, without the spaces at the end.
+    private static func paragraph(_ before: String) -> String {
+        let p = before.split(separator: "\n", omittingEmptySubsequences: false).last.map(String.init) ?? ""
+        return p.trimmingCharacters(in: .whitespaces)
+    }
+
+    /// After a pause of a second the paragraph is translated (Russian → English, English → Russian).
+    private func scheduleTranslation(_ ctx: String) {
+        translateItem?.cancel()
+        guard Self.translateOn else { return }
+        let para = Self.paragraph(ctx)
+        if let t = translated, t.source != para { strip.show(t.text, tag: tagFor(t.source), stale: true) }
+        let words = para.split { !$0.isLetter }.count
+        guard words >= 2 else {
+            if para.isEmpty { translated = nil; strip.show(nil) }
+            return
+        }
+        guard para != translated?.source else { return }
+        let item = DispatchWorkItem { [weak self] in self?.translate(para) }
+        translateItem = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0, execute: item)
+    }
+
+    private func tagFor(_ source: String) -> String { Translator.target(for: source).to.uppercased() }
+
+    private func translate(_ para: String) {
+        if let hit = translateCache[para] { show(para, hit); return }
+        let t0 = CACurrentMediaTime()
+        Task { @MainActor [weak self] in
+            let out = await Translator.shared.translate(para)
+            guard let self, Self.paragraph(self.proxy?.documentContextBeforeInput ?? "") == para else { return }
+            switch out {
+            case .text(let s):
+                KLog.write("translate: \(Translator.target(for: para).from) → \(s.count) chars in \(Int((CACurrentMediaTime() - t0) * 1000)) ms")
+                self.translateCache[para] = s
+                if self.translateCache.count > 50 { self.translateCache.removeAll() }
+                self.show(para, s)
+            case .needsDownload:
+                KLog.write("translate: languages not downloaded")
+                self.strip.show("Скачайте языки для перевода в приложении ExoKey", hint: true)
+            case .unavailable:
+                KLog.write("translate: unavailable")
+                self.strip.show("Перевод недоступен (нужна iOS 26)", hint: true)
+            }
+        }
+    }
+
+    private func show(_ para: String, _ text: String) {
+        translated = (para, text)
+        strip.show(text, tag: tagFor(para))
+    }
+
+    /// A tap on the line: the paragraph is replaced by its translation — only if the text still ends with it.
+    private func applyTranslation() {
+        guard let t = translated else { return }
+        let before = proxy?.documentContextBeforeInput ?? ""
+        guard Self.paragraph(before) == t.source else { KLog.write("translate: not inserted, the text changed"); return }
+        let tail = String(before.reversed().prefix { $0 == " " })
+        for _ in 0..<(t.source.count + tail.count) { proxy?.deleteBackward() }
+        proxy?.insertText(t.text + tail)
+        KLog.write("translate: inserted \(t.text.count) chars for \(t.source.count)")
+        translated = nil
+        strip.show(nil)
+        tick()
+        scheduleRefresh()
     }
 
     // MARK: touch dots
@@ -1406,6 +1502,8 @@ final class AltPopup: UIView {
             let l = UILabel()
             l.text = s
             l.font = .systemFont(ofSize: 24)
+            l.adjustsFontSizeToFitWidth = true      // "1/8" in a narrow cell
+            l.minimumScaleFactor = 0.5
             l.textAlignment = .center
             l.layer.cornerRadius = 8
             l.clipsToBounds = true
@@ -1607,12 +1705,33 @@ final class SettingsPanel: UIView {
         test.contentHorizontalAlignment = .leading
         test.addAction(UIAction { [weak self] _ in self?.onTapTest?() }, for: .touchUpInside)
 
-        let done = UIButton(type: .system)
-        done.setTitle("Готово", for: .normal)
-        done.titleLabel?.font = .systemFont(ofSize: 17, weight: .semibold)
-        done.addAction(UIAction { [weak self] _ in self?.onClose?() }, for: .touchUpInside)
+        let translate = row("Перевод RU ↔ EN над подсказками", on: KLog.defaults.bool(forKey: "translate")) { d.set($0, forKey: "translate") }
+        let tNote = label("Пишете по-русски — строка показывает английский, и наоборот. Нажатие на строку заменяет абзац переводом. Языки скачиваются в приложении ExoKey.")
+        tNote.font = .systemFont(ofSize: 12)
+        tNote.textColor = .secondaryLabel
+        tNote.numberOfLines = 0
 
-        let stack = UIStackView(arrangedSubviews: [gTitle, seg, auto, people, calc, vib, strength, shortTap, note, prev, simple, btnTest, dots, test, log, done])
+        var done = UIButton.Configuration.filled()
+        done.title = "Сохранить настройки"
+        done.cornerStyle = .large
+        done.buttonSize = .large
+        let save = UIButton(configuration: done, primaryAction: UIAction { [weak self] _ in self?.onClose?() })
+
+        // tests and the debug log: hidden behind one line
+        let debugItems: [UIView] = [simple, btnTest, dots, test, log]
+        debugItems.forEach { $0.isHidden = true }
+        let more = UIButton(type: .system)
+        more.setTitle("Для отладки ▸", for: .normal)
+        more.contentHorizontalAlignment = .leading
+        more.setTitleColor(.secondaryLabel, for: .normal)
+        more.addAction(UIAction { _ in
+            let show = debugItems.first?.isHidden == true
+            debugItems.forEach { $0.isHidden = !show }
+            more.setTitle(show ? "Для отладки ▾" : "Для отладки ▸", for: .normal)
+        }, for: .touchUpInside)
+
+        let stack = UIStackView(arrangedSubviews: [gTitle, seg, auto, translate, tNote, people, calc, vib, strength, shortTap, note, prev, more] + debugItems + [save])
+        stack.setCustomSpacing(16, after: debugItems.last!)
         stack.axis = .vertical
         stack.spacing = 4
         stack.translatesAutoresizingMaskIntoConstraints = false
@@ -1629,7 +1748,7 @@ final class SettingsPanel: UIView {
             scroll.bottomAnchor.constraint(equalTo: bottomAnchor),
             stack.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor, constant: 16),
             stack.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor, constant: -16),
-            stack.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor, constant: 12),
+            stack.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor, constant: 28),
             stack.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -16),
             stack.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor, constant: -32),
         ])

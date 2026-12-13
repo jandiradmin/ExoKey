@@ -38,10 +38,14 @@ enum Layouts {
         s.map { Key(kind: .char(String($0)), alts: alts[$0] ?? []) }
     }
 
+    /// Inch fractions on the key of their first digit (long press): "1/8", typed as plain text so calculators
+    /// (ExoCalc: 1/8") read them.
+    static let fractions: [Character: [String]] = ["1": ["1/8", "1/4", "1/2"], "3": ["3/8", "3/4"], "5": ["5/8"], "7": ["7/8"]]
+
     static let digits: [Key] = {
         let shifted: [Character: String] = ["1": "!", "2": "@", "3": "#", "4": "$", "5": "%",
                                             "6": "^", "7": "&", "8": "*", "9": "(", "0": ")"]
-        return "1234567890".map { Key(kind: .char(String($0)), alts: [shifted[$0]!], width: grid / 10, isDigit: true) }
+        return "1234567890".map { Key(kind: .char(String($0)), alts: [shifted[$0]!] + (fractions[$0] ?? []), width: grid / 10, isDigit: true) }
     }()
 
     /// Rare letters live on a long press so the keys of the common ones are wider.
@@ -75,9 +79,9 @@ enum Layouts {
         func k(_ s: String, _ w: CGFloat, _ alts: [String] = []) -> Key { Key(kind: .char(s), alts: alts, width: w) }
         let side: CGFloat = 1.2, mid: CGFloat = 1.5
         return [
-            [k("+", side, ["±"]), k("1", mid), k("2", mid), k("3", mid), k("-", side, ["–", "—"])],
-            [k("*", side, ["×"]), k("4", mid), k("5", mid), k("6", mid), k("/", side, ["÷"])],
-            [k("(", side, ["["]), k("7", mid), k("8", mid), k("9", mid), k(")", side, ["]"])],
+            [k("+", side, ["±"]), k("1", mid, fractions["1"]!), k("2", mid), k("3", mid, fractions["3"]!), k("-", side, ["–", "—"])],
+            [k("*", side, ["×"]), k("4", mid), k("5", mid, fractions["5"]!), k("6", mid), k("/", side, ["÷"])],
+            [k("(", side, ["["]), k("7", mid, fractions["7"]!), k("8", mid), k("9", mid), k(")", side, ["]"])],
             [k("=", side, ["≈", "≠"]), k(",", mid), k("0", mid), k(".", mid), Key(kind: .backspace, width: side)],
         ]
     }()
@@ -92,7 +96,7 @@ enum Layouts {
         if page == .numbers {
             r.append(Key(kind: .char("%"), alts: [":", "$", "€", "₴"], width: 1.2))
         } else {
-            r.append(Key(kind: .char("."), alts: ["?", ",", "!", "'", "\"", "-", ":", ";"], width: 1.2))
+            r.append(Key(kind: .char("."), alts: ["?", ",", "!", "/", "'", "\"", "-", ":", ";"], width: 1.2))
         }
         r.append(Key(kind: .ret, width: 1.3))
         return r

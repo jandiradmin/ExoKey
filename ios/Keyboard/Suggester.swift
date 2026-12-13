@@ -113,7 +113,8 @@ final class Suggester {
         }
         // two words: a letter instead of the space, or the space missed ("аюнапример" → "а например")
         let c = Array(key)
-        if d.freq(key) == 0, d.prefixFreq(key) <= 1 {
+        // (not in 3 letters: "вкс" is a slip in "вас", not "в с")
+        if key.count >= 4, d.freq(key) == 0, d.prefixFreq(key) <= 1 {
             for i in 1..<c.count {
                 for (right, weight) in [(String(c[(i + 1)...]), 0.5), (String(c[i...]), 0.3)] where !right.isEmpty {
                     let left = String(c[..<i])
@@ -202,8 +203,9 @@ final class Suggester {
             // extra letter: likely when it sits next to its neighbour on screen or doubles it
             let adj = (i > 0 && (c[i - 1] == c[i] || near[c[i - 1]]?.contains(c[i]) == true))
                 || (i + 1 < c.count && (c[i + 1] == c[i] || near[c[i + 1]]?.contains(c[i]) == true))
-            // the first letter is almost always meant ("пмоему" is not "моему")
-            put(Array(c[..<i] + c[(i + 1)...]), i == 0 ? 0.2 : (adj ? 0.8 : 0.3))
+            // the first letter is almost always meant ("пмоему" is not "моему"); an extra first letter far from
+            // the next one is even less likely ("цже" is "уже", not "же")
+            put(Array(c[..<i] + c[(i + 1)...]), i == 0 ? (adj ? 0.2 : 0.075) : (adj ? 0.8 : 0.3))
             if i + 1 < c.count { var t = c; t.swapAt(i, i + 1); put(t, 0.6) }                 // swapped
             for a in abc where a != c[i] {                                                       // wrong letter
                 var t = c; t[i] = a
