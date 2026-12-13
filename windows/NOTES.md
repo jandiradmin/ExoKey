@@ -7,7 +7,7 @@ DOTNET_ROOT=/opt/homebrew/opt/dotnet/libexec windows/build.sh --run   # build wi
 windows/test/run.sh "ghbdtn vbh " en 60                                 # types US-position keys in Notepad inside the VM, prints the text
 ```
 - `RID=win-x64` for Intel/AMD PCs. Not signed yet (SmartScreen warns).
-- Test tokens: `{UNDO}` Ctrl+Alt+Z, `{CONV}` Ctrl+Alt+X, `{BS}` Backspace.
+- Test tokens: `{UNDO}` Ctrl+Alt+Z, `{CONV}` Ctrl+Alt+X, `{BS}` Backspace, `{TAB}` Tab.
 - Log: `%LOCALAPPDATA%\ExoKey\ExoKey.log` (no typed text), exceptions: `%LOCALAPPDATA%\ExoKey\user.json`.
 
 ## What is ported

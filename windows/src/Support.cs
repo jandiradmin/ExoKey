@@ -47,6 +47,7 @@ static class L
         ["undo"] = ("Отменить исправление", "Скасувати виправлення", "Undo the fix"),
         ["convert"] = ("Сменить раскладку слова", "Змінити розкладку слова", "Convert the word"),
         ["pause"] = ("Пауза", "Пауза", "Pause"),
+        ["abbrev"] = ("Сокращения…", "Скорочення…", "Shortcuts…"),
         ["openLog"] = ("Открыть лог", "Відкрити лог", "Open log"),
         ["quit"] = ("Выход", "Вихід", "Quit"),
         ["paused"] = ("ExoKey на паузе", "ExoKey на паузі", "ExoKey paused"),

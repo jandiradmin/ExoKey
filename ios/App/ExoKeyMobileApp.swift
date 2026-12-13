@@ -22,6 +22,7 @@ struct ContentView: View {
     @State private var text = ""
     @State private var myEmails = Shared.defaults.string(forKey: "myEmails") ?? ""
     @State private var contactsStatus = ""
+    @State private var abbreviations = Shared.defaults.string(forKey: "abbreviations") ?? Abbreviations.defaultText
 
     var body: some View {
         NavigationStack {
@@ -46,6 +47,18 @@ struct ContentView: View {
                     Text("Имена и e-mail")
                 } footer: {
                     Text("Имена и адреса остаются на iPhone. Клавиатура подсказывает адрес, когда набираете «имя@» или пишете в поле e-mail; «@Имя» — карточка контакта: что вставить (имя, телефон, e-mail, компания). После изменений в контактах нажмите «Подключить контакты» ещё раз.")
+                }
+                Section {
+                    TextEditor(text: $abbreviations)
+                        .font(.system(.body, design: .monospaced))
+                        .frame(minHeight: 110)
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                        .onChange(of: abbreviations) { _, v in Shared.defaults.set(v, forKey: "abbreviations") }
+                } header: {
+                    Text("Сокращения")
+                } footer: {
+                    Text("Одно на строку: «те = т.е. | то есть». Пока набираете «те», варианты стоят в строке подсказок — нажмите нужный. Можно два слова: «и тд = и так далее». Клавиатура видит изменения, когда открывается заново.")
                 }
                 TranslationSection()
                 Section("Проверка") {

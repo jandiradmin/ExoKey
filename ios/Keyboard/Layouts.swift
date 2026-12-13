@@ -9,7 +9,7 @@ enum KeyboardLang: String, CaseIterable {
 
 enum KeyKind: Equatable {
     case char(String)     // lowercase text the key types
-    case shift, backspace, symbols, letters, numbers, globe, space, ret
+    case shift, backspace, symbols, letters, numbers, emoji, globe, space, ret
 }
 
 /// Which set of keys is on screen.
@@ -86,12 +86,16 @@ enum Layouts {
         ]
     }()
 
+    /// The emoji key on the letters page (a setting, on by default).
+    static var emojiKey: Bool { KLog.defaults.object(forKey: "emojiKey") as? Bool ?? true }
+
     static func bottom(_ page: KeyboardPage, globe: Bool) -> [Key] {
         // proportions of SwiftKey's bottom row (11-key grid)
         // letters: [#+=][123]…  symbols: [ABC][123]…  numbers: [ABC][#+=]…
         var r = [Key(kind: page == .letters ? .symbols : .letters, width: 1.3)]
         r.append(Key(kind: page == .numbers ? .symbols : .numbers, width: 1.1))
         if globe { r.append(Key(kind: .globe, width: 1.1)) }
+        if page == .letters, emojiKey { r.append(Key(kind: .emoji, width: 1.1)) }
         r.append(Key(kind: .space))
         if page == .numbers {
             r.append(Key(kind: .char("%"), alts: [":", "$", "€", "₴"], width: 1.2))

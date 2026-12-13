@@ -231,6 +231,15 @@ struct SettingsView: View {
                 LabeledContent(L.t("hk.case")) { HotkeyField(hotkey: $s.hkCase, rec: ui.recCase) }
                 LabeledContent(L.t("hk.clipboard")) { HotkeyField(hotkey: $s.hkClipboard, rec: ui.recClipboard) }
             }
+            Section {
+                TextEditor(text: $s.abbreviations)
+                    .font(.system(size: 13, design: .monospaced))
+                    .frame(minHeight: 90)
+            } header: {
+                Text(L.t("set.abbrev"))
+            } footer: {
+                Text(L.t("set.abbrevHint")).font(.caption).foregroundStyle(.secondary)
+            }
             Section(L.t("set.extras")) {
                 Picker(L.t("set.spell"), selection: Binding(get: { s.spellMode }, set: { s.spellMode = $0; SpellFix.shared.warmUp() })) {
                     Text(L.t("set.spell.0")).tag(0)

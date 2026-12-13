@@ -47,6 +47,9 @@ static class Native
         public RECT rcCaret;
     }
     [DllImport("user32.dll")] public static extern bool GetGUIThreadInfo(uint threadId, ref GUITHREADINFO info);
+    [StructLayout(LayoutKind.Sequential)]
+    public struct POINT { public int x, y; }
+    [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr hwnd, ref POINT p);
 
     // SendInput
     public const uint INPUT_KEYBOARD = 1;

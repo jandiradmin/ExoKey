@@ -19,6 +19,12 @@ final class SpellFix {
     // last applied fix, for ⌃⌥Z
     private var applied: (orig: String, fix: String, boundary: String)?
     private var keysSinceApply = 0
+    /// Shortcuts: the other expansions (Tab again takes the next), the words finished in a row with their
+    /// boundaries ("и тд"), and the letters typed after the last finished word when the next key came
+    private var abbrevRest: [String] = []
+    private var recent: [(word: String, boundary: String)] = []
+    private var lastTypedAfter: String?
+    private var appliedAbbrev = false
 
     private let panel: NSPanel
     private let label: NSTextField
@@ -255,12 +261,40 @@ final class SpellFix {
             typedAfter!.removeLast()
             return false
         }
+        lastTypedAfter = typedAfter
         generation += 1
         dismiss()
         return false
     }
 
+    /// Every finished word (space or punctuation after it), as it is on screen: a shortcut from the user's list is
+    /// offered on the plaque in place of any typo hint.
+    func abbreviation(_ word: String, boundary: String) {
+        // the words before count only if typed right before this one (nothing else between)
+        if lastTypedAfter?.lowercased() != word.lowercased() { recent = [] }
+        lastTypedAfter = nil
+        defer {
+            recent.append((word, boundary))
+            if recent.count > 3 { recent.removeFirst() }
+        }
+        let table = Settings.shared.abbrevTable
+        guard !table.isEmpty, let m = Abbreviations.match(word, previous: recent.map(\.word), in: table) else {
+            if typedAfter == nil { typedAfter = "" }
+            return
+        }
+        let orig = recent.suffix(m.words - 1).map { $0.word + $0.boundary }.joined() + word
+        generation += 1                 // a typo check still running for this word is dropped
+        revisit = nil
+        typedAfter = ""
+        offer = (orig, m.expansions[0], boundary)
+        offerLang = nil
+        abbrevRest = Array(m.expansions.dropFirst())
+        let placed = showPanel(m.expansions[0], more: abbrevRest)
+        Log.write("abbrev: offered (\(placed)) words=\(m.words) variants=\(m.expansions.count)")
+    }
+
     func dismiss() {
+        abbrevRest = []
         revisit = nil
         offer = nil
         offerLang = nil
@@ -280,6 +314,7 @@ final class SpellFix {
         guard let o = offer else { return }
         let after = typedAfter ?? ""
         let lang = offerLang
+        let rest = abbrevRest
         dismiss()
         // erase "<typo><boundary><next word so far>", type it back fixed
         Injector.backspaces(o.orig.count + o.boundary.count + after.count)
@@ -289,7 +324,16 @@ final class SpellFix {
         Stats.add(.spellAccepted)
         // the fix is in another layout and nothing of the next word is typed yet: continue in that layout
         if let l = lang, after.isEmpty { LayoutManager.shared.select(l) }
+        appliedAbbrev = !rest.isEmpty || Settings.shared.abbrevTable[o.orig.split(separator: " ").last.map { $0.lowercased() } ?? ""] != nil
         Log.write("spell: accepted" + Log.words("\(o.orig) → \(o.fix)"))
+        // a shortcut with more expansions: Tab again puts the next one in place of this one
+        if let next = rest.first {
+            offer = (o.fix, next, o.boundary)
+            abbrevRest = Array(rest.dropFirst()) + [o.fix]
+            typedAfter = after
+            generation += 1
+            showPanel(next)
+        }
     }
 
     private func replace(orig: String, fix: String, boundary: String) {
@@ -305,7 +349,7 @@ final class SpellFix {
         applied = nil
         Injector.backspaces(a.fix.count + a.boundary.count)
         Injector.type(a.orig + a.boundary)
-        if let lang = LayoutManager.shared.currentLang {
+        if !appliedAbbrev, let lang = LayoutManager.shared.currentLang {
             let w = TextNorm.normalize(a.orig, lang)
             _ = UserStore.shared.touch(.word, lang, w, uses: 1)
         }
@@ -409,8 +453,8 @@ final class SpellFix {
     // MARK: plaque
 
     @discardableResult
-    private func showPanel(_ fix: String) -> String {
-        label.stringValue = "\(fix)  ⇥"
+    private func showPanel(_ fix: String, more: [String] = []) -> String {
+        label.stringValue = "\(fix)  ⇥" + (more.isEmpty ? "" : "     ⇥⇥  " + more.joined(separator: " · "))
         let size = label.fittingSize
         let w = size.width + 16, h = size.height + 8
         let primaryH = NSScreen.screens.first?.frame.height ?? 0

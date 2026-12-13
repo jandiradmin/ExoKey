@@ -53,6 +53,7 @@ foreach ($c in $tokens) {
     [K]::Scan(0x1D, $false); [K]::Scan(0x38, $false); [K]::Scan($k2, $false); [K]::Scan($k2, $true); [K]::Scan(0x38, $true); [K]::Scan(0x1D, $true)
     Start-Sleep -Milliseconds 300; continue
   }
+  if ($c -eq "{TAB}") { [K]::Scan(0x0F, $false); [K]::Scan(0x0F, $true); Start-Sleep -Milliseconds 300; continue }
   if ($c -eq "{BS}") { [K]::Scan(0x0E, $false); [K]::Scan(0x0E, $true); Start-Sleep -Milliseconds $delay; continue }
   if ($shifted.ContainsKey($c)) { $c = $shifted[$c]; $shift = $true }
   elseif ($c -cmatch '[A-Z]') { $c = $c.ToLower(); $shift = $true }

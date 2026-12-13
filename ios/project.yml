@@ -14,7 +14,7 @@ targets:
   ExoKeyMobile:
     type: application
     platform: iOS
-    sources: [App]
+    sources: [App, ../Sources/ExoKey/Abbreviations.swift]
     entitlements:
       path: App/App.entitlements
       properties:
@@ -56,6 +56,7 @@ targets:
       - Keyboard
       - path: ../Sources/ExoKey/WordDictionary.swift
       - path: ../Sources/ExoKey/SentenceEnd.swift
+      - path: ../Sources/ExoKey/Abbreviations.swift
       - path: ../data/dict/ru.exd
         buildPhase: resources
       - path: ../data/dict/en.exd
@@ -71,6 +72,8 @@ targets:
       - path: Resources/ru.ngr
         buildPhase: resources
       - path: Resources/en.ngr
+        buildPhase: resources
+      - path: Resources/emoji.txt
         buildPhase: resources
     entitlements:
       path: Keyboard/Keyboard.entitlements

@@ -549,6 +549,7 @@ final class Engine {
             return .pass
         }
         var result = Result.pass
+        var finalWord: String?          // the word as it is on screen now
         if let ch = cur.char(ks), ".!?\r\n".contains(ch) || code(ks) == 36 { pendingSentenceEnd = true }
         // debug: a word that looks like the wrong layout but was left as typed — and why ("lkz" stayed for "для")
         if disabled || holdUntilSpace || shortPieceAfterErase, !keys.isEmpty, let would = decideFinal() {
@@ -558,6 +559,7 @@ final class Engine {
             let boundaryChar = cur.char(ks) ?? ""
             let was = screenLang.flatMap { layouts.layouts[$0]?.text(keys) } ?? ""
             apply(to: target, typedSoFarExcludingLast: false, manual: false, capitalize: shouldCapitalize(target))
+            finalWord = layouts.layouts[target].map { shouldCapitalize(target) ? NameCase.capitalize($0.text(keys)) : $0.text(keys) }
             Log.write("final fix len=\(keys.count) -> \(target.rawValue)" + Log.words("\(was) → \(layouts.layouts[target]?.text(keys) ?? "")"))
             switch kind {
             case .space, .control: Injector.repost(event)
@@ -568,12 +570,14 @@ final class Engine {
             let t = l.text(keys)
             Injector.backspaces(t.count)
             Injector.type(NameCase.capitalize(t))
+            finalWord = NameCase.capitalize(t)
             switch kind {
             case .space, .control: Injector.repost(event)
             case .symbol: Injector.type(cur.char(ks) ?? "")
             }
             result = .swallow
         } else {
+            finalWord = layouts.layouts[screen]?.text(keys)
             learnUnknown(screen)
             // Return: checked too (a line in a note or a document); Tab moves the focus — not
             let ret = kind == .control && code(ks) != 48
@@ -596,6 +600,10 @@ final class Engine {
         if let lang = screenLang {
             typedSentence += (typedSentence.isEmpty ? "" : " ") + core(keys, lang)
             if kind == .symbol, cur.char(ks) == "," { typedSentence += "," }
+        }
+        // the user's shortcuts ("те" → "т.е."): offered on the plaque, Tab takes it
+        if kind != .control, !disabled, let w = finalWord {
+            SpellFix.shared.abbreviation(w, boundary: cur.char(ks) ?? " ")
         }
         finishWord(endedWithSpace: kind == .space)
         if kind == .space { spaceAfterWordAt = Date() }

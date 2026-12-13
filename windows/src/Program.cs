@@ -39,6 +39,7 @@ sealed class App : ApplicationContext
         enabledItem = new ToolStripMenuItem(L.T("enabled"), null, (_, _) => { Settings.Enabled = !Settings.Enabled; Engine.Shared.Reset(); Refresh(); }) { Checked = true };
         menu.Items.Add(enabledItem);
         menu.Items.Add(new ToolStripMenuItem(L.T("hotkeys")) { Enabled = false });
+        menu.Items.Add(new ToolStripMenuItem(L.T("abbrev"), null, (_, _) => Abbrev.OpenFile()));
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(new ToolStripMenuItem(L.T("openLog"), null, (_, _) => Process.Start(new ProcessStartInfo(Log.FilePath) { UseShellExecute = true })));
         menu.Items.Add(new ToolStripMenuItem(L.T("quit"), null, (_, _) => Quit()));

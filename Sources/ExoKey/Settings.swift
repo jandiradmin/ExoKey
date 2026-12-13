@@ -82,6 +82,9 @@ final class Settings: ObservableObject {
     /// 0 off, 1 on layout change, 2 always while typing
     /// 0 off, 1 suggest (Tab), 2 replace automatically
     @Published var spellMode: Int { didSet { d.set(spellMode, forKey: "spellMode") } }
+    /// Shortcuts, one a line: "те = т.е. | то есть" (Abbreviations)
+    @Published var abbreviations: String { didSet { d.set(abbreviations, forKey: "abbreviations"); abbrevTable = Abbreviations.parse(abbreviations) } }
+    private(set) var abbrevTable: [String: [Abbreviations.Entry]] = [:]
     @Published var hkSpell: Hotkey { didSet { save(hkSpell, "hkSpell") } }
     @Published var badgeMode: Int { didSet { d.set(badgeMode, forKey: "badgeMode") } }
     @Published var fixNameCase: Bool { didSet { d.set(fixNameCase, forKey: "fixNameCase") } }
@@ -139,7 +142,7 @@ final class Settings: ObservableObject {
             "repeatCount": 3, "undosToException": 2, "notifications": true, "uiLang": UILang.system.rawValue,
             "excludedApps": ["com.apple.Terminal", "com.googlecode.iterm2", "com.apple.keychainaccess"],
             "activeLangs": ["en", "ru", "uk"],
-            "aiEnabled": false, "aiMode": AIMode.model.rawValue, "aiPhrases": true, "badgeMode": 1, "spellMode": 1, "fixNameCase": false, "aiLearnStyle": false, "aiVariant": AIVariant.fast.rawValue, "aiWindowContext": true, "aiMaxWords": 10, "aiDelay": 120, "aiConfidence": 1,
+            "aiEnabled": false, "aiMode": AIMode.model.rawValue, "aiPhrases": true, "badgeMode": 1, "spellMode": 1, "abbreviations": Abbreviations.defaultText, "fixNameCase": false, "aiLearnStyle": false, "aiVariant": AIVariant.fast.rawValue, "aiWindowContext": true, "aiMaxWords": 10, "aiDelay": 120, "aiConfidence": 1,
             "aiLangs": ["en", "ru", "uk"], "aiPersonalization": true, "learnPhrases": false,
             "aiExcludedApps": ["com.apple.Terminal", "com.googlecode.iterm2", "com.microsoft.VSCode",
                                "com.todesktop.230313mzl4w4u92", "com.apple.dt.Xcode", "dev.zed.Zed", "dev.warp.Warp-Stable",
@@ -165,6 +168,9 @@ final class Settings: ObservableObject {
         aiWindowContext = d.bool(forKey: "aiWindowContext")
         badgeMode = d.integer(forKey: "badgeMode")
         spellMode = d.integer(forKey: "spellMode")
+        let abbr = d.string(forKey: "abbreviations") ?? ""
+        abbreviations = abbr
+        abbrevTable = Abbreviations.parse(abbr)
         fixNameCase = d.bool(forKey: "fixNameCase")
         aiLearnStyle = d.bool(forKey: "aiLearnStyle")
         aiConfidence = d.integer(forKey: "aiConfidence")

@@ -127,9 +127,12 @@ sealed class Engine
             // Ctrl+Backspace right after a fix: the user erased our word
             if (vk == VK_BACK && (correction is { Manual: false } || (keys.Count == 0 && last?.Correction is { Manual: false })))
                 holdUntilSpace = true;
+            Abbrev.Shared.KeyDown(vk, "", false);
             Reset();
             return false;
         }
+        var cur0 = layouts.Current;
+        if (Abbrev.Shared.KeyDown(vk, cur0?.Char(new KeyStroke(scan, m.Shift, m.Caps)) ?? "", true)) { Reset(); return true; }
         if (vk == VK_BACK) { Backspace(); return false; }
         if (navKeys.Contains(vk) || (vk >= 0x70 && vk <= 0x87)) { Reset(); return false; }   // navigation, F-keys
         var cur = layouts.Current;
@@ -252,6 +255,9 @@ sealed class Engine
                 if (kind == BoundaryKind.Symbol) Injector.Type(ch); else Injector.Press(vk, scan, extended);
                 swallowed = true;
             }
+            // the user's shortcuts ("те" → "т.е."): offered on a plaque, Tab takes it
+            if (kind != BoundaryKind.Control && !disabled && Lay(target ?? screenLang.Value) is KeyLayout fl)
+                Abbrev.Shared.WordFinished(fl.Text(keys), kind == BoundaryKind.Space ? " " : ch);
             FinishWord(kind == BoundaryKind.Space);
             return swallowed;
         }

@@ -256,6 +256,7 @@ final class KeyboardView: UIView {
             case .symbols: cap.setTitle("#+=", size: 16)
             case .letters: cap.setTitle(lang == .ru ? "АБВ" : "ABC", size: 16)
             case .numbers: cap.setTitle("123", size: 16)
+            case .emoji: cap.setIcon("face.smiling")
             case .globe: cap.setIcon("globe")
             case .space: cap.setTitle("‹  \(lang.title)  ›", size: 15)
             case .ret: cap.setIcon("return")
@@ -556,6 +557,7 @@ final class KeyboardView: UIView {
         case .symbols: setPage(.symbols)
         case .letters: setPage(.letters)
         case .numbers: setPage(.numbers)
+        case .emoji: openEmoji()
         case .globe: if let e = event { controller?.handleInputModeList(from: cap, with: e) }
         default: break
         }
@@ -733,9 +735,12 @@ final class KeyboardView: UIView {
         let ready = precomputed?.word == typed ? precomputed : nil
         // nothing is computed on the key press: if the background hasn't finished this word, space goes in now
         // and the fix (if any) comes on the "previous word" button
-        let fix = ready?.fix
-        if ready == nil, typed.count >= 3, autocorrectOn, !Self.simple { offerPreviousFix(typed) }
-        if autocorrectOn, !Self.simple, !typed.isEmpty, !keepAsTyped.contains(typed.lowercased()), let fix, !People.shared.isName(typed) || fix.lowercased() == typed.lowercased(),
+        let shortcut = abbrevMatch(typed, before: String(before.dropLast(typed.count)))
+        let fix = shortcut == nil ? ready?.fix : nil          // a shortcut is never "fixed" ("кд" stays "кд")
+        if ready == nil, shortcut == nil, typed.count >= 3, autocorrectOn, !Self.simple { offerPreviousFix(typed) }
+        if let m = shortcut, m.orig == typed {
+            prevFix = (typed, m.expansions)               // still offered after the space
+        } else if autocorrectOn, !Self.simple, !typed.isEmpty, !keepAsTyped.contains(typed.lowercased()), let fix, !People.shared.isName(typed) || fix.lowercased() == typed.lowercased(),
            fix.lowercased() != typed.lowercased() || capitalsAllowed {
             let shown = Self.matchCase(fix, typed)
             replaceTail(typed, with: shown)
@@ -979,6 +984,7 @@ final class KeyboardView: UIView {
         p.onClose = { [weak self] in
             guard let self else { return }
             self.panel?.removeFromSuperview(); self.panel = nil; self.updateSuggestions()
+            self.rebuild()          // the emoji key may have been switched
             // the translation line may have been switched: the keyboard height and the rows change
             Self.translateOn = KLog.defaults.bool(forKey: "translate")
             self.controller?.view.setNeedsLayout()
@@ -1007,6 +1013,30 @@ final class KeyboardView: UIView {
         p.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         addSubview(p)
         panel = p
+    }
+
+    // MARK: emoji
+
+    private var emoji: EmojiPanel?
+
+    /// The emoji panel covers the keys (the suggestion bar and the translation line stay).
+    private func openEmoji() {
+        guard emoji == nil else { return }
+        let e = EmojiPanel(letters: lang == .ru ? "АБВ" : "ABC")
+        e.onPick = { [weak self] s in self?.tick(); self?.proxy?.insertText(s); self?.lastWasSpace = false }
+        e.onBackspace = { [weak self] in self?.tick(); self?.deleteBackward() }
+        e.onLetters = { [weak self] in self?.closeEmoji() }
+        e.frame = CGRect(x: 0, y: Self.topHeight, width: bounds.width, height: bounds.height - Self.topHeight)
+        e.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        addSubview(e)
+        emoji = e
+        KLog.write("emoji: open")
+    }
+
+    private func closeEmoji() {
+        emoji?.removeFromSuperview()
+        emoji = nil
+        scheduleRefresh()
     }
 
     // MARK: translation line
@@ -1212,6 +1242,16 @@ final class KeyboardView: UIView {
             return
         }
         emailToken = nil
+        // the user's shortcuts ("те" → "т.е.", "то есть"): the expansions, the first in the middle
+        abbrevToken = nil
+        if !word.isEmpty, !symbolsMode, let m = abbrevMatch(word, before: String(ctx.dropLast(word.count))) {
+            abbrevToken = m.orig
+            latest.bump()
+            bar.show(m.expansions, typed: "")
+            lastShown = m.expansions
+            KLog.write("abbrev: offered \(m.expansions.count) for \(m.orig.split(separator: " ").count) word(s)")
+            return
+        }
         let nameHits = People.shared.names(startingWith: word), allNames = People.shared.names
         guard word.count >= 1, !symbolsMode else { bar.show([], typed: ""); lastShown = []; latest.bump(); return }
         let before = String(ctx.dropLast(word.count))
@@ -1320,6 +1360,26 @@ final class KeyboardView: UIView {
     }
 
     private var emailToken: String?
+    /// The shortcut on screen (its words as typed) while its expansions are in the bar
+    private var abbrevToken: String?
+    /// The user's shortcuts, set in the ExoKey app (read when the keyboard opens)
+    private let abbrevs = Abbreviations.parse(KLog.defaults.string(forKey: "abbreviations") ?? Abbreviations.defaultText)
+
+    /// A shortcut ending with `word`; `before`: the text before it. The words before count when they are
+    /// separated by single spaces ("и тд").
+    private func abbrevMatch(_ word: String, before: String) -> (orig: String, expansions: [String])? {
+        guard !word.isEmpty, !abbrevs.isEmpty else { return nil }
+        var prev: [String] = []
+        var rest = Substring(before)
+        while prev.count < 2, rest.hasSuffix(" ") {
+            let w = rest.dropLast().reversed().prefix { $0.isLetter || $0 == "-" || $0 == "'" }
+            guard !w.isEmpty else { break }
+            prev.insert(String(w.reversed()), at: 0)
+            rest = rest.dropLast(w.count + 1)
+        }
+        guard let m = Abbreviations.match(word, previous: prev, in: abbrevs) else { return nil }
+        return ((prev.suffix(m.words - 1) + [word]).joined(separator: " "), m.expansions)
+    }
     private var contactToken: String?
     private var contactHits: [People.Contact] = []
     private var card: ContactCard?
@@ -1391,6 +1451,18 @@ final class KeyboardView: UIView {
         }
         if let t = contactToken, let c = contactHits.first(where: { $0.name == s }) {
             openCard(c, token: t)
+            return
+        }
+        if let t = abbrevToken, (proxy?.documentContextBeforeInput ?? "").hasSuffix(t) {
+            for _ in t { proxy?.deleteBackward() }
+            proxy?.insertText(s + " ")
+            abbrevToken = nil
+            localWord = ""
+            justPicked = true
+            lastWasSpace = true
+            KLog.write("abbrev: inserted #\((lastShown.firstIndex(of: s) ?? 0) + 1)")
+            autoShift()
+            updateSuggestions()
             return
         }
         if let t = emailToken {
@@ -1705,6 +1777,7 @@ final class SettingsPanel: UIView {
         test.contentHorizontalAlignment = .leading
         test.addAction(UIAction { [weak self] _ in self?.onTapTest?() }, for: .touchUpInside)
 
+        let emojiKey = row("Кнопка эмодзи", on: Layouts.emojiKey) { d.set($0, forKey: "emojiKey") }
         let translate = row("Перевод RU ↔ EN над подсказками", on: KLog.defaults.bool(forKey: "translate")) { d.set($0, forKey: "translate") }
         let tNote = label("Пишете по-русски — строка показывает английский, и наоборот. Нажатие на строку заменяет абзац переводом. Языки скачиваются в приложении ExoKey.")
         tNote.font = .systemFont(ofSize: 12)
@@ -1730,7 +1803,7 @@ final class SettingsPanel: UIView {
             more.setTitle(show ? "Для отладки ▾" : "Для отладки ▸", for: .normal)
         }, for: .touchUpInside)
 
-        let stack = UIStackView(arrangedSubviews: [gTitle, seg, auto, translate, tNote, people, calc, vib, strength, shortTap, note, prev, more] + debugItems + [save])
+        let stack = UIStackView(arrangedSubviews: [gTitle, seg, auto, emojiKey, translate, tNote, people, calc, vib, strength, shortTap, note, prev, more] + debugItems + [save])
         stack.setCustomSpacing(16, after: debugItems.last!)
         stack.axis = .vertical
         stack.spacing = 4
