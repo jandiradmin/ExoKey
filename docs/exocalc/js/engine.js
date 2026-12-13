@@ -494,6 +494,7 @@ const isHMS = (v) => v.kind === "plain" && v.format === "hms";
 const isTimeUnit = (v) => v.kind === "plain" && v.unit && v.unit.dim === "time" && !v.isPercent;
 const isPlainNum = (v) => v.kind === "plain" && !v.unit && !v.isPercent;
 const copy = (v) => ({ ...v });
+const FRAC_WORDS = new Set(["frac", "fraction", "fractions", "дроби", "дробью", "дробях", "дробями", "дробі", "дробом", "fracción", "fracciones"]);
 const AND_WORDS = new Set(["and", "и", "і", "та", "y", "et", "und"]);
 
 class Parser {
@@ -594,7 +595,7 @@ class Parser {
       this.i += 2;
       const v = this.parseConversion();
       this.finish();
-      this.ctx.vars.set(name, { ...v, sub: null });
+      this.ctx.vars.set(name, { ...v, sub: null, frac: null });
       return v;
     }
     let v = this.parseConversion();
@@ -641,6 +642,14 @@ class Parser {
   finish() {
     if (this.cur.kind !== "eof") throw new CalcError(tr("unclear", this.cur.text));
   }
+  // "1/16" (also 1/2 … 1/64) or a word like "fractions" (= 1/16) at the end of the line → [denominator, tokens].
+  fracSpec(k) {
+    const tk = this.at(k);
+    if (tk.kind === "ident" && FRAC_WORDS.has(tk.text.toLowerCase()) && this.at(k + 1).kind === "eof") return [16, 1];
+    if (tk.kind !== "num" || tk.num !== 1 || !this.isOp(this.at(k + 1), "/") || this.at(k + 2).kind !== "num" || this.at(k + 3).kind !== "eof") return null;
+    const d = this.at(k + 2).num;
+    return [2, 4, 8, 16, 32, 64].includes(d) ? [d, 3] : null;
+  }
   // "in ft in", "in ft+in", "в футах и дюймах", "in lb oz": a smaller unit of the same kind
   // right after a conversion, at the end of the line, shows the remainder in it (see Parser.swift).
   compoundSub(main) {
@@ -650,7 +659,7 @@ class Parser {
     if (this.at(k).kind !== "ident" || this.ctx.vars.has(this.at(k).text)) return null;
     const m = this.matchUnit(k);
     if (!m || m[0].dim !== main.dim || main.dim === "currency" || m[0].id === main.id || m[0].factor >= main.factor
-      || m[0].offset || main.offset || m[0].factor <= 0 || this.at(k + m[1]).kind !== "eof") return null;
+      || m[0].offset || main.offset || m[0].factor <= 0 || (this.at(k + m[1]).kind !== "eof" && !this.fracSpec(k + m[1]))) return null;
     if (k > this.i) this.mark(this.i, this.i, "keyword");
     this.mark(k, k + m[1] - 1, "unit");
     this.i = k + m[1];
@@ -695,6 +704,8 @@ class Parser {
         v = this.convert(v, m[0]);
         const sub = this.compoundSub(m[0]);
         if (sub) { v = copy(v); v.sub = sub; }
+        const f = v.unit && v.unit.dim !== "currency" ? this.fracSpec(this.i) : null;
+        if (f) { this.mark(this.i, this.i + f[1] - 1, "keyword"); this.i += f[1]; v = copy(v); v.frac = f[0]; }
         continue;
       }
       if (tok.kind === "op" && (tok.text === "+" || tok.text === "-")) {
@@ -807,7 +818,7 @@ class Parser {
       case "date": this.i++; return DATE(tok.num);
       case "num":
         if (this.override && this.override.index === this.i) { this.i++; return V(this.override.value); }
-        this.i++; return V(tok.num);
+        { const mx = this.mixedNumber(this.i); this.i += mx[1]; return V(mx[0]); }
       case "lparen": {
         this.i++;
         const v = this.parseConversion();
@@ -985,17 +996,26 @@ class Parser {
     return v;
   }
   /** "8 h 35 min", "1 day 2 h": add following number+unit of the same kind. */
+  // Mixed number: "2 3/4", "5′ 10 1/2″" (whole, space, fraction without spaces) → [2.75, 4 tokens].
+  mixedNumber(j) {
+    const w = this.at(j), a = this.at(j + 1), sl = this.at(j + 2), b = this.at(j + 3);
+    if (w.kind === "num" && w.num >= 0 && Number.isInteger(w.num) && a.kind === "num" && a.spaceBefore
+      && this.isOp(sl, "/") && !sl.spaceBefore && b.kind === "num" && !b.spaceBefore
+      && a.num > 0 && b.num > a.num && Number.isInteger(a.num) && Number.isInteger(b.num)) return [w.num + a.num / b.num, 4];
+    return [w.num, 1];
+  }
   compoundUnits(v) {
     while (this.cur.kind === "num" && ["time", "length", "mass"].includes(v.unit.dim)) {
-      let m = this.matchUnit(this.i + 1);
-      if (m && v.unit.dim === "time" && m[0].dim !== "time" && this.at(this.i + 1).text === "m") m = [this.reg.lookup("min"), 1];
+      const mx = this.mixedNumber(this.i), ui = this.i + mx[1];
+      let m = this.matchUnit(ui);
+      if (m && v.unit.dim === "time" && m[0].dim !== "time" && this.at(ui).text === "m") m = [this.reg.lookup("min"), 1];
       // "5 ft 10 in in cm": "in" is the unit when a conversion word or the end follows.
-      const w1 = this.at(this.i + 1).text.toLowerCase(), after = this.at(this.i + 1 + (m ? m[1] : 1));
+      const w1 = this.at(ui).text.toLowerCase(), after = this.at(ui + (m ? m[1] : 1));
       const convHere = CONV_WORDS.has(w1) && !(after.kind === "eof" || (after.kind === "ident" && CONV_WORDS.has(after.text.toLowerCase())));
       if (!m || m[0].dim !== v.unit.dim || convHere) break;
-      const n = this.cur.num;
-      this.mark(this.i + 1, this.i + m[1], "unit");
-      this.i += 1 + m[1];
+      const n = mx[0];
+      this.mark(ui, ui + m[1] - 1, "unit");
+      this.i = ui + m[1];
       v = this.addSub(v, V(n, m[0]), false);
     }
     return v;
@@ -1427,7 +1447,7 @@ export class Engine {
       if (v) {
         res.value = v;
         res.display = this.format(v);
-        const stored = v.sub ? { ...v, sub: null } : v;
+        const stored = v.sub || v.frac ? { ...v, sub: null, frac: null } : v;
         ctx.prev = stored;
         ctx.block.push(stored);
       }
@@ -1454,7 +1474,8 @@ export class Engine {
       return (v.num < 0 ? "-" : "") + prefix + Math.abs(v.num).toString(radix).toUpperCase() + suffix;
     }
     if (v.format === "sci") return this.sci(v.num, Math.max(this.settings.decimals, 3)) + suffix;
-    if (v.sub && v.unit && !v.isPercent) return this.compound(v.num, v.unit, v.sub);
+    if (v.sub && v.unit && !v.isPercent) return this.compound(v.num, v.unit, v.sub, v.frac);
+    if (v.frac && v.unit && !v.isPercent) return this.fraction(v.num, v.frac) + (v.unit.id === "in" ? "″" : v.unit.id === "ft" ? "′" : " " + v.unit.id);
     const dec = v.unit && v.unit.isCrypto ? Math.max(this.settings.decimals, 8) : this.settings.decimals;
     let s = this.number(v.num, dec);
     if (v.isPercent) s += "%";
@@ -1463,15 +1484,24 @@ export class Engine {
   }
 
   // 5.84 ft with sub-unit in → "5′ 10.08″"; 176.37 lb with oz → "176 lb 5.92 oz".
-  compound(x, u, s) {
-    const ax = Math.abs(x), per = u.factor / s.factor, p = 10 ** this.settings.decimals;
+  compound(x, u, s, frac = null) {
+    const ax = Math.abs(x), per = u.factor / s.factor, p = frac || 10 ** this.settings.decimals;
     let whole = Math.floor(ax + 1e-9);
     let rest = Math.round(Math.max(0, ax - whole) * per * p) / p;
     if (rest >= per - 1e-9) { whole += 1; rest = 0; }
     const feet = u.id === "ft" && s.id === "in";
     const a = this.number(whole, 0) + (feet ? "′" : " " + u.id);
-    const b = this.number(rest, this.settings.decimals) + (feet ? "″" : " " + s.id);
+    const r = frac ? this.fraction(rest, frac) : this.number(rest, this.settings.decimals);
+    const b = r + (feet ? "″" : " " + s.id);
     return (x < 0 ? "-" : "") + a + " " + b;
+  }
+  // 2.75 with 16 → "2 3/4"; 0.375 → "3/8"; rounded to the nearest 1/d.
+  fraction(x, d) {
+    const n = Math.round(Math.abs(x) * d), w = Math.floor(n / d), r = n % d;
+    let s;
+    if (!r) s = this.number(w, 0);
+    else { let a = r, b = d; while (b) [a, b] = [b, a % b]; s = (w > 0 ? this.number(w, 0) + " " : "") + `${r / a}/${d / a}`; }
+    return (x < 0 && n > 0 ? "-" : "") + s;
   }
   formatClock(v) {
     const total = Math.round(v.num);

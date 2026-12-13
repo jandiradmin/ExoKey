@@ -46,7 +46,7 @@ export const UNIT_DEFS = [
   ["kg", "mass", 1, ["kilogram", "kilograms", "kilo", "kilos", "кг", "килограмм", "килограммов", "килограмма", "кило", "кілограм", "кілограмів", "kilogramo", "kilogramos", "kilogramme", "kilogrammes"], 0],
   ["t", "mass", 1000, ["ton", "tons", "tonne", "tonnes", "т", "тонна", "тонн", "тонны", "тонну", "tonelada", "toneladas"], 0],
   ["lb", "mass", 0.45359237, ["lbs", "pound", "pounds", "фунт", "фунтов", "фунта", "libra", "libras", "livre", "livres"], 0],
-  ["oz", "mass", 0.028349523125, ["ounce", "ounces", "унция", "унций", "унции", "onza", "onzas"], 0],
+  ["oz", "mass", 0.028349523125, ["ounce", "ounces", "унция", "унций", "унции", "унція", "унцій", "унції", "унціях", "onza", "onzas"], 0],
   ["st", "mass", 6.35029318, ["stone", "stones"], 0],
   ["ct", "mass", 0.0002, ["carat", "carats", "карат", "карата"], 0],
   ["ms", "time", 0.001, ["millisecond", "milliseconds", "мс"], 0],
@@ -930,6 +930,20 @@ export const STRINGS = {
   "Питати перед очищенням аркуша",
   "Preguntar antes de borrar la hoja",
   "Demander avant d’effacer la feuille"
+ ],
+ "dontAskAgain": [
+  "Больше не спрашивать",
+  "Don't ask again",
+  "Більше не питати",
+  "No volver a preguntar",
+  "Ne plus demander"
+ ],
+ "cancel": [
+  "Отмена",
+  "Cancel",
+  "Скасувати",
+  "Cancelar",
+  "Annuler"
  ],
  "trimZeros": [
   "Убирать лишние нули (2.50 → 2.5)",
