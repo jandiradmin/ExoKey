@@ -1588,5 +1588,12 @@ export const STRINGS = {
   "інше",
   "otros",
   "autres"
+ ],
+ "kgFrac": [
+  "дроби",
+  "fractions",
+  "дроби",
+  "fracciones",
+  "fractions"
  ]
 };
