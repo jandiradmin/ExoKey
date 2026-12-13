@@ -1,7 +1,7 @@
 // ExoCalc engine — JavaScript port of the macOS ExoCalcCore (Swift).
 // Pure ES module: runs in the app (WebView2) and in Node for tests.
 
-import { UNIT_DEFS, CURRENCY_ALIASES, CRYPTO_IDS, COMMON_CODES, STRINGS } from "./data.js";
+import { UNIT_DEFS, CURRENCY_ALIASES, CURRENCY_PHRASES, CURRENCY_ORDER, CRYPTO_IDS, COMMON_CODES, STRINGS } from "./data.js";
 import { daysFromCivil, civilFromDays, validDate, addMonths, weekday, MONTHS, DAY_WORDS, NOW_WORDS, UNTIL_WORDS, ZONES, localTz, tzOffset } from "./datetime.js";
 
 // ───────────────────────── Localization ─────────────────────────
@@ -98,16 +98,24 @@ export class RateStore {
     this.updated = obj.updated || null; this.nbuDate = obj.nbuDate || null;
     this.rebuild();
   }
+  /** Rate sources, in the order `ingest` takes them: world rates, NBU, CoinGecko, Coinbase (backup crypto). */
+  static sources() {
+    const ids = [...new Set(Object.values(CRYPTO_IDS))].sort().join(",");
+    return [
+      "https://open.er-api.com/v6/latest/USD",
+      "https://bank.gov.ua/NBUStatService/v1/statdirectory/exchange?json",
+      `https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd`,
+      "https://api.coinbase.com/v2/exchange-rates?currency=USD",
+    ];
+  }
   /** fetchJSON(url) → parsed JSON or null. Returns true if anything was updated. */
   async refresh(fetchJSON) {
     this.lastAttempt = Date.now();
-    const ids = [...new Set(Object.values(CRYPTO_IDS))].sort().join(",");
-    const [m, n, c, cb] = await Promise.all([
-      fetchJSON("https://open.er-api.com/v6/latest/USD").catch(() => null),
-      fetchJSON("https://bank.gov.ua/NBUStatService/v1/statdirectory/exchange?json").catch(() => null),
-      fetchJSON(`https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd`).catch(() => null),
-      fetchJSON("https://api.coinbase.com/v2/exchange-rates?currency=USD").catch(() => null),
-    ]);
+    const [m, n, c, cb] = await Promise.all(RateStore.sources().map((u) => fetchJSON(u).catch(() => null)));
+    return this.ingest(m, n, c, cb);
+  }
+  /** Takes the answers of the four rate sources (null where one failed). Returns true if anything was updated. */
+  ingest(m, n, c, cb) {
     let ok = false;
     if (m && m.rates && Object.keys(m.rates).length) { this.market = m.rates; ok = true; }
     if (Array.isArray(n) && n.length) {
@@ -153,6 +161,12 @@ export class UnitRegistry {
         words.add(a);
       }
     }
+    // Names only lead to codes in hints: "дол" → USD, CAD, AUD…
+    this.currencyHints = new Map();
+    const hint = (name, code) => {
+      if (!this.currencyHints.has(code)) this.currencyHints.set(code, new Set());
+      for (const w of name.toLowerCase().split(" ")) if (w.length >= 3) this.currencyHints.get(code).add(w);
+    };
     for (const [code, aliases] of CURRENCY_ALIASES) {
       words.add(code);
       for (const a of aliases) {
@@ -160,11 +174,30 @@ export class UnitRegistry {
         const l = a.toLowerCase();
         if (!this.curLower.has(l)) this.curLower.set(l, code);
         if (hasCyrillic(a)) { const st = stem(a); if (!this.stemCur.has(st)) this.stemCur.set(st, code); }
-        words.add(a);
+        hint(a, code);
+      }
+    }
+    for (const [code, groups] of CURRENCY_PHRASES) {
+      for (const [adjs, nouns] of groups) {
+        for (const w of [...adjs, ...nouns]) hint(w, code);
+        for (const a of adjs) for (const n of nouns) {
+          const p = a + " " + n;
+          if (!this.curLower.has(p)) this.curLower.set(p, code);
+          const st = stem(p);
+          if (!this.stemCur.has(st)) this.stemCur.set(st, code);
+        }
       }
     }
     for (const c of COMMON_CODES) words.add(c);
     this.completionWords = [...words].filter((w) => /^\p{L}/u.test(w)).sort();
+  }
+  // Codes of the currencies whose name has a word starting with `prefix` (3+ letters), the most used first.
+  currencyCodes(prefix) {
+    const p = prefix.toLowerCase();
+    if (p.length < 3) return [];
+    const rank = (c) => { const i = CURRENCY_ORDER.indexOf(c); return i < 0 ? CURRENCY_ORDER.length : i; };
+    return [...this.currencyHints].filter(([c, ws]) => c.toLowerCase() !== p && [...ws].some((w) => w.startsWith(p))).map(([c]) => c)
+      .sort((a, b) => rank(a) - rank(b) || (a < b ? -1 : 1));
   }
   currency(code) { return makeUnit(code, "currency", 1, 0, CRYPTO_IDS[code] !== undefined); }
   // Units this spelling could mean when its case doesn't match exactly ("mw" → MW or mW).
@@ -229,9 +262,17 @@ function isLetter(c) {
 }
 const isIdentCont = (c) => isLetter(c) || isDigit(c) || c === 0xb2 || c === 0xb3;
 
+// Country letters glued to a sign: "CN¥", "US$", "C$".
+const SIGNS = {"CN¥": "CNY", "RMB¥": "CNY", "CNY¥": "CNY", "JP¥": "JPY", "US$": "USD", "C$": "CAD", "CA$": "CAD", "A$": "AUD", "AU$": "AUD", "NZ$": "NZD", "HK$": "HKD", "S$": "SGD", "SG$": "SGD"};
+// Codes that may be glued to the amount: "CNY133888", "人民币133888".
+const GLUED = new Set([...COMMON_CODES, "RMB", "CNH", "人民币", "人民幣"]);
+
 class Lexer {
-  constructor(text, base, settings) {
-    this.s = text; this.base = base;
+  /** `vars`: names already in use, never split into a code and a number. */
+  constructor(text, base, settings, vars = new Map()) {
+    // Full-width signs of Chinese and Japanese keyboards: "￥", "，", "（".
+    this.s = text.replace(/[\uff01-\uff5e]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/\uffe5/g, "¥").replace(/\u3000/g, " ");
+    this.base = base; this.vars = vars;
     this.decimal = settings.decimalSeparator === "," ? 44 : 46;
   }
   code(i) { return this.s.charCodeAt(i); }
@@ -268,11 +309,18 @@ class Lexer {
         // An apostrophe between letters stays in the word: "aujourd’hui".
         while (j < n && (isIdentCont(this.code(j))
           || ((this.code(j) === 0x27 || this.code(j) === 0x2019) && j + 1 < n && isLetter(this.code(j + 1))))) j++;
+        // "13.39万元" → 万, 元
+        if ("万萬亿億".includes(s[i]) && p && p.kind === "num") j = i + 1;
+        // "CNY133888" → CNY, 133888 (unless it is a variable: "usd1 = 5")
+        const word = s.slice(i, j), d = word.search(/\d/);
+        if (d > 0 && GLUED.has(word.slice(0, d)) && !this.vars.has(word) && !(!toks.length && /^ *=/.test(s.slice(j)))) j = i + d;
         push("ident", s.slice(i, j), i, j);
         i = j;
         continue;
       }
       const ch = s[i];
+      const sign = p && p.kind === "ident" && p.end === this.base + i && (ch === "$" || ch === "¥") && SIGNS[p.text.toUpperCase() + ch];
+      if (sign) { p.text = sign; p.end++; i++; continue; }
       switch (ch) {
         case "$": case "€": case "£": case "₴": case "¥": case "₿": case "√": case "℃": case "℉":
           push("ident", ch, i, i + 1); i++; break;
@@ -414,6 +462,7 @@ class Lexer {
 const CONV_WORDS = new Set(["in", "to", "as", "into", "в", "во", "у", "en"]);
 const FORMAT_WORDS = { hex: "hex", bin: "bin", binary: "bin", oct: "oct", octal: "oct", sci: "sci", scientific: "sci", dec: "dec", decimal: "dec" };
 const SCALES = {
+  "万": 1e4, "萬": 1e4, "亿": 1e8, "億": 1e8,
   k: 1e3, "тис": 1e3, "тисяч": 1e3, "тисячі": 1e3, "мільйон": 1e6, "мільйонів": 1e6, "мільярд": 1e9, "мільярдів": 1e9,
   thousand: 1e3, thousands: 1e3, "тыс": 1e3, "тысяча": 1e3, "тысячи": 1e3, "тысяч": 1e3,
   M: 1e6, mln: 1e6, million: 1e6, millions: 1e6, "млн": 1e6, "миллион": 1e6, "миллиона": 1e6, "миллионов": 1e6,
@@ -525,6 +574,11 @@ class Parser {
           this.lateMarks.push({ start: t[j].start, end: t[last].end, kind: "error" });
           this.warnings.push(tr("ambUnit", cands[x][0], amb.map((a) => a.id).join(" / "), u.id));
         }
+      }
+      // "¥" is both yuan and yen.
+      if (u && cands[x][0] === "¥" && !this.lateMarks.some((h) => h.start === t[j].start)) {
+        this.lateMarks.push({ start: t[j].start, end: t[j].end, kind: "error" });
+        this.warnings.push(tr("ambYen"));
       }
       if (u) return [u, cands[x][1]];
     }
@@ -1345,7 +1399,7 @@ export class Engine {
     const body = line.slice(start, end);
     let parser = null;
     try {
-      const toks = new Lexer(body, start, this.settings).tokenize();
+      const toks = new Lexer(body, start, this.settings, ctx.vars).tokenize();
       for (const t of toks) if (t.kind === "num" || t.kind === "clock" || t.kind === "date") res.highlights.push({ start: t.start, end: t.end, kind: "number" });
       parser = new Parser(toks, this.registry, ctx);
       parser.decimals = this.settings.decimals;
@@ -1452,8 +1506,10 @@ export class Engine {
     if (!p) return [];
     const words = new Set([...this.registry.completionWords, ...Object.keys(FUNC_ALIASES),
       "in", "to", "random", "sum", "prev", "avg", "hex", "bin", "oct", "sci", "pi", "mod", "of", "off", "итого", "разом", ...this.lastVariables]);
-    return [...words].filter((w) => w.toLowerCase().startsWith(p) && w.length > prefix.length)
-      .sort((a, b) => a.length - b.length || a.localeCompare(b));
+    // Currencies are offered by code: names repeat from country to country.
+    const codes = this.registry.currencyCodes(p);
+    return [...codes, ...[...words].filter((w) => w.toLowerCase().startsWith(p) && w.length > prefix.length && !codes.includes(w))
+      .sort((a, b) => a.length - b.length || a.localeCompare(b))];
   }
 }
 
