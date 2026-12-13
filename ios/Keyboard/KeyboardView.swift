@@ -57,7 +57,7 @@ final class KeyCap: UIControl {
 
     var isSpecial: Bool {
         switch key.kind {
-        case .char: return false
+        case .char: return key.dark
         case .space: return false
         default: return true
         }
@@ -200,6 +200,7 @@ final class KeyboardView: UIView {
         addSubview(bar)
         strip.addAction(UIAction { [weak self] _ in self?.applyTranslation() }, for: .touchUpInside)
         addSubview(strip)
+        if Layouts.emojiKey { DispatchQueue.global(qos: .utility).async { EmojiNames.load() } }   // the "кот" → 🐱 hint
         rebuild()
     }
     required init?(coder: NSCoder) { fatalError() }
@@ -224,6 +225,7 @@ final class KeyboardView: UIView {
     // MARK: building
 
     private func rebuild() {
+        if emoji != nil { closeEmoji() }        // another page or a setting: the letters come back
         caps.flatMap { $0 }.forEach { $0.removeFromSuperview() }
         var rows: [[Key]]
         switch page {
@@ -326,6 +328,8 @@ final class KeyboardView: UIView {
                 x += kw
             }
         }
+        layoutEmoji()
+        searchStrip?.frame = bar.frame
     }
 
     /// The key under a finger: the row by height, then the nearest key in it (gaps and margins count too).
@@ -557,7 +561,7 @@ final class KeyboardView: UIView {
         case .symbols: setPage(.symbols)
         case .letters: setPage(.letters)
         case .numbers: setPage(.numbers)
-        case .emoji: openEmoji()
+        case .emoji: if emoji == nil { openEmoji() } else { closeEmoji() }
         case .globe: if let e = event { controller?.handleInputModeList(from: cap, with: e) }
         default: break
         }
@@ -628,6 +632,7 @@ final class KeyboardView: UIView {
     }
 
     private func insert(_ s: String) {
+        if searchKey(s.lowercased()) { return }
         lastKeyAt = CACurrentMediaTime()
         revisit = nil
         proxy?.insertText(s)
@@ -648,13 +653,22 @@ final class KeyboardView: UIView {
         let before = proxy?.documentContextBeforeInput ?? ""
         let line = before.split(separator: "\n", omittingEmptySubsequences: false).last.map(String.init) ?? ""
         guard line.hasSuffix("=") else { return }
-        let expr = Calculator.tail(String(line.dropLast()))
-        guard let r = Calculator.evaluate(expr) else { return }
-        proxy?.insertText(r)
-        KLog.write("calc «\(expr)» = \(r)")
+        // the ExoCalc engine, as on the Mac: units, currencies, dates ("33 inch in meter=", "100 usd in uah=");
+        // the simple calculator if it finds nothing
+        let text = String(line.dropLast())
+        SmartCalc.shared.evaluate(text, lang: lang.rawValue) { [weak self] r in
+            guard let self else { return }
+            var out = r
+            if out == nil, let simple = Calculator.evaluate(Calculator.tail(text)) { out = simple }
+            // the text may have changed while the rates were coming
+            guard let out, (self.proxy?.documentContextBeforeInput ?? "").hasSuffix(line) else { return }
+            self.proxy?.insertText(out)
+            KLog.write("calc \(r == nil ? "simple" : "exocalc") → \(out.count) chars")
+        }
     }
 
     private func ret() {
+        if emojiQuery != nil { endEmojiSearch(); return }
         // the last word of a line is learned too ("утро всем⏎")
         let before = proxy?.documentContextBeforeInput ?? ""
         if before.last?.isLetter == true { learnLastWord(before) }
@@ -701,6 +715,7 @@ final class KeyboardView: UIView {
     }
 
     private func space() {
+        if searchKey(" ") { return }
         lastKeyAt = CACurrentMediaTime()
         // a word from the bar came with its space: the next space turns it into ". " / "? " — told by the flag,
         // not by the app's text (it can lag behind right after the insert)
@@ -890,6 +905,7 @@ final class KeyboardView: UIView {
     }
 
     private func deleteBackward() {
+        if searchKey(nil) { return }
         lastKeyAt = CACurrentMediaTime()
         if undoCorrection() { return }
         prevFix = nil
@@ -1019,23 +1035,74 @@ final class KeyboardView: UIView {
 
     private var emoji: EmojiPanel?
 
-    /// The emoji panel covers the keys (the suggestion bar and the translation line stay).
+    /// The emoji panel takes the place of the letter rows; the bottom row (space, return, the emoji key that
+    /// brings the letters back) and the suggestion bar stay.
     private func openEmoji() {
         guard emoji == nil else { return }
         let e = EmojiPanel(letters: lang == .ru ? "АБВ" : "ABC")
         e.onPick = { [weak self] s in self?.tick(); self?.proxy?.insertText(s); self?.lastWasSpace = false }
         e.onBackspace = { [weak self] in self?.tick(); self?.deleteBackward() }
         e.onLetters = { [weak self] in self?.closeEmoji() }
-        e.frame = CGRect(x: 0, y: Self.topHeight, width: bounds.width, height: bounds.height - Self.topHeight)
-        e.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        e.onSearch = { [weak self] in self?.startEmojiSearch() }
         addSubview(e)
         emoji = e
+        layoutEmoji()
         KLog.write("emoji: open")
+    }
+
+    private func layoutEmoji() {
+        guard let e = emoji else { return }
+        caps.dropLast().flatMap { $0 }.forEach { $0.isHidden = true }
+        let bottom = caps.last?.first?.frame.minY ?? bounds.height
+        e.frame = CGRect(x: 0, y: Self.topHeight, width: bounds.width, height: max(0, bottom - Self.topHeight - 2))
+    }
+
+    // emoji search: the letter keys type the query, the matches are over the suggestion bar
+    private var emojiQuery: String?
+    private var searchStrip: EmojiSearchStrip?
+    /// The emoji offered in the bar for the word being typed ("кот" → 🐱)
+    private var emojiOffer: String?
+
+    private func startEmojiSearch() {
+        closeEmoji()
+        emojiQuery = ""
+        let s = EmojiSearchStrip()
+        s.onPick = { [weak self] e in
+            self?.tick()
+            self?.proxy?.insertText(e)
+            EmojiPanel.remember(e)
+            KLog.write("emoji: search pick")
+        }
+        s.onClose = { [weak self] in self?.endEmojiSearch() }
+        addSubview(s)
+        searchStrip = s
+        s.frame = bar.frame
+        s.update("")
+        DispatchQueue.global(qos: .userInitiated).async { EmojiNames.load() }
+        KLog.write("emoji: search")
+    }
+
+    private func endEmojiSearch() {
+        emojiQuery = nil
+        searchStrip?.removeFromSuperview()
+        searchStrip = nil
+        scheduleRefresh()
+    }
+
+    /// A key while searching: true = it went to the query.
+    private func searchKey(_ s: String?) -> Bool {
+        guard var q = emojiQuery else { return false }
+        if let s { q += s } else if !q.isEmpty { q.removeLast() }
+        emojiQuery = q
+        searchStrip?.update(q)
+        if shift == .once { shift = .off; shiftIsAuto = false; refreshTitles() }
+        return true
     }
 
     private func closeEmoji() {
         emoji?.removeFromSuperview()
         emoji = nil
+        caps.flatMap { $0 }.forEach { $0.isHidden = false }
         scheduleRefresh()
     }
 
@@ -1329,6 +1396,11 @@ final class KeyboardView: UIView {
                     out = zip(out, habit).enumerated().sorted { ($0.element.1, -$0.offset) > ($1.element.1, -$1.offset) }.map { $0.element.0 }
                 }
                 self.precomputed = (word, fix, Array(fixes))
+                // the emoji with this name ("кот" → 🐱), in the right slot
+                self.emojiOffer = Layouts.emojiKey ? EmojiNames.best(for: word) : nil
+                if let e = self.emojiOffer {
+                    if out.count >= 3 { out[2] = e } else { out.append(e) }
+                }
                 self.lastShown = out
                 self.bar.show(out, typed: word)
                 KLog.write("suggest «\(word)» → \(out) \(ms)ms")
@@ -1451,6 +1523,18 @@ final class KeyboardView: UIView {
         }
         if let t = contactToken, let c = contactHits.first(where: { $0.name == s }) {
             openCard(c, token: t)
+            return
+        }
+        if let e = emojiOffer, s == e {
+            // the word stays, the emoji goes after it: "кот 🐱 "
+            emojiOffer = nil
+            proxy?.insertText((localWord.isEmpty ? "" : " ") + e + " ")
+            EmojiPanel.remember(e)
+            localWord = ""
+            justPicked = true
+            lastWasSpace = true
+            KLog.write("emoji: picked from the bar")
+            updateSuggestions()
             return
         }
         if let t = abbrevToken, (proxy?.documentContextBeforeInput ?? "").hasSuffix(t) {

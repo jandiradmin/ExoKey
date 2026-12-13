@@ -22,6 +22,7 @@ struct Key {
     var alts: [String] = []       // long press
     var width: CGFloat = 1        // in letter-key units; a row is `Layouts.grid` units wide
     var isDigit = false
+    var dark = false              // a sign on the number pad: drawn like ⇧ / ⌫, apart from the digits
 }
 
 enum Layouts {
@@ -75,14 +76,15 @@ enum Layouts {
 
     /// The number pad: big digit keys in the middle (as on a phone), the symbols used with numbers around them.
     /// Plain data, so the same pad can be reused by the Android keyboard. (A first version: the side keys are a guess.)
+    /// The number pad: digits on the left, signs on the right (darker keys). "5' 5/8"" without long presses.
     static let numbers: [[Key]] = {
-        func k(_ s: String, _ w: CGFloat, _ alts: [String] = []) -> Key { Key(kind: .char(s), alts: alts, width: w) }
-        let side: CGFloat = 1.2, mid: CGFloat = 1.5
+        func d(_ s: String, _ alts: [String] = []) -> Key { Key(kind: .char(s), alts: alts, width: 1.4) }
+        func g(_ s: String, _ alts: [String] = []) -> Key { Key(kind: .char(s), alts: alts, width: 1, dark: true) }
         return [
-            [k("+", side, ["±"]), k("1", mid, fractions["1"]!), k("2", mid), k("3", mid, fractions["3"]!), k("-", side, ["–", "—"])],
-            [k("*", side, ["×"]), k("4", mid), k("5", mid, fractions["5"]!), k("6", mid), k("/", side, ["÷"])],
-            [k("(", side, ["["]), k("7", mid, fractions["7"]!), k("8", mid), k("9", mid), k(")", side, ["]"])],
-            [k("=", side, ["≈", "≠"]), k(",", mid), k("0", mid), k(".", mid), Key(kind: .backspace, width: side)],
+            [d("1", fractions["1"]!), d("2"), d("3", fractions["3"]!), g("+", ["±"]), g("-", ["–", "—"]), g("'", ["′"])],
+            [d("4"), d("5", fractions["5"]!), d("6"), g("*", ["×"]), g("/", ["÷"]), g("\"", ["″"])],
+            [d("7", fractions["7"]!), d("8"), d("9"), g("(", ["[", "{"]), g(")", ["]", "}"]), g("=", ["≈", "≠"])],
+            [d(",", [";"]), d("0"), d(".", [":"]), g("%", ["‰", "$", "€", "₴"]), g("°"), Key(kind: .backspace, width: 1)],
         ]
     }()
 
@@ -97,9 +99,7 @@ enum Layouts {
         if globe { r.append(Key(kind: .globe, width: 1.1)) }
         if page == .letters, emojiKey { r.append(Key(kind: .emoji, width: 1.1)) }
         r.append(Key(kind: .space))
-        if page == .numbers {
-            r.append(Key(kind: .char("%"), alts: [":", "$", "€", "₴"], width: 1.2))
-        } else {
+        if page != .numbers {          // the pad has "." and the signs of its own
             r.append(Key(kind: .char("."), alts: ["?", ",", "!", "/", "'", "\"", "-", ":", ";"], width: 1.2))
         }
         r.append(Key(kind: .ret, width: 1.3))

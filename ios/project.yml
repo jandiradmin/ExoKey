@@ -10,6 +10,10 @@ settings:
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "0.1"
     CURRENT_PROJECT_VERSION: "1"
+packages:
+  ExoCalc:
+    url: https://github.com/jandiradmin/ExoCalc.git
+    branch: main
 targets:
   ExoKeyMobile:
     type: application
@@ -52,11 +56,15 @@ targets:
   ExoKeyKeyboard:
     type: app-extension
     platform: iOS
+    dependencies:
+      - package: ExoCalc
+        product: ExoCalcCore
     sources:
       - Keyboard
       - path: ../Sources/ExoKey/WordDictionary.swift
       - path: ../Sources/ExoKey/SentenceEnd.swift
       - path: ../Sources/ExoKey/Abbreviations.swift
+      - path: ../Sources/ExoKey/SmartCalc.swift
       - path: ../data/dict/ru.exd
         buildPhase: resources
       - path: ../data/dict/en.exd
@@ -74,6 +82,8 @@ targets:
       - path: Resources/en.ngr
         buildPhase: resources
       - path: Resources/emoji.txt
+        buildPhase: resources
+      - path: Resources/emoji-names.txt
         buildPhase: resources
     entitlements:
       path: Keyboard/Keyboard.entitlements
