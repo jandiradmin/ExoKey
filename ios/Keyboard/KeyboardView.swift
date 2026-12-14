@@ -1072,6 +1072,7 @@ final class KeyboardView: UIView {
             self?.proxy?.insertText(e)
             EmojiPanel.remember(e)
             KLog.write("emoji: search pick")
+            self?.endEmojiSearch()          // one emoji found and typed: back to the normal keyboard
         }
         s.onClose = { [weak self] in self?.endEmojiSearch() }
         addSubview(s)
