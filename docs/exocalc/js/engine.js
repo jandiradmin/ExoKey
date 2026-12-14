@@ -1202,6 +1202,12 @@ class Parser {
     const r = copy(a); r.num = a.num % bv; return r;
   }
   power(b, e) {
+    // "2^10 kg": the unit belongs to the whole power, (2^10) kg.
+    if (e.unit && !b.unit && !b.isPercent && !e.isPercent && b.kind === "plain" && e.kind === "plain") {
+      const r = Math.pow(b.num, e.num);
+      if (Number.isNaN(r)) throw new CalcError(tr("noReal"));
+      return V(r, e.unit);
+    }
     if (e.unit || e.isPercent) throw new CalcError(tr("powNum"));
     if (b.unit) {
       if (b.unit.dim === "length" && (e.num === 2 || e.num === 3)) {
