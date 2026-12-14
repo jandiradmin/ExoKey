@@ -61,7 +61,7 @@ enum Layouts {
             ]
         case .ru:
             return [
-                row("йцукенгшщзх", alts: ["е": ["ё"], "х": ["ъ"]]),
+                row("йцукенгшщзх", alts: ["е": ["ё"]]),
                 row("фывапролджэ"),
                 [Key(kind: .shift, width: edge)] + row("ячсмитьбю", alts: ["ь": ["ъ"]]) + [Key(kind: .backspace, width: edge)],
             ]
@@ -74,8 +74,6 @@ enum Layouts {
         [Key(kind: .char("_"), width: 1)] + row("\\|~<>'`") + [Key(kind: .char("…")), Key(kind: .backspace, width: 1)],
     ]
 
-    /// The number pad: big digit keys in the middle (as on a phone), the symbols used with numbers around them.
-    /// Plain data, so the same pad can be reused by the Android keyboard. (A first version: the side keys are a guess.)
     /// The number pad: digits on the left, signs on the right (darker keys). "5' 5/8"" without long presses.
     static let numbers: [[Key]] = {
         func d(_ s: String, _ alts: [String] = []) -> Key { Key(kind: .char(s), alts: alts, width: 1.4) }
@@ -87,6 +85,20 @@ enum Layouts {
             [d(",", [";"]), d("0"), d(".", [":"]), g("%", ["‰", "$", "€", "₴"]), g("°"), Key(kind: .backspace, width: 1)],
         ]
     }()
+
+    /// No sign twice on one page: a long-press variant that is a key of its own there is dropped, and one that is on
+    /// two keys stays on the lower one (the bottom row first: "!" on "." rather than on "1").
+    static func dedupe(_ rows: [[Key]]) -> [[Key]] {
+        let keys = Set(rows.joined().compactMap { k -> String? in if case .char(let s) = k.kind { return s }; return nil })
+        var seen = Set<String>()
+        var out = rows
+        for r in out.indices.reversed() {
+            for i in out[r].indices {
+                out[r][i].alts = out[r][i].alts.filter { !keys.contains($0) && seen.insert($0).inserted }
+            }
+        }
+        return out
+    }
 
     /// The emoji key on the letters page (a setting, on by default).
     static var emojiKey: Bool { KLog.defaults.object(forKey: "emojiKey") as? Bool ?? true }

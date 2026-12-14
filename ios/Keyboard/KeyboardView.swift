@@ -234,6 +234,7 @@ final class KeyboardView: UIView {
         case .numbers: rows = Layouts.numbers          // the pad has its own digits: no digits row on top
         }
         rows.append(Layouts.bottom(page, globe: showGlobe))
+        rows = Layouts.dedupe(rows)
         caps = rows.enumerated().map { r, row in row.map { KeyCap(key: $0, row: r) } }
         for cap in caps.flatMap({ $0 }) {
             addSubview(cap)
