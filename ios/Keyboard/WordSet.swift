@@ -41,7 +41,7 @@ final class WordSet {
 
     private static let sets: [KeyboardLang: WordSet] = {
         var r: [KeyboardLang: WordSet] = [:]
-        for l in [KeyboardLang.ru, .en] {
+        for l in KeyboardLang.allCases {
             if let u = Bundle.main.url(forResource: l.rawValue, withExtension: "unv"), let s = WordSet(url: u) { r[l] = s }
         }
         return r
@@ -52,7 +52,7 @@ final class WordSet {
     /// First names and place names (lower case, all forms: "даша", "дашу"), never "fixed" into other words.
     private static let nameSets: [KeyboardLang: WordSet] = {
         var r: [KeyboardLang: WordSet] = [:]
-        for l in [KeyboardLang.ru, .en] {
+        for l in KeyboardLang.allCases {
             if let u = Bundle.main.url(forResource: l.rawValue, withExtension: "nam"), let s = WordSet(url: u) { r[l] = s }
         }
         return r

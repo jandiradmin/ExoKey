@@ -56,10 +56,8 @@ final class NGramBase {
         return r
     }()
 
-    /// The language of the sentence: Cyrillic letters → ru, else en.
-    static func lang(of words: [String]) -> KeyboardLang {
-        words.last.map { $0.unicodeScalars.contains { (0x400...0x4FF).contains($0.value) } } == true ? .ru : .en
-    }
+    /// The language of the sentence: by the letters of its last word.
+    static func lang(of words: [String]) -> KeyboardLang { KeyboardLang.of(words.last ?? "") }
 
     /// Next words after the sentence so far: the last two words first, then the last one.
     static func predict(after words: [String], lang: KeyboardLang? = nil) -> [String] {

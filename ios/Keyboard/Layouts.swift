@@ -1,10 +1,39 @@
 import UIKit
 
 enum KeyboardLang: String, CaseIterable {
-    case en, ru
-    var title: String { self == .en ? "English" : "Русский" }
-    var locale: String { self == .en ? "en-US" : "ru-RU" }
-    var next: KeyboardLang { self == .en ? .ru : .en }
+    case en, ru, uk
+    var title: String { switch self { case .en: return "English"; case .ru: return "Русский"; case .uk: return "Українська" } }
+    var locale: String { switch self { case .en: return "en-US"; case .ru: return "ru-RU"; case .uk: return "uk-UA" } }
+    /// The language for the dictionaries and text rules
+    var dict: Lang { Lang(rawValue: rawValue)! }
+    /// The key that brings the letters back
+    var abc: String { self == .en ? "ABC" : "АБВ" }
+    var isCyrillic: Bool { self != .en }
+
+    /// The languages switched on in the settings (at least one), in the order the space swipe goes through them.
+    static var enabled: [KeyboardLang] {
+        let on = KLog.defaults.stringArray(forKey: "langs") ?? ["ru", "en"]
+        let l = [KeyboardLang.ru, .uk, .en].filter { on.contains($0.rawValue) }
+        return l.isEmpty ? [.ru, .en] : l
+    }
+    var next: KeyboardLang {
+        let e = Self.enabled
+        guard let i = e.firstIndex(of: self) else { return e[0] }
+        return e[(i + 1) % e.count]
+    }
+    /// The keyboard's language now (set by the keyboard), for words whose letters fit both Cyrillic languages.
+    static var current: KeyboardLang = .ru
+
+    /// The language of a word by its letters: Latin → en; "і ї є ґ" → uk, "ы э ъ ё" → ru; other Cyrillic words
+    /// go with the keyboard's Cyrillic language (or the first one switched on).
+    static func of(_ w: String) -> KeyboardLang {
+        let s = w.lowercased()
+        guard s.unicodeScalars.contains(where: { (0x400...0x4FF).contains($0.value) }) else { return .en }
+        if s.contains(where: { "іїєґ".contains($0) }) { return .uk }
+        if s.contains(where: { "ыэъё".contains($0) }) { return .ru }
+        if current.isCyrillic { return current }
+        return enabled.first(where: \.isCyrillic) ?? .ru
+    }
 }
 
 enum KeyKind: Equatable {
@@ -64,6 +93,13 @@ enum Layouts {
                 row("йцукенгшщзх", alts: ["е": ["ё"]]),
                 row("фывапролджэ"),
                 [Key(kind: .shift, width: edge)] + row("ячсмитьбю", alts: ["ь": ["ъ"]]) + [Key(kind: .backspace, width: edge)],
+            ]
+        case .uk:
+            // the Ukrainian layout (12 keys in the top row, as on Apple's); the apostrophe of "м'ясо" on "ь"
+            return [
+                row("йцукенгшщзхї", alts: ["г": ["ґ"]]),
+                row("фівапролджє"),
+                [Key(kind: .shift, width: edge)] + row("ячсмитьбю", alts: ["ь": ["'"]]) + [Key(kind: .backspace, width: edge)],
             ]
         }
     }

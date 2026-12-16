@@ -120,8 +120,13 @@ final class KeyboardView: UIView {
     weak var controller: UIInputViewController?
     private var proxy: UITextDocumentProxy? { controller?.textDocumentProxy }
 
-    var lang: KeyboardLang = KeyboardLang(rawValue: UserDefaults.standard.string(forKey: "lang") ?? "") ?? .ru {
-        didSet { UserDefaults.standard.set(lang.rawValue, forKey: "lang"); controller?.primaryLanguage = lang.locale; rebuild() }
+    var lang: KeyboardLang = {
+        let saved = KeyboardLang(rawValue: UserDefaults.standard.string(forKey: "lang") ?? "")
+        let l = saved.flatMap { KeyboardLang.enabled.contains($0) ? $0 : nil } ?? KeyboardLang.enabled[0]
+        KeyboardLang.current = l
+        return l
+    }() {
+        didSet { KeyboardLang.current = lang; UserDefaults.standard.set(lang.rawValue, forKey: "lang"); controller?.primaryLanguage = lang.locale; rebuild() }
     }
     var showGlobe = false { didSet { if showGlobe != oldValue { rebuild() } } }
     private var page = KeyboardPage.letters
@@ -257,7 +262,7 @@ final class KeyboardView: UIView {
             case .shift: cap.setIcon(shift == .locked ? "capslock.fill" : shift == .once ? "shift.fill" : "shift")
             case .backspace: cap.setIcon("delete.left")
             case .symbols: cap.setTitle("#+=", size: 16)
-            case .letters: cap.setTitle(lang == .ru ? "АБВ" : "ABC", size: 16)
+            case .letters: cap.setTitle(lang.abc, size: 16)
             case .numbers: cap.setTitle("123", size: 16)
             case .emoji: cap.setIcon("face.smiling")
             case .globe: cap.setIcon("globe")
@@ -857,7 +862,7 @@ final class KeyboardView: UIView {
     private func knownWord(_ w: String) -> Bool {
         let l = w.lowercased()
         if keepAsTyped.contains(l) || People.shared.isName(l) { return true }
-        let lang: KeyboardLang = l.unicodeScalars.contains { (0x400...0x4FF).contains($0.value) } ? .ru : .en
+        let lang = KeyboardLang.of(l)
         let s = Suggester.main, k = s.norm(l, lang)
         return s.isReal(k, lang) || s.isName(k, lang)
     }
@@ -1004,6 +1009,8 @@ final class KeyboardView: UIView {
             self.rebuild()          // the emoji key may have been switched
             // the translation line may have been switched: the keyboard height and the rows change
             Self.translateOn = KLog.defaults.bool(forKey: "translate")
+            // a language switched off: go to one that is on
+            if !KeyboardLang.enabled.contains(self.lang) { self.lang = KeyboardLang.enabled[0] }
             self.controller?.view.setNeedsLayout()
             self.setNeedsLayout()
             self.translated = nil
@@ -1040,7 +1047,7 @@ final class KeyboardView: UIView {
     /// brings the letters back) and the suggestion bar stay.
     private func openEmoji() {
         guard emoji == nil else { return }
-        let e = EmojiPanel(letters: lang == .ru ? "АБВ" : "ABC")
+        let e = EmojiPanel(letters: lang.abc)
         e.onPick = { [weak self] s in self?.tick(); self?.proxy?.insertText(s); self?.lastWasSpace = false }
         e.onBackspace = { [weak self] in self?.tick(); self?.deleteBackward() }
         e.onLetters = { [weak self] in self?.closeEmoji() }
@@ -1490,7 +1497,7 @@ final class KeyboardView: UIView {
         let b = Self.word(ctx), a = String(after.prefix(while: isW))
         let whole = b + a
         guard whole.count >= 3, !People.shared.isName(whole) else { return false }
-        let wl: KeyboardLang = whole.unicodeScalars.contains { $0.isASCII } ? .en : .ru
+        let wl = KeyboardLang.of(whole)
         let main = Suggester.main
         let key = main.norm(whole, wl)
         guard main.freq(key, wl) == 0 else { return false }
@@ -1863,6 +1870,17 @@ final class SettingsPanel: UIView {
         test.contentHorizontalAlignment = .leading
         test.addAction(UIAction { [weak self] _ in self?.onTapTest?() }, for: .touchUpInside)
 
+        // languages: the space swipe goes through the ones switched on (at least one stays)
+        let lTitle = label("Языки клавиатуры")
+        var langRows: [UIView] = []
+        for l in [KeyboardLang.ru, .uk, .en] {
+            langRows.append(row(l.title, on: KeyboardLang.enabled.contains(l)) { on in
+                var s = Set(KeyboardLang.enabled.map(\.rawValue))
+                if on { s.insert(l.rawValue) } else { s.remove(l.rawValue) }
+                if s.isEmpty { s.insert(l.rawValue) }
+                d.set(Array(s), forKey: "langs")
+            })
+        }
         let emojiKey = row("Кнопка эмодзи", on: Layouts.emojiKey) { d.set($0, forKey: "emojiKey") }
         let translate = row("Перевод RU ↔ EN над подсказками", on: KLog.defaults.bool(forKey: "translate")) { d.set($0, forKey: "translate") }
         let tNote = label("Пишете по-русски — строка показывает английский, и наоборот. Нажатие на строку заменяет абзац переводом. Языки скачиваются в приложении ExoKey.")
@@ -1889,7 +1907,7 @@ final class SettingsPanel: UIView {
             more.setTitle(show ? "Для отладки ▾" : "Для отладки ▸", for: .normal)
         }, for: .touchUpInside)
 
-        let stack = UIStackView(arrangedSubviews: [gTitle, seg, auto, emojiKey, translate, tNote, people, calc, vib, strength, shortTap, note, prev, more] + debugItems + [save])
+        let stack = UIStackView(arrangedSubviews: [lTitle] + langRows + [gTitle, seg, auto, emojiKey, translate, tNote, people, calc, vib, strength, shortTap, note, prev, more] + debugItems + [save])
         stack.setCustomSpacing(16, after: debugItems.last!)
         stack.axis = .vertical
         stack.spacing = 4

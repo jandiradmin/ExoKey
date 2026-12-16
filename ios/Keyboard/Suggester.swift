@@ -13,12 +13,12 @@ final class Suggester {
     private func dict(_ l: KeyboardLang) -> WordDictionary? {
         if let d = dicts[l] { return d }
         guard let url = Bundle.main.url(forResource: l.rawValue, withExtension: "exd"),
-              let d = WordDictionary(url: url, lang: l == .ru ? .ru : .en) else { return nil }
+              let d = WordDictionary(url: url, lang: l.dict) else { return nil }
         dicts[l] = d
         return d
     }
 
-    func norm(_ s: String, _ l: KeyboardLang) -> String { TextNorm.normalize(s, l == .ru ? .ru : .en) }
+    func norm(_ s: String, _ l: KeyboardLang) -> String { TextNorm.normalize(s, l.dict) }
     func freq(_ w: String, _ l: KeyboardLang) -> Int { dict(l)?.freq(w) ?? 0 }
 
     /// The unverified list (forms the spelling dictionary doesn't confirm) also has real words ("пробую"):
@@ -191,6 +191,7 @@ final class Suggester {
 
     private static let alphabet: [KeyboardLang: [Character]] = [
         .ru: Array("абвгдежзийклмнопрстуфхцчшщъыьэюя"), .en: Array("abcdefghijklmnopqrstuvwxyz'"),
+        .uk: Array("абвгґдеєжзиіїйклмнопрстуфхцчшщьюя'"),
     ]
 
     /// All strings one typing slip away from `w`, with how likely that slip is.

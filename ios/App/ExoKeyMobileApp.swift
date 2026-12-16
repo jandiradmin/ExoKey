@@ -60,6 +60,7 @@ struct ContentView: View {
                 } footer: {
                     Text("Одно на строку: «те = т.е. | то есть». Пока набираете «те», варианты стоят в строке подсказок — нажмите нужный. Можно два слова: «и тд = и так далее». Клавиатура видит изменения, когда открывается заново.")
                 }
+                LanguagesSection()
                 TranslationSection()
                 Section("Проверка") {
                     TextField("Печатайте здесь", text: $text, axis: .vertical)
@@ -125,11 +126,11 @@ struct TranslationSection: View {
 
     var body: some View {
         Section {
-            Toggle("Перевод RU ↔ EN над подсказками", isOn: $on)
+            Toggle("Перевод над подсказками", isOn: $on)
                 .onChange(of: on) { _, v in Shared.defaults.set(v, forKey: "translate") }
             if #available(iOS 26.0, *) {
-                Button("Скачать языки (русский и английский)") { start() }
-                    .modifier(Download(config: config as? TranslationSession.Configuration, status: $status))
+                Button("Скачать языки для перевода") { start() }
+                    .modifier(Download(config: config as? TranslationSession.Configuration, status: $status, next: { start() }))
             } else {
                 Text("Нужна iOS 26 или новее").foregroundStyle(.secondary)
             }
@@ -137,25 +138,46 @@ struct TranslationSection: View {
         } header: {
             Text("Перевод")
         } footer: {
-            Text("Пишете по-русски — над подсказками появляется английский, пишете по-английски — русский. Нажатие на строку заменяет абзац переводом. Переводит iPhone сам, текст никуда не отправляется.")
+            Text("Пишете по-русски или по-украински — над подсказками появляется английский, пишете по-английски — первый включённый кириллический язык. Нажатие на строку заменяет абзац переводом. Переводит iPhone сам, текст никуда не отправляется.")
         }
         .onAppear { check() }
     }
 
+    /// The Cyrillic languages switched on for the keyboard: each is translated to and from English.
+    private var cyrillic: [String] {
+        let on = Shared.defaults.stringArray(forKey: "langs") ?? ["ru", "en"]
+        let c = ["ru", "uk"].filter { on.contains($0) }
+        return c.isEmpty ? ["ru"] : c
+    }
+
+    /// Downloads the next pair that is not on the iPhone yet (each pair asks once; then the next one comes).
     private func start() {
         guard #available(iOS 26.0, *) else { return }
-        status = "Скачивание…"
-        // a new configuration each time: the download sheet comes again if it was closed
-        config = TranslationSession.Configuration(source: Locale.Language(identifier: "ru"), target: Locale.Language(identifier: "en"))
+        Task {
+            let a = LanguageAvailability()
+            for l in cyrillic {
+                let st = await a.status(from: Locale.Language(identifier: l), to: Locale.Language(identifier: "en"))
+                if st == .supported {
+                    status = "Скачивание (\(l == "uk" ? "украинский" : "русский") ↔ английский)…"
+                    // a new configuration each time: the download sheet comes again if it was closed
+                    config = TranslationSession.Configuration(source: Locale.Language(identifier: l), target: Locale.Language(identifier: "en"))
+                    return
+                }
+            }
+            check()
+        }
     }
 
     private func check() {
         guard #available(iOS 26.0, *) else { return }
         Task {
             let a = LanguageAvailability()
-            let ru = await a.status(from: Locale.Language(identifier: "ru"), to: Locale.Language(identifier: "en"))
-            let en = await a.status(from: Locale.Language(identifier: "en"), to: Locale.Language(identifier: "ru"))
-            status = ru == .installed && en == .installed ? "Языки скачаны" : ru == .unsupported ? "Перевод недоступен на этом iPhone" : "Языки ещё не скачаны"
+            var missing: [String] = [], unsupported = false
+            for l in cyrillic {
+                let st = await a.status(from: Locale.Language(identifier: l), to: Locale.Language(identifier: "en"))
+                if st == .unsupported { unsupported = true } else if st != .installed { missing.append(l == "uk" ? "украинский" : "русский") }
+            }
+            status = unsupported ? "Перевод недоступен на этом iPhone" : missing.isEmpty ? "Языки скачаны" : "Не скачаны: " + missing.joined(separator: ", ")
         }
     }
 }
@@ -164,14 +186,37 @@ struct TranslationSection: View {
 private struct Download: ViewModifier {
     let config: TranslationSession.Configuration?
     @Binding var status: String
+    let next: () -> Void
     func body(content: Content) -> some View {
         content.translationTask(config) { session in
             do {
                 try await session.prepareTranslation()
-                status = "Языки скачаны"
+                status = "Скачано"
+                next()          // the other language, if it is switched on and not on the iPhone yet
             } catch {
                 status = "Не скачалось: \(error.localizedDescription)"
             }
+        }
+    }
+}
+
+/// The keyboard's languages: the space swipe goes through the ones switched on.
+struct LanguagesSection: View {
+    @State private var on = Set(Shared.defaults.stringArray(forKey: "langs") ?? ["ru", "en"])
+    private let all = [("ru", "Русский"), ("uk", "Українська"), ("en", "English")]
+
+    var body: some View {
+        Section {
+            ForEach(all, id: \.0) { code, title in
+                Toggle(title, isOn: Binding(get: { on.contains(code) }, set: { v in
+                    if v { on.insert(code) } else if on.count > 1 { on.remove(code) }
+                    Shared.defaults.set(Array(on), forKey: "langs")
+                }))
+            }
+        } header: {
+            Text("Языки клавиатуры")
+        } footer: {
+            Text("Свайп по пробелу переключает включённые языки. Хотя бы один остаётся включённым. Клавиатура видит изменения, когда открывается заново.")
         }
     }
 }

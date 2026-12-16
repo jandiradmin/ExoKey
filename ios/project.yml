@@ -69,6 +69,12 @@ targets:
         buildPhase: resources
       - path: ../data/dict/en.exd
         buildPhase: resources
+      - path: ../data/dict/uk.exd
+        buildPhase: resources
+      - path: Resources/uk.unv
+        buildPhase: resources
+      - path: Resources/uk.nam
+        buildPhase: resources
       - path: Resources/ru.unv
         buildPhase: resources
       - path: Resources/en.unv
