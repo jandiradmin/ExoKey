@@ -25,7 +25,7 @@
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSContactsUsageDescription</key>
-	<string>ExoKey inserts a contact when you type @name. Contacts stay on this Mac.</string>
+	<string>ExoKey suggests names from your contacts while you type and inserts a contact when you type @name. Contacts stay on this Mac.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>

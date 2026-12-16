@@ -93,7 +93,7 @@ enum L {
         "clip.min": ("мин", "хв", "min"),
         "clip.hour": ("ч", "год", "h"),
         "clip.day": ("дн", "дн", "d"),
-        "set.contacts": ("Контакты: @имя — вставить контакт", "Контакти: @ім'я — вставити контакт", "Contacts: @name inserts a contact"),
+        "set.contacts": ("Контакты: подсказка имён, @имя — вставить контакт", "Контакти: підказка імен, @ім'я — вставити контакт", "Contacts: name suggestions, @name inserts a contact"),
         "contacts.f.name": ("Имя", "Ім'я", "Name"),
         "contacts.f.phone": ("Телефон", "Телефон", "Phone"),
         "contacts.f.email": ("Почта", "Пошта", "Email"),

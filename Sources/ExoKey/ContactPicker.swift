@@ -19,6 +19,10 @@ final class ContactPicker: NSObject {
 
     private let store = CNContactStore()
     private var entries: [Entry] = []
+    /// Single words of contact names (first, last, middle, nickname): normalized → (as written, how many contacts).
+    /// Read by the ghost-text autocomplete, possibly off the main thread.
+    private var nameIndex: [String: (word: String, n: Int)] = [:]
+    private let namesLock = NSLock()
     private var loaded = false
     private var loading = false
     private var rows: [Row] = []
@@ -75,6 +79,7 @@ final class ContactPicker: NSObject {
         loading = true
         DispatchQueue.global(qos: .userInitiated).async {
             var out: [Entry] = []
+            var words: [String: (word: String, n: Int)] = [:]
             let keys: [CNKeyDescriptor] = [
                 CNContactFormatter.descriptorForRequiredKeys(for: .fullName),
                 CNContactNicknameKey as CNKeyDescriptor, CNContactOrganizationNameKey as CNKeyDescriptor,
@@ -88,6 +93,13 @@ final class ContactPicker: NSObject {
                     let full = CNContactFormatter.string(from: c, style: .fullName) ?? ""
                     let name = full.isEmpty ? c.organizationName : full
                     guard !name.isEmpty else { return }
+                    for part in [c.givenName, c.familyName, c.middleName, c.nickname] {
+                        for w in part.split(whereSeparator: { $0 == " " || $0 == "," || $0 == "." || $0 == "(" || $0 == ")" })
+                        where w.count >= 2 && w.allSatisfy({ $0.isLetter || $0 == "-" || $0 == "'" || $0 == "’" }) {
+                            let k = Self.wordKey(String(w))
+                            words[k] = (words[k]?.word ?? String(w), (words[k]?.n ?? 0) + 1)
+                        }
+                    }
                     let tokens = [c.givenName, c.familyName, c.middleName, c.nickname, c.organizationName, full]
                         .map(Self.norm).filter { !$0.isEmpty }
                     let phones = c.phoneNumbers.map { lv -> (String, String) in
@@ -104,6 +116,7 @@ final class ContactPicker: NSObject {
             } catch {
                 Log.write("contacts load error: \(error.localizedDescription)")
             }
+            self.namesLock.lock(); self.nameIndex = words; self.namesLock.unlock()
             DispatchQueue.main.async {
                 self.entries = out
                 self.loaded = true
@@ -112,6 +125,27 @@ final class ContactPicker: NSObject {
                 if !self.lastQueries.isEmpty, self.deleteCount > 0 { self.update(queries: self.lastQueries, typed: self.deleteCount - 1) }
             }
         }
+    }
+
+    // MARK: names for the ghost-text autocomplete
+
+    static func wordKey(_ s: String) -> String {
+        norm(s).replacingOccurrences(of: "’", with: "'").replacingOccurrences(of: "ʼ", with: "'")
+    }
+
+    /// A word of some contact's name ("Оханов", "Даша"), `key` as made by `wordKey`.
+    func isNameWord(_ key: String) -> Bool {
+        namesLock.lock(); defer { namesLock.unlock() }
+        return nameIndex[key] != nil
+    }
+
+    /// Contact name words that start with `prefix` (longer than it), as written in the contacts,
+    /// with how many contacts have each.
+    func nameWords(startingWith prefix: String) -> [(word: String, n: Int)] {
+        let p = Self.wordKey(prefix)
+        guard !p.isEmpty else { return [] }
+        namesLock.lock(); defer { namesLock.unlock() }
+        return nameIndex.filter { $0.key.count > p.count && $0.key.hasPrefix(p) }.map { $0.value }
     }
 
     private static func norm(_ s: String) -> String {
