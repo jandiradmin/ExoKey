@@ -8,7 +8,7 @@ Messages are stored as 'new'; only 'approved' ones are shown on the site. Admin:
 
 Env: FEEDBACK_DB, FEEDBACK_KEY (HMAC secret), FEEDBACK_ADMIN_PASSWORD, FEEDBACK_PORT, FEEDBACK_ORIGIN.
 """
-import base64, hashlib, hmac, html, json, os, secrets, sqlite3, threading, time
+import base64, hashlib, hmac, html, ipaddress, json, os, secrets, sqlite3, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
@@ -23,8 +23,10 @@ KINDS = ("bug", "idea", "other")
 MAX_NUMBER = 60000          # PoW difficulty: ~1–3 s in a browser
 CHALLENGE_TTL = 20 * 60     # seconds
 RATE = (5, 600)             # at most 5 messages per IP per 10 minutes
+AUTH_FAILS = (10, 900)      # 10 wrong admin passwords from one IP → locked out for 15 minutes
 
 lock = threading.Lock()
+auth_fails = {}             # ip → (count, first failure time); in memory, reset on restart
 db = sqlite3.connect(DB, check_same_thread=False)
 db.executescript("""
 CREATE TABLE IF NOT EXISTS messages(
@@ -69,6 +71,19 @@ def check_pow(p) -> bool:
     return True
 
 
+def client_key(ip: str) -> str:
+    """IPv6 users usually own a whole /64: count it as one address, or the rate limit is easy to dodge."""
+    try:
+        a = ipaddress.ip_address(ip)
+    except ValueError:
+        return ip
+    if a.version == 6:
+        if a.ipv4_mapped:
+            return str(a.ipv4_mapped)
+        return str(ipaddress.ip_network(f"{a}/64", strict=False).network_address)
+    return str(a)
+
+
 def clean(v, limit):
     return " ".join(str(v or "").split())[:limit] if limit <= 200 else str(v or "").strip()[:limit]
 
@@ -80,7 +95,7 @@ class H(BaseHTTPRequestHandler):
         pass
 
     def ip(self):
-        return self.headers.get("X-Real-IP") or self.client_address[0]
+        return client_key(self.headers.get("X-Real-IP") or self.client_address[0])
 
     def send(self, code, body, ctype="application/json; charset=utf-8", extra=None):
         data = body if isinstance(body, bytes) else (json.dumps(body, ensure_ascii=False) if not isinstance(body, str) else body).encode()
@@ -95,25 +110,53 @@ class H(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def body(self, limit=20000):
-        n = int(self.headers.get("Content-Length") or 0)
-        if n > limit:
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            return None
+        if not 0 <= n <= limit:
             return None
         try:
             return json.loads(self.rfile.read(n) or b"{}")
         except ValueError:
             return None
 
+    def locked_out(self):
+        ip, now = self.ip(), time.time()
+        with lock:
+            n, since = auth_fails.get(ip, (0, now))
+            if now - since > AUTH_FAILS[1]:
+                auth_fails.pop(ip, None)
+                return False
+            return n >= AUTH_FAILS[0]
+
     def is_admin(self):
+        """None = locked out (too many wrong passwords), False = no/wrong password, True = ok."""
+        if self.locked_out():
+            return None
         a = self.headers.get("Authorization", "")
         if not a.startswith("Basic "):
-            return False
+            return False  # the browser's first request without a password is not a failed try
         try:
             user, _, pw = base64.b64decode(a[6:]).decode().partition(":")
         except Exception:
-            return False
-        return user == "yan" and hmac.compare_digest(pw.encode(), ADMIN_PW.encode())
+            user, pw = "", ""
+        ok = hmac.compare_digest(user.encode(), b"yan") & hmac.compare_digest(pw.encode(), ADMIN_PW.encode())
+        ip, now = self.ip(), time.time()
+        with lock:
+            if ok:
+                auth_fails.pop(ip, None)
+            else:
+                n, since = auth_fails.get(ip, (0, now))
+                auth_fails[ip] = (n + 1, since)
+                if len(auth_fails) > 10000:  # many IPs: drop the stale ones
+                    for k in [k for k, (_, t) in auth_fails.items() if now - t > AUTH_FAILS[1]]:
+                        del auth_fails[k]
+        return ok
 
-    def ask_auth(self):
+    def ask_auth(self, ok=False):
+        if ok is None:
+            return self.send(429, {"error": "too many attempts"}, extra={"Retry-After": str(AUTH_FAILS[1])})
         self.send(401, "auth required", "text/plain; charset=utf-8", {"WWW-Authenticate": 'Basic realm="feedback"'})
 
     # ---- routes ----
@@ -134,7 +177,8 @@ class H(BaseHTTPRequestHandler):
             keys = ("id", "created", "product", "kind", "name", "text", "reply")
             return self.send(200, [dict(zip(keys, r)) for r in rows])
         if u.path == "/api/feedback/admin":
-            return self.admin_page() if self.is_admin() else self.ask_auth()
+            ok = self.is_admin()
+            return self.admin_page() if ok else self.ask_auth(ok)
         self.send(404, {"error": "not found"})
 
     def do_POST(self):
@@ -142,8 +186,9 @@ class H(BaseHTTPRequestHandler):
         if u.path == "/api/feedback/submit":
             return self.submit()
         if u.path == "/api/feedback/admin/act":
-            if not self.is_admin():
-                return self.ask_auth()
+            ok = self.is_admin()
+            if not ok:
+                return self.ask_auth(ok)
             # CSRF: only same-origin fetch() with a JSON body
             if self.headers.get("Origin") != ORIGIN or "application/json" not in (self.headers.get("Content-Type") or ""):
                 return self.send(403, {"error": "origin"})
