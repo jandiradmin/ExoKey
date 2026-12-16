@@ -1,5 +1,6 @@
 import AppKit
 import CryptoKit
+import Security
 
 /// Checks GitHub releases for a newer version and installs it in one click:
 /// download → SHA-256 check → signature check → replace the app → relaunch.
@@ -49,7 +50,8 @@ final class Updater: ObservableObject {
         URLSession.shared.dataTask(with: req) { data, _, error in
             let list = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [[String: Any]] } ?? []
             var found: Release?
-            for r in list where (r["draft"] as? Bool) != true {
+            // drafts and pre-releases are not offered as updates
+            for r in list where (r["draft"] as? Bool) != true && (r["prerelease"] as? Bool) != true {
                 guard let tag = r["tag_name"] as? String,
                       let page = (r["html_url"] as? String).flatMap(URL.init(string:)) else { continue }
                 let assets = r["assets"] as? [[String: Any]] ?? []
@@ -87,13 +89,12 @@ final class Updater: ObservableObject {
         Log.write("update: downloading \(r.version)")
         URLSession.shared.downloadTask(with: r.zip) { tmp, _, _ in
             guard let tmp = tmp, let zipData = try? Data(contentsOf: tmp) else { return self.fail("download") }
-            // checksum published next to the archive
-            if let shaURL = r.sha {
-                guard let shaText = try? String(contentsOf: shaURL, encoding: .utf8),
-                      let expected = shaText.split(separator: " ").first.map(String.init) else { return self.fail("sha") }
-                let actual = SHA256.hash(data: zipData).map { String(format: "%02x", $0) }.joined()
-                guard actual.lowercased() == expected.lowercased() else { return self.fail("sha mismatch") }
-            }
+            // checksum published next to the archive (scripts/release.sh always uploads it): required
+            guard let shaURL = r.sha, let shaText = try? String(contentsOf: shaURL, encoding: .utf8),
+                  let expected = shaText.split(whereSeparator: { $0 == " " || $0 == "\n" }).first.map(String.init)
+            else { return self.fail("sha") }
+            let actual = SHA256.hash(data: zipData).map { String(format: "%02x", $0) }.joined()
+            guard actual.lowercased() == expected.lowercased() else { return self.fail("sha mismatch") }
             let fm = FileManager.default
             let work = fm.temporaryDirectory.appendingPathComponent("exokey-update-\(UUID().uuidString)")
             try? fm.createDirectory(at: work, withIntermediateDirectories: true)
@@ -103,22 +104,43 @@ final class Updater: ObservableObject {
             let newApp = work.appendingPathComponent("ExoKey.app")
             guard Bundle(url: newApp)?.bundleIdentifier == Bundle.main.bundleIdentifier,
                   Self.run("/usr/bin/codesign", ["--verify", "--deep", newApp.path]) == 0 else { return self.fail("signature") }
+            // a valid signature is not enough (an ad-hoc one is valid too): it must be the same certificate
+            // as the running app's ("ExoKey Dev")
+            if let mine = Self.signingCertificate(Bundle.main.bundleURL) {
+                guard Self.signingCertificate(newApp) == mine else { return self.fail("signature: another certificate") }
+            }
             DispatchQueue.main.async { self.replace(with: newApp) }
         }.resume()
     }
 
+    /// The leaf certificate the app at `url` is signed with (nil: unsigned or ad-hoc).
+    static func signingCertificate(_ url: URL) -> Data? {
+        var code: SecStaticCode?
+        guard SecStaticCodeCreateWithPath(url as CFURL, [], &code) == errSecSuccess, let c = code else { return nil }
+        var info: CFDictionary?
+        guard SecCodeCopySigningInformation(c, SecCSFlags(rawValue: kSecCSSigningInformation), &info) == errSecSuccess,
+              let dict = info as? [String: Any],
+              let certs = dict[kSecCodeInfoCertificates as String] as? [SecCertificate], let leaf = certs.first else { return nil }
+        return SecCertificateCopyData(leaf) as Data
+    }
+
     /// A tiny script waits for this process to quit, swaps the app and starts the new one.
+    /// If the new app can't be moved in, the old one is put back (never left without an app).
     private func replace(with newApp: URL) {
-        let target = Bundle.main.bundleURL.path
         let script = """
-        while kill -0 \(ProcessInfo.processInfo.processIdentifier) 2>/dev/null; do sleep 0.2; done
-        rm -rf "\(target).old" && mv "\(target)" "\(target).old" && mv "\(newApp.path)" "\(target)" && rm -rf "\(target).old"
-        xattr -dr com.apple.quarantine "\(target)" 2>/dev/null
-        open "\(target)"
+        while kill -0 "$1" 2>/dev/null; do sleep 0.2; done
+        rm -rf "$2.old"
+        if mv "$2" "$2.old"; then
+          if mv "$3" "$2"; then rm -rf "$2.old"; else mv "$2.old" "$2"; fi
+        fi
+        xattr -dr com.apple.quarantine "$2" 2>/dev/null
+        open "$2"
         """
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/bin/sh")
-        p.arguments = ["-c", script]
+        // paths as arguments, not pasted into the script (quotes or $ in a path can't break it)
+        p.arguments = ["-c", script, "exokey-update", String(ProcessInfo.processInfo.processIdentifier),
+                       Bundle.main.bundleURL.path, newApp.path]
         do { try p.run() } catch { fail("relaunch"); return }
         Log.write("update: installing, relaunching")
         NSApp.terminate(nil)

@@ -4,7 +4,13 @@ import Carbon
 
 final class SpellFix {
     static let shared = SpellFix()
-    private var indexes: [Lang: SpellIndex] = [:]
+    /// Written when an index is built, read on the main thread and on the spell queue: always under `indexLock`.
+    private var _indexes: [Lang: SpellIndex] = [:]
+    private let indexLock = NSLock()
+    private var indexes: [Lang: SpellIndex] {
+        indexLock.lock(); defer { indexLock.unlock() }
+        return _indexes
+    }
     private let queue = DispatchQueue(label: "exokey.spell", qos: .userInitiated)
     private var loading = false
 
@@ -60,7 +66,9 @@ final class SpellFix {
                 guard let d = dicts[l] else { continue }
                 let ix = SpellIndex(lang: l)
                 ix.build(d)
-                DispatchQueue.main.async { self.indexes[l] = ix }
+                self.indexLock.lock()
+                self._indexes[l] = ix
+                self.indexLock.unlock()
             }
         }
     }

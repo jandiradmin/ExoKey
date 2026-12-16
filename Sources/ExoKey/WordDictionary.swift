@@ -37,6 +37,8 @@ enum TextNorm {
 }
 
 /// Memory-mapped, front-coded sorted word list with cumulative frequencies.
+/// Read-only after init and safe to use from several threads (typing on main, the spell checker on its queue):
+/// every lookup keeps its scratch buffer on its own stack.
 final class WordDictionary {
     let lang: Lang
     private let base: UnsafeRawPointer
@@ -47,7 +49,6 @@ final class WordDictionary {
     private let offsetsPos: Int
     private let cumPos: Int
     private let dataPos: Int
-    private var buf = [UInt8](repeating: 0, count: 256)
 
     init?(url: URL, lang: Lang) {
         self.lang = lang
@@ -107,6 +108,7 @@ final class WordDictionary {
         if blk < 0 { return (0, 0) }
         var cum = u32(cumPos + blk * 4)
         var pos = dataPos + u32(offsetsPos + blk * 4)
+        var buf = [UInt8](repeating: 0, count: 256)
         let inBlock = min(blockSize, count - blk * blockSize)
         var curLen = 0
         for i in 0..<inBlock {

@@ -4,7 +4,13 @@ import Foundation
 /// Source: Hunspell forms that exist only capitalized + what the user actually types.
 final class NameCase {
     static let shared = NameCase()
-    private var names: [Lang: Set<String>] = [:]
+    /// Loaded in the background, read on main and on the spell queue: under `namesLock`.
+    private var _names: [Lang: Set<String>] = [:]
+    private let namesLock = NSLock()
+    private var names: [Lang: Set<String>] {
+        namesLock.lock(); defer { namesLock.unlock() }
+        return _names
+    }
     private let store = UserStore.shared
 
     private init() {
@@ -15,7 +21,7 @@ final class NameCase {
                       let text = try? String(contentsOf: u, encoding: .utf8) else { continue }
                 loaded[l] = Set(text.split(separator: "\n").map(String.init))
             }
-            DispatchQueue.main.async { self.names = loaded }
+            self.namesLock.lock(); self._names = loaded; self.namesLock.unlock()
         }
     }
 

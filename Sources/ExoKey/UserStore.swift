@@ -138,7 +138,21 @@ final class UserStore: ObservableObject {
         sqlite3_bind_double(st, 9, e.lastUsed.timeIntervalSince1970)
         bind(st, 10, e.source.rawValue)
         guard sqlite3_step(st) == SQLITE_DONE else { return lastError }
-        load()
+        // update the in-memory copy instead of reading the whole table again (this runs at word ends, while typing)
+        lock.lock(); defer { lock.unlock() }
+        let k = Self.key(e.kind, e.lang, e.word)
+        if let i = index[k] {
+            var u = e
+            u.id = entries[i].id
+            u.created = entries[i].created
+            entries[i] = u
+        } else {
+            var u = e
+            u.id = sqlite3_last_insert_rowid(db)
+            entries.append(u)
+            index[k] = entries.count - 1
+            if u.kind == .word { wordsByLang[u.lang, default: []].append(u.word) }
+        }
         return nil
     }
 
@@ -149,7 +163,11 @@ final class UserStore: ObservableObject {
             sqlite3_step(st)
         }
         sqlite3_finalize(st)
-        load()
+        lock.lock(); defer { lock.unlock() }
+        if let i = index[Self.key(e.kind, e.lang, e.word)] {
+            entries.remove(at: i)
+            rebuildIndex()
+        }
     }
 
     func deleteAll(kind: EntryKind? = nil, source: EntrySource? = nil) {
@@ -169,6 +187,34 @@ final class UserStore: ObservableObject {
     // MARK: n-gram counters (phrases typed / suggestions accepted / rejected) — no reload, cheap
 
     private var ngramCache: [String: Int]?
+    /// Lookups that ran over every counter on each suggestion (slow after months of typing):
+    /// typed words by language + first two letters ("en:pr" → word → count) and word pairs by the first word
+    /// ("ub:en:external " → next word → count). Kept in step with `ngramCache`, under `lock`.
+    private var uwIndex: [String: [String: Int]] = [:]
+    private var ubIndex: [String: [String: Int]] = [:]
+    /// Counters of single words / pairs typed once are dropped when there are more than this many.
+    private static let maxNgrams = 200_000
+
+    private func indexNgram(_ key: String, _ n: Int) {
+        if key.hasPrefix("uw:") {
+            let rest = key.dropFirst(3)                       // "en:word"
+            guard rest.count > 3 else { return }
+            let word = String(rest.dropFirst(3))
+            uwIndex[String(rest.prefix(3)) + String(word.prefix(2)), default: [:]][word] = n
+        } else if key.hasPrefix("ub:"), let sp = key.firstIndex(of: " ") {
+            let head = String(key[...sp])                     // "ub:en:prev "
+            let next = String(key[key.index(after: sp)...])
+            guard !next.isEmpty else { return }
+            ubIndex[head, default: [:]][next] = n
+        }
+    }
+
+    private func setNgramCache(_ m: [String: Int]) {
+        ngramCache = m
+        uwIndex = [:]
+        ubIndex = [:]
+        for (k, n) in m { indexNgram(k, n) }
+    }
 
     /// Increments a counter and returns the new value.
     @discardableResult
@@ -177,6 +223,7 @@ final class UserStore: ObservableObject {
         if ngramCache == nil { loadNgrams() }
         let n = (ngramCache?[key] ?? 0) + 1
         ngramCache?[key] = n
+        indexNgram(key, n)
         var st: OpaquePointer?
         if sqlite3_prepare_v2(db, "INSERT INTO ngrams(key,count) VALUES(?,1) ON CONFLICT(key) DO UPDATE SET count=count+1", -1, &st, nil) == SQLITE_OK {
             bind(st, 1, key)
@@ -208,14 +255,20 @@ final class UserStore: ObservableObject {
             }
         }
         sqlite3_finalize(st)
-        ngramCache = m
+        if m.count > Self.maxNgrams {
+            // months of typing: forget words and pairs seen only once (the rest still completes and learns)
+            exec("DELETE FROM ngrams WHERE count <= 1 AND (key LIKE 'uw:%' OR key LIKE 'ub:%')")
+            m = m.filter { !($0.value <= 1 && ($0.key.hasPrefix("uw:") || $0.key.hasPrefix("ub:"))) }
+            Log.write("ngrams: pruned to \(m.count)")
+        }
+        setNgramCache(m)
     }
 
     /// Clears personalization of autocomplete: learned/accepted phrases and counters.
     func clearPersonalization() {
         lock.lock(); defer { lock.unlock() }
         exec("DELETE FROM ngrams; DELETE FROM entries WHERE kind IN ('phrase','banned') AND source != 'manual';")
-        ngramCache = [:]
+        setNgramCache([:])
         load()
     }
 
@@ -227,6 +280,9 @@ final class UserStore: ObservableObject {
     func counts(withPrefix prefix: String) -> [(rest: String, count: Int)] {
         lock.lock(); defer { lock.unlock() }
         if ngramCache == nil { loadNgrams() }
+        if prefix.hasPrefix("ub:"), prefix.hasSuffix(" "), prefix.filter({ $0 == " " }).count == 1 {
+            return (ubIndex[prefix] ?? [:]).map { ($0.key, $0.value) }
+        }
         return (ngramCache ?? [:]).compactMap { k, n in k.hasPrefix(prefix) && k.count > prefix.count ? (String(k.dropFirst(prefix.count)), n) : nil }
     }
 
@@ -234,6 +290,10 @@ final class UserStore: ObservableObject {
     func typedWordCompletions(_ prefix: String, _ l: Lang) -> [(word: String, count: Int)] {
         lock.lock(); defer { lock.unlock() }
         if ngramCache == nil { loadNgrams() }
+        if prefix.count >= 2 {
+            let bucket = uwIndex["\(l.rawValue):" + String(prefix.prefix(2))] ?? [:]
+            return bucket.compactMap { w, n in w.hasPrefix(prefix) && w.count > prefix.count ? (w, n) : nil }
+        }
         let k = "uw:\(l.rawValue):\(prefix)"
         let head = "uw:\(l.rawValue):".count
         return (ngramCache ?? [:]).compactMap { key, n in
