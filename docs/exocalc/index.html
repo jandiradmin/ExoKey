@@ -142,7 +142,7 @@ dialog img { max-width: 96vw; max-height: 92vh; border-radius: 10px; }
     <a class="btn primary" href="https://github.com/jandiradmin/ExoCalc/releases/download/v1.5.8/ExoCalc_1.5.8_android.apk" data-dl="android" data-i="dl_and">Завантажити для Android</a>
     <span class="btn soon" data-i="dl_ios">iPhone та iPad — скоро в App Store</span>
     <a class="btn" href="https://github.com/jandiradmin/ExoCalc" data-i="src">Код</a>
-    <a class="btn" href="https://buymeacoffee.com/exokey" data-i="bmc">☕ Пригостити кавою</a>
+    <a class="btn" href="https://buymeacoffee.com/exokey" target="_blank" rel="noopener" data-dl="donate" data-i="bmc">☕ Пригостити кавою</a>
   </div>
   <p class="note" data-i="req">macOS 12+ (Apple Silicon та Intel) · Windows 10/11 (x64) · Android 7+ · iOS 16+ · v1.5.8</p>
   <p class="note">Homebrew: <code>brew install --cask jandiradmin/tap/exocalc</code></p>
@@ -417,7 +417,7 @@ function setLang(l) {
   recalc();
 }
 document.querySelectorAll(".langs button").forEach(b => b.onclick = () => setLang(b.dataset.lang));
-document.querySelectorAll("[data-dl]").forEach(a => a.addEventListener("click", () => { try { gtag("event", "download_click", { product: "exocalc", os: a.dataset.dl }); } catch (e) {} }));
+document.querySelectorAll("[data-dl]").forEach(a => a.addEventListener("click", () => { try { a.dataset.dl === "donate" ? gtag("event", "donate_click", { product: "exocalc" }) : gtag("event", "download_click", { product: "exocalc", os: a.dataset.dl }); } catch (e) {} }));
 addEventListener("resize", layout);
 setLang(pickLang());
 loadRates();
