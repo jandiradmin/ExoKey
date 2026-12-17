@@ -48,6 +48,7 @@ static class L
         ["convert"] = ("Сменить раскладку слова", "Змінити розкладку слова", "Convert the word"),
         ["pause"] = ("Пауза", "Пауза", "Pause"),
         ["abbrev"] = ("Сокращения…", "Скорочення…", "Shortcuts…"),
+        ["donate"] = ("☕ Поддержать ExoKey", "☕ Підтримати ExoKey", "☕ Support ExoKey"),
         ["openLog"] = ("Открыть лог", "Відкрити лог", "Open log"),
         ["quit"] = ("Выход", "Вихід", "Quit"),
         ["paused"] = ("ExoKey на паузе", "ExoKey на паузі", "ExoKey paused"),

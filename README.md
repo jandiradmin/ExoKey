@@ -72,7 +72,7 @@ Full guide: [exokey.top/guide](https://exokey.top/guide/).
 
 ## Support
 
-ExoKey is free and open source. If it saves you time, you can support development via [PayPal ☕](https://paypal.me/YanHordashevskyy).
+ExoKey is free and open source. If it saves you time, you can support development via [Buy Me a Coffee ☕](https://buymeacoffee.com/exokey).
 
 ## Privacy
 
@@ -176,7 +176,7 @@ ExoKey виправляє текст, набраний не в тій розкл
 
 ### Підтримка
 
-ExoKey безкоштовний і з відкритим кодом. Якщо він заощаджує вам час, можна підтримати розробку через [PayPal ☕](https://paypal.me/YanHordashevskyy).
+ExoKey безкоштовний і з відкритим кодом. Якщо він заощаджує вам час, можна підтримати розробку через [Buy Me a Coffee ☕](https://buymeacoffee.com/exokey).
 
 ### Приватність
 
@@ -266,7 +266,7 @@ ExoKey исправляет текст, набранный не в той рас
 
 ### Поддержка
 
-ExoKey бесплатный и с открытым кодом. Если он экономит вам время, можно поддержать разработку через [PayPal ☕](https://paypal.me/YanHordashevskyy).
+ExoKey бесплатный и с открытым кодом. Если он экономит вам время, можно поддержать разработку через [Buy Me a Coffee ☕](https://buymeacoffee.com/exokey).
 
 ### Конфиденциальность
 

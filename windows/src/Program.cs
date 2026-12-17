@@ -42,6 +42,7 @@ sealed class App : ApplicationContext
         menu.Items.Add(new ToolStripMenuItem(L.T("abbrev"), null, (_, _) => Abbrev.OpenFile()));
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(new ToolStripMenuItem(L.T("openLog"), null, (_, _) => Process.Start(new ProcessStartInfo(Log.FilePath) { UseShellExecute = true })));
+        menu.Items.Add(new ToolStripMenuItem(L.T("donate"), null, (_, _) => Process.Start(new ProcessStartInfo("https://buymeacoffee.com/exokey") { UseShellExecute = true })));
         menu.Items.Add(new ToolStripMenuItem(L.T("quit"), null, (_, _) => Quit()));
         tray = new NotifyIcon { ContextMenuStrip = menu, Visible = true, Text = "ExoKey" };
 
