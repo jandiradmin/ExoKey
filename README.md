@@ -6,6 +6,8 @@ ExoKey fixes text typed in the wrong keyboard layout on macOS (English, Russian,
 
 **[⬇ Download the latest release](https://github.com/jandiradmin/ExoKey/releases/latest)** · **[🌐 exokey.top](https://exokey.top)** · macOS 13+ · Apple Silicon
 
+<p align="center"><a href="https://buymeacoffee.com/exokey"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-exokey-FFDD00?logo=buymeacoffee&logoColor=black" alt="Buy Me a Coffee"></a></p>
+
 ![ExoKey demo: layout fix, typos, AI autocomplete, translation line, double space, clipboard history, per-app layouts, calculator](docs/media/demo-en.gif)
 
 ## Features
