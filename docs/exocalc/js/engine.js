@@ -207,8 +207,9 @@ export class UnitRegistry {
     return list && list.length > 1 ? list : null;
   }
   lookup(s) {
-    // "год" is hours in Ukrainian ("2 год", "км/год") and a year in Russian.
-    if (L10n.lang === "uk" && s.toLowerCase() === "год" && this.exact.has("h")) return this.exact.get("h");
+    // "год" is hours in Ukrainian ("2 год", "км/год") and a year in Russian:
+    // a year only with the Russian interface, hours with any other.
+    if (L10n.lang !== "ru" && s.toLowerCase() === "год" && this.exact.has("h")) return this.exact.get("h");
     if (this.exact.has(s)) return this.exact.get(s);
     if (this.curExact.has(s)) return this.currency(this.curExact.get(s));
     const codeLike = isCodeLike(s);
@@ -1472,7 +1473,8 @@ export class Engine {
     if (v.kind === "date") return this.formatDate(v.num);
     if (v.format === "hms") return this.formatDuration(v.num, v.showSec);
     if (!isFinite(v.num)) throw new CalcError(Number.isNaN(v.num) ? tr("noResult") : tr("tooBig"));
-    const suffix = v.unit ? (v.unit.id === "°" ? "°" : " " + v.unit.id) : "";
+    const dec = v.unit && v.unit.isCrypto ? Math.max(this.settings.decimals, 8) : this.settings.decimals;
+    const suffix = v.unit ? (v.unit.id === "°" ? "°" : " " + this.unitName(v.unit, v.num, dec)) : "";
     if (v.format === "hex" || v.format === "bin" || v.format === "oct") {
       if (v.num !== Math.round(v.num) || Math.abs(v.num) >= 9e15) throw new CalcError(tr("intOnly"));
       const radix = v.format === "hex" ? 16 : v.format === "bin" ? 2 : 8;
@@ -1481,12 +1483,33 @@ export class Engine {
     }
     if (v.format === "sci") return this.sci(v.num, Math.max(this.settings.decimals, 3)) + suffix;
     if (v.sub && v.unit && !v.isPercent) return this.compound(v.num, v.unit, v.sub, v.frac);
-    if (v.frac && v.unit && !v.isPercent) return this.fraction(v.num, v.frac) + (v.unit.id === "in" ? "″" : v.unit.id === "ft" ? "′" : " " + v.unit.id);
-    const dec = v.unit && v.unit.isCrypto ? Math.max(this.settings.decimals, 8) : this.settings.decimals;
+    if (v.frac && v.unit && !v.isPercent) return this.fraction(v.num, v.frac) + (v.unit.id === "in" ? "″" : v.unit.id === "ft" ? "′" : " " + this.unitName(v.unit, v.num, 4));
     let s = this.number(v.num, dec);
     if (v.isPercent) s += "%";
-    if (v.unit && ["day", "week", "month", "year"].includes(v.unit.id) && Math.abs(v.num) !== 1) return s + suffix + "s";
     return s + suffix;
+  }
+
+  // Day, week, month and year are words: written in the interface language,
+  // in the form the shown number takes (1 день, 2 дні, 5 днів, 1,5 дня; 1,5 jour).
+  // Every other unit keeps its symbol.
+  unitName(u, x, decimals) {
+    const key = { day: "uDay", week: "uWeek", month: "uMonth", year: "uYear" }[u.id];
+    if (!key) return u.id;
+    const f = tr(key).split("|");
+    if (f.length !== 4) return u.id;
+    const p = 10 ** Math.max(0, Math.min(decimals, 12));
+    const n = Math.abs(Math.round(x * p) / p);
+    switch (L10n.lang) {
+      case "ru": case "uk": {
+        if (n !== Math.round(n)) return f[3];
+        const m100 = n % 100, m10 = m100 % 10;
+        if (m10 === 1 && m100 !== 11) return f[0];
+        if (m10 >= 2 && m10 <= 4 && !(m100 >= 12 && m100 <= 14)) return f[1];
+        return f[2];
+      }
+      case "fr": return n < 2 ? f[0] : f[2];
+      default: return n === 1 ? f[0] : f[2];
+    }
   }
 
   // 5.84 ft with sub-unit in → "5′ 10.08″"; 176.37 lb with oz → "176 lb 5.92 oz".
@@ -1496,9 +1519,9 @@ export class Engine {
     let rest = Math.round(Math.max(0, ax - whole) * per * p) / p;
     if (rest >= per - 1e-9) { whole += 1; rest = 0; }
     const feet = u.id === "ft" && s.id === "in";
-    const a = this.number(whole, 0) + (feet ? "′" : " " + u.id);
+    const a = this.number(whole, 0) + (feet ? "′" : " " + this.unitName(u, whole, 0));
     const r = frac ? this.fraction(rest, frac) : this.number(rest, this.settings.decimals);
-    const b = r + (feet ? "″" : " " + s.id);
+    const b = r + (feet ? "″" : " " + this.unitName(s, rest, this.settings.decimals));
     return (x < 0 ? "-" : "") + a + " " + b;
   }
   // 2.75 with 16 → "2 3/4"; 0.375 → "3/8"; rounded to the nearest 1/d.
@@ -1583,6 +1606,46 @@ export class Engine {
 // Typing helpers shared by the editors (mirror of Swift `Typing`).
 // Where to put a decimal separator when a number like "0123" is finished:
 // "333-0123" → 4, giving "333-0.123". `before` is the line text up to the caret.
+// Example lines of earlier versions, so an untouched example block from then is still recognised.
+export const LEGACY_EXAMPLE_LINES = [
+  "600 долларов в гривнах", "100 евро в грн", "600 доларів у гривнях", "100 євро у грн",
+  "600 dólares en euros", "100 euros en dólares", "600 dollars en euros", "100 euros en dollars",
+];
+
+// The language changed: an example block on the sheet that nobody edited, in another language,
+// becomes newBlock. A block starts at a sheet's title line, ends at a sheet's last line ("total"),
+// and has only example lines in between (a frozen " = answer" and the "# F1 …" hotkey line allowed).
+// Everything else on the sheet stays. null when there is nothing to change.
+export function replaceExampleBlock(text, sheets, legacy, newBlock) {
+  const known = new Set(legacy);
+  for (const sh of sheets) for (const l of sh) known.add(l);
+  const titles = new Set(sheets.map((sh) => sh[0])), ends = new Set(sheets.map((sh) => sh[sh.length - 1]));
+  const isKnown = (l) => {
+    const t = l.trim();
+    if (!t || known.has(t) || t.startsWith("# F1 ")) return true;
+    const r = t.lastIndexOf(" = ");
+    return r >= 0 && known.has(t.slice(0, r).trim());
+  };
+  const newLines = newBlock.split("\n"), newTitle = (newLines[0] || "").trim();
+  const lines = text.split("\n");
+  let changed = false;
+  for (let i = 0; i < lines.length; ) {
+    const t = lines[i].trim();
+    if (titles.has(t) && t !== newTitle) {
+      let end = -1;
+      for (let j = i + 1; j < lines.length && isKnown(lines[j]); j++) if (ends.has(lines[j].trim())) { end = j; break; }
+      if (end >= 0 && end - i >= 10) {
+        lines.splice(i, end - i + 1, ...newLines);
+        i += newLines.length;
+        changed = true;
+        continue;
+      }
+    }
+    i++;
+  }
+  return changed ? lines.join("\n") : null;
+}
+
 export function leadingZeroFix(before) {
   const m = before.match(/(?:^|[^\p{L}\d_.,:'\/])0\d+$/u);
   if (!m || /\d{4}-0\d*$/.test(before)) return null;
