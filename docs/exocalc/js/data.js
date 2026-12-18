@@ -1264,12 +1264,19 @@ export const STRINGS = {
   "Variables: dale un nombre a un número y calcula con él.",
   "Variables : donnez un nom à un nombre et calculez avec."
  ],
+ "demoKeys": [
+  "Клавиатура: удерживайте клавишу — там спрятаны ещё значки. Смахните клавиатуру вбок — вторая страница: валюты, единицы, степени.",
+  "Keypad: hold a key to see the extras behind it. Swipe the keypad sideways for the second page: currencies, units, powers.",
+  "Клавіатура: утримуйте клавішу — там сховані ще значки. Змахніть клавіатуру вбік — друга сторінка: валюти, одиниці, степені.",
+  "Teclado: mantén pulsada una tecla para ver los extras. Desliza el teclado hacia un lado para la segunda página: divisas, unidades, potencias.",
+  "Clavier : maintenez une touche pour voir les extras. Glissez le clavier sur le côté pour la deuxième page : devises, unités, puissances."
+ ],
  "demo7": [
-  "Нажмите на зелёный результат — он скопируется. Удерживайте клавишу — там спрятаны ещё значки. Клавиша ( ) сама ставит нужную скобку.",
-  "Tap a green result to copy it. Hold a key to see the extras hidden behind it. The ( ) key puts the right bracket by itself.",
-  "Натисніть на зелений результат — він скопіюється. Утримуйте клавішу — там сховані ще значки. Клавіша ( ) сама ставить потрібну дужку.",
-  "Toca un resultado verde para copiarlo. Mantén pulsada una tecla para ver los extras que esconde. La tecla ( ) pone sola el paréntesis correcto.",
-  "Touchez un résultat vert pour le copier. Maintenez une touche pour voir les extras cachés. La touche ( ) place toute seule la bonne parenthèse."
+  "Нажмите на зелёный результат — он скопируется. Клавиша ( ) сама ставит нужную скобку.",
+  "Tap a green result to copy it. The ( ) key puts the right bracket by itself.",
+  "Натисніть на зелений результат — він скопіюється. Клавіша ( ) сама ставить потрібну дужку.",
+  "Toca un resultado verde para copiarlo. La tecla ( ) pone sola el paréntesis correcto.",
+  "Touchez un résultat vert pour le copier. La touche ( ) place toute seule la bonne parenthèse."
  ],
  "demo7d": [
   "Кликните по зелёному результату — он скопируется. ⇧-клик копирует «выражение = результат».",
