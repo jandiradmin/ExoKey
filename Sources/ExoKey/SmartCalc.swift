@@ -90,13 +90,14 @@ final class SmartCalc {
     private func check(_ expr: String) -> String? {
         let e = expr.trimmingCharacters(in: .whitespaces)
         // a bare number is not a calculation ("в 2026 году", "1,500")
-        if e.allSatisfy({ $0.isNumber || " .,'".contains($0) }) { return nil }
+        // (isWholeNumber: "½" is a calculation, as "1/2" is)
+        if e.allSatisfy({ $0.isWholeNumber || " .,'".contains($0) }) { return nil }
         // phone numbers 050-307-27-27, dates 12/10/2026 — not subtraction / division
         if e.allSatisfy({ $0.isNumber || $0 == "-" || $0 == " " }) && e.filter({ $0 == "-" }).count >= 2 { return nil }
         if e.allSatisfy({ $0.isNumber || $0 == "/" }) && e.filter({ $0 == "/" }).count >= 2 { return nil }
         // "Label: …" is a label in ExoCalc, in text it is just a colon before a word
         if let c = e.firstIndex(of: ":"), e[..<c].contains(where: \.isLetter) { return nil }
-        let r = engine.evaluate(e)
+        let r = engine.evaluate(Self.plainFractions(e))
         guard r.error == nil, r.warning == nil, let v = r.value, var out = r.display, !out.isEmpty else { return nil }
         // nothing computed: "12 in" → "12 in", "50%" → "50%", "5 kg" → "5 kg"
         let norm = { (s: String) in s.lowercased().filter { !$0.isWhitespace } }
@@ -104,6 +105,43 @@ final class SmartCalc {
         if v.kind == .plain, v.unit != nil || v.isPercent, !hasOperation(e) { return nil }
         // decimal comma in, decimal comma out ("2,5*2=" → "5", "10/3" → "3,33")
         if v.kind == .plain, e.contains(","), !e.contains(".") { out = out.replacingOccurrences(of: ".", with: ",") }
+        return out
+    }
+
+    /// Fractions written as one sign become ordinary ones: "5⅝" → "5 5/8", "¹⁄₁₆" → "1/16" (Unicode's own
+    /// decomposition, no list; only these signs: the rest of the text, "″" and "²" too, stays as it is).
+    static func plainFractions(_ s: String) -> String {
+        let slash: Character = "\u{2044}"
+        guard s.contains(where: { $0 == slash || ($0.isNumber && !$0.isWholeNumber) }) else { return s }
+        func isSmall(_ c: Character) -> Bool { c.isWholeNumber && !c.isASCII }
+        func plain(_ t: String) -> String {
+            t.decomposedStringWithCompatibilityMapping.replacingOccurrences(of: String(slash), with: "/")
+        }
+        var out = ""
+        let c = Array(s)
+        var i = 0
+        while i < c.count {
+            var end = i + 1
+            var isFraction = false
+            if c[i].isNumber, !c[i].isWholeNumber, String(c[i]).decomposedStringWithCompatibilityMapping.contains(slash) {
+                isFraction = true
+            } else if isSmall(c[i]) {
+                var j = i
+                while j < c.count, isSmall(c[j]) { j += 1 }
+                if j < c.count, c[j] == slash {
+                    var k = j + 1
+                    while k < c.count, isSmall(c[k]) { k += 1 }
+                    if k > j + 1 { isFraction = true; end = k }
+                }
+            }
+            if isFraction {
+                if out.last?.isWholeNumber == true { out += " " }
+                out += plain(String(c[i..<end]))
+            } else {
+                out.append(c[i])
+            }
+            i = end
+        }
         return out
     }
 

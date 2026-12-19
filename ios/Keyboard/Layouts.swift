@@ -68,9 +68,9 @@ enum Layouts {
         s.map { Key(kind: .char(String($0)), alts: alts[$0] ?? []) }
     }
 
-    /// Inch fractions on the key of their first digit (long press): "1/8", typed as plain text so calculators
-    /// (ExoCalc: 1/8") read them.
-    static let fractions: [Character: [String]] = ["1": ["1/8", "1/4", "1/2"], "3": ["3/8", "3/4"], "5": ["5/8"], "7": ["7/8"]]
+    /// Inch fractions on the key of their first digit (long press), one sign each: the same set as on ExoCalc's
+    /// fraction key (AltKeys.frac), and its engine reads them: 5⅝" in mm.
+    static let fractions: [Character: [String]] = ["1": ["½", "¼", "⅛", "¹⁄₁₆", "¹⁄₃₂"], "3": ["¾", "⅜"], "5": ["⅝"], "7": ["⅞"]]
 
     static let digits: [Key] = {
         let shifted: [Character: String] = ["1": "!", "2": "@", "3": "#", "4": "$", "5": "%",
@@ -110,7 +110,7 @@ enum Layouts {
         [Key(kind: .char("_"), width: 1)] + row("\\|~<>'`") + [Key(kind: .char("…")), Key(kind: .backspace, width: 1)],
     ]
 
-    /// The number pad: digits on the left, signs on the right (darker keys). "5' 5/8"" without long presses.
+    /// The number pad: digits on the left, signs on the right (darker keys). "5' 5⅝"".
     static let numbers: [[Key]] = {
         func d(_ s: String, _ alts: [String] = []) -> Key { Key(kind: .char(s), alts: alts, width: 1.4) }
         func g(_ s: String, _ alts: [String] = []) -> Key { Key(kind: .char(s), alts: alts, width: 1, dark: true) }
