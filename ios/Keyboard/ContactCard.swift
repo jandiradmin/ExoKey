@@ -38,11 +38,11 @@ final class ContactCard: UIView {
         if c.company != c.name { add(.company, "🏢 ", c.company, first: true) }
 
         let cancel = UIButton(type: .system)
-        cancel.setTitle("Отмена", for: .normal)
+        cancel.setTitle(tr("Отмена", "Скасувати", "Cancel"), for: .normal)
         cancel.titleLabel?.font = .systemFont(ofSize: 17)
         cancel.addAction(UIAction { [weak self] _ in self?.onClose?() }, for: .touchUpInside)
         let insert = UIButton(type: .system)
-        insert.setTitle("Вставить", for: .normal)
+        insert.setTitle(tr("Вставить", "Вставити", "Insert"), for: .normal)
         insert.titleLabel?.font = .systemFont(ofSize: 17, weight: .semibold)
         insert.addAction(UIAction { [weak self] _ in self?.insert() }, for: .touchUpInside)
         let buttons = UIStackView(arrangedSubviews: [cancel, insert])

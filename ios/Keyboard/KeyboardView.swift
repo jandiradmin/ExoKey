@@ -1170,10 +1170,10 @@ final class KeyboardView: UIView {
                 self.show(para, s)
             case .needsDownload:
                 KLog.write("translate: languages not downloaded")
-                self.strip.show("Скачайте языки для перевода в приложении ExoKey", hint: true)
+                self.strip.show(tr("Скачайте языки для перевода в приложении ExoKey", "Завантажте мови для перекладу в застосунку ExoKey", "Download the translation languages in the ExoKey app"), hint: true)
             case .unavailable:
                 KLog.write("translate: unavailable")
-                self.strip.show("Перевод недоступен (нужна iOS 26)", hint: true)
+                self.strip.show(tr("Перевод недоступен (нужна iOS 26)", "Переклад недоступний (потрібна iOS 26)", "Translation is not available (needs iOS 26)"), hint: true)
             }
         }
     }
@@ -1851,35 +1851,35 @@ final class SettingsPanel: UIView {
         backgroundColor = .systemGroupedBackground
         let d = KLog.defaults
 
-        let learned: [Gender: String] = [.masculine: "пошёл", .feminine: "пошла", .none: "пока не ясно"]
-        let gTitle = label("Подсказки о себе")
-        let seg = UISegmentedControl(items: ["авто", "пошёл", "пошла", "не учитывать"])
+        let learned: [Gender: String] = [.masculine: "пошёл", .feminine: "пошла", .none: tr("пока не ясно", "поки не ясно", "not clear yet")]
+        let gTitle = label(tr("Подсказки о себе", "Підказки про себе", "Forms about myself (RU)"))
+        let seg = UISegmentedControl(items: [tr("авто", "авто", "auto"), "пошёл", "пошла", tr("не учитывать", "не враховувати", "off")])
         let order = ["auto", "masculine", "feminine", "none"]
         func title() {
             gTitle.text = order[seg.selectedSegmentIndex] == "auto"
-                ? "Подсказки о себе (по тому, как вы пишете: \(learned[KeyboardView.gender] ?? ""))" : "Подсказки о себе"
+                ? tr("Подсказки о себе (по тому, как вы пишете: ", "Підказки про себе (за тим, як ви пишете: ", "Forms about myself (from your typing: ") + (learned[KeyboardView.gender] ?? "") + ")" : tr("Подсказки о себе", "Підказки про себе", "Forms about myself (RU)")
         }
         seg.selectedSegmentIndex = order.firstIndex(of: KeyboardView.genderMode) ?? 0
         seg.addAction(UIAction { _ in d.set(order[seg.selectedSegmentIndex], forKey: "genderMode"); title() }, for: .valueChanged)
         title()
         gTitle.numberOfLines = 2
 
-        let vib = row("Вибрация при нажатии", on: d.object(forKey: "haptics") as? Bool ?? true) { d.set($0, forKey: "haptics") }
-        let note = label(fullAccess ? "" : "Для вибрации: Настройки → Основные → Клавиатура → Клавиатуры → ExoKey → Полный доступ")
+        let vib = row(tr("Вибрация при нажатии", "Вібрація при натисканні", "Vibration on key press"), on: d.object(forKey: "haptics") as? Bool ?? true) { d.set($0, forKey: "haptics") }
+        let note = label(fullAccess ? "" : tr("Для вибрации: Настройки → Основные → Клавиатура → Клавиатуры → ExoKey → Полный доступ", "Для вібрації: Параметри → Загальні → Клавіатура → Клавіатури → ExoKey → Повний доступ", "For vibration: Settings → General → Keyboard → Keyboards → ExoKey → Full Access"))
         note.font = .systemFont(ofSize: 12)
         note.textColor = .secondaryLabel
         note.numberOfLines = 2
         let log = row("Журнал для отладки", on: KLog.enabled) { d.set($0, forKey: "log") }
-        let auto = row("Исправлять опечатки на пробел", on: d.object(forKey: "autocorrect") as? Bool ?? true) { d.set($0, forKey: "autocorrect") }
+        let auto = row(tr("Исправлять опечатки на пробел", "Виправляти помилки на пробіл", "Fix typos on space"), on: d.object(forKey: "autocorrect") as? Bool ?? true) { d.set($0, forKey: "autocorrect") }
         let simple = row("Простой режим (тест)", on: d.bool(forKey: "simple")) { d.set($0, forKey: "simple") }
-        let people = row("Имена и e-mail из контактов", on: d.object(forKey: "contacts") as? Bool ?? true) { d.set($0, forKey: "contacts") }
-        let calc = row("Калькулятор (2+2=)", on: d.object(forKey: "calculator") as? Bool ?? true) { d.set($0, forKey: "calculator") }
-        let prev = row("Анимации (буква над пальцем, подсветка)", on: KeyboardView.animations) { d.set($0, forKey: "animations") }
+        let people = row(tr("Имена и e-mail из контактов", "Імена та e-mail з контактів", "Names and e-mail from contacts"), on: d.object(forKey: "contacts") as? Bool ?? true) { d.set($0, forKey: "contacts") }
+        let calc = row(tr("Калькулятор (2+2=)", "Калькулятор (2+2=)", "Calculator (2+2=)"), on: d.object(forKey: "calculator") as? Bool ?? true) { d.set($0, forKey: "calculator") }
+        let prev = row(tr("Анимации (буква над пальцем, подсветка)", "Анімації (літера над пальцем, підсвітка)", "Animations (letter above the finger)"), on: KeyboardView.animations) { d.set($0, forKey: "animations") }
         let dots = row("Показывать касания", on: d.object(forKey: "showTouches") as? Bool ?? false) { d.set($0, forKey: "showTouches") }
-        let strength = UISegmentedControl(items: ["слабая", "средняя", "сильная"])
+        let strength = UISegmentedControl(items: [tr("слабая", "слабка", "light"), tr("средняя", "середня", "medium"), tr("сильная", "сильна", "strong")])
         strength.selectedSegmentIndex = d.object(forKey: "hapticStrength2") as? Int ?? 0
         strength.addAction(UIAction { _ in d.set(strength.selectedSegmentIndex, forKey: "hapticStrength2") }, for: .valueChanged)
-        let shortTap = row("Короткая вибрация (чётче)", on: d.object(forKey: "hapticShort") as? Bool ?? true) { d.set($0, forKey: "hapticShort") }
+        let shortTap = row(tr("Короткая вибрация (чётче)", "Коротка вібрація (чіткіше)", "Short vibration (crisper)"), on: d.object(forKey: "hapticShort") as? Bool ?? true) { d.set($0, forKey: "hapticShort") }
         let btnTest = UIButton(type: .system)
         btnTest.setTitle("Тест: системные кнопки вместо наших клавиш", for: .normal)
         btnTest.contentHorizontalAlignment = .leading
@@ -1890,7 +1890,7 @@ final class SettingsPanel: UIView {
         test.addAction(UIAction { [weak self] _ in self?.onTapTest?() }, for: .touchUpInside)
 
         // languages: the space swipe goes through the ones switched on (at least one stays)
-        let lTitle = label("Языки клавиатуры")
+        let lTitle = label(tr("Языки клавиатуры", "Мови клавіатури", "Keyboard languages"))
         var langRows: [UIView] = []
         for l in [KeyboardLang.ru, .uk, .en] {
             langRows.append(row(l.title, on: KeyboardLang.enabled.contains(l)) { on in
@@ -1900,15 +1900,15 @@ final class SettingsPanel: UIView {
                 d.set(Array(s), forKey: "langs")
             })
         }
-        let emojiKey = row("Кнопка эмодзи", on: Layouts.emojiKey) { d.set($0, forKey: "emojiKey") }
-        let translate = row("Перевод RU ↔ EN над подсказками", on: KLog.defaults.bool(forKey: "translate")) { d.set($0, forKey: "translate") }
-        let tNote = label("Пишете по-русски — строка показывает английский, и наоборот. Нажатие на строку заменяет абзац переводом. Языки скачиваются в приложении ExoKey.")
+        let emojiKey = row(tr("Кнопка эмодзи", "Кнопка емодзі", "Emoji key"), on: Layouts.emojiKey) { d.set($0, forKey: "emojiKey") }
+        let translate = row(tr("Перевод RU ↔ EN над подсказками", "Переклад UK/RU ↔ EN над підказками", "Translation above the suggestions"), on: KLog.defaults.bool(forKey: "translate")) { d.set($0, forKey: "translate") }
+        let tNote = label(tr("Пишете по-русски — строка показывает английский, и наоборот. Нажатие на строку заменяет абзац переводом. Языки скачиваются в приложении ExoKey.", "Пишете українською — рядок показує англійську, і навпаки. Натискання на рядок замінює абзац перекладом. Мови завантажуються в застосунку ExoKey.", "Write in Ukrainian or Russian and the line shows English, and the other way round. Tap the line to replace the paragraph. Download the languages in the ExoKey app."))
         tNote.font = .systemFont(ofSize: 12)
         tNote.textColor = .secondaryLabel
         tNote.numberOfLines = 0
 
         var done = UIButton.Configuration.filled()
-        done.title = "Сохранить настройки"
+        done.title = tr("Сохранить настройки", "Зберегти налаштування", "Save settings")
         done.cornerStyle = .large
         done.buttonSize = .large
         let save = UIButton(configuration: done, primaryAction: UIAction { [weak self] _ in self?.onClose?() })

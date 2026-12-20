@@ -209,7 +209,7 @@ final class EmojiSearchStrip: UIView {
     required init?(coder: NSCoder) { fatalError() }
 
     func update(_ q: String) {
-        query.text = "🔍 " + (q.isEmpty ? "поиск эмодзи" : q) + "▏"
+        query.text = "🔍 " + (q.isEmpty ? tr("поиск эмодзи", "пошук емодзі", "search emoji") : q) + "▏"
         query.textColor = q.isEmpty ? .secondaryLabel : .label
         buttons.forEach { $0.removeFromSuperview() }
         buttons = EmojiNames.search(q).map { e in

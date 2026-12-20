@@ -1,6 +1,7 @@
 name: ExoKeyMobile
 options:
   bundleIdPrefix: com.jandiradmin
+  developmentLanguage: en
   deploymentTarget:
     iOS: "17.0"
 settings:
@@ -18,7 +19,7 @@ targets:
   ExoKeyMobile:
     type: application
     platform: iOS
-    sources: [App, ../Sources/ExoKey/Abbreviations.swift]
+    sources: [App, Shared, Resources/licenses.txt, ../Sources/ExoKey/Abbreviations.swift]
     entitlements:
       path: App/App.entitlements
       properties:
@@ -33,7 +34,8 @@ targets:
         CFBundleDisplayName: ExoKey
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
-        NSContactsUsageDescription: ExoKey подсказывает имена и e-mail ваших контактов при наборе. Данные остаются на iPhone.
+        CFBundleLocalizations: [en, uk, ru]
+        NSContactsUsageDescription: ExoKey suggests the names and e-mail addresses of your contacts while you type. The data stays on your device.
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
     settings:
@@ -61,6 +63,7 @@ targets:
         product: ExoCalcCore
     sources:
       - Keyboard
+      - Shared
       - path: ../Sources/ExoKey/WordDictionary.swift
       - path: ../Sources/ExoKey/SentenceEnd.swift
       - path: ../Sources/ExoKey/Abbreviations.swift
