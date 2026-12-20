@@ -1937,6 +1937,7 @@ final class SettingsPanel: UIView {
         let scroll = UIScrollView()
         scroll.translatesAutoresizingMaskIntoConstraints = false
         scroll.alwaysBounceVertical = true
+        if #available(iOS 26.0, *) { scroll.topEdgeEffect.isHidden = true }   // iOS blurred the first line under the edge
         addSubview(scroll)
         scroll.addSubview(stack)
         NSLayoutConstraint.activate([
