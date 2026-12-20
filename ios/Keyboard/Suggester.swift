@@ -41,6 +41,16 @@ final class Suggester {
 
     /// A first name or a place in any form ("даша", "дашу", "абакане").
     func isName(_ w: String, _ l: KeyboardLang) -> Bool { WordSet.names(l)?.contains(w) ?? false }
+    /// A short name the frequency dictionary doesn't have ("яша", "зою"): the list also has abbreviations there
+    /// ("инн"), so it is protected from fixes but never capitalized by itself.
+    func isRareName(_ w: String, _ l: KeyboardLang) -> Bool { isName(w, l) && freq(w, l) == 0 }
+
+    /// A capital letter in the middle of a sentence: the user pressed ⇧, so it is a name.
+    static func isMidSentence(_ before: String) -> Bool {
+        let t = before.trimmingCharacters(in: .whitespaces)
+        guard let c = t.last else { return false }
+        return c.isLetter || c.isNumber || c == ","
+    }
     func prefixFreq(_ p: String, _ l: KeyboardLang) -> Int { dict(l)?.prefixFreq(p) ?? 0 }
 
     /// Keys next to each letter on screen: a slip to a neighbour is the usual typo.
@@ -54,7 +64,8 @@ final class Suggester {
         // a typed form the spelling dictionary doesn't confirm counts as not a word ("сегодн")
         // a finished word: a real but rare form ("аишу" — a name's form) yields only to a word that is far more
         // common one slip away (×1000: "пишу"); a common real word ("отдача", "пробую") stays as typed
-        if final, isName(key, lang) { return [] }        // "даша" is not a typo of "дала"
+        let rareName = final && isRareName(key, lang)
+        if final, isName(key, lang), !rareName { return [] }        // "даша" is not a typo of "дала"
         let typedMass = max(1, final ? (isJunk(key, lang) ? 0 : d.freq(key)) : d.prefixFreq(key))
         // how much more common a fix must be: a likelier slip needs less (a neighbour key ×50, a far key ×400)
         func enough(_ f: Int, _ weight: Double) -> Bool {
@@ -125,17 +136,21 @@ final class Suggester {
                 }
             }
         }
+        // a rare short name yields only to a very common word ("яша" stays, not "яда")
+        if rareName, (out.values.map(\.s).max() ?? 0) < 100_000 { return [] }
         // the best few, without dictionary noise ("егодн", "подн")
         return Array(out.map { (w: $0.key, s: $0.value.s, p: $0.value.p) }.sorted { $0.s > $1.s }.prefix(8))
             .filter { $0.w.contains(" ") || !isJunk($0.w, lang) }
     }
 
     /// The fix to make on space: only when the typed word is not a word and one fix clearly wins.
-    func autocorrect(_ word: String, lang: KeyboardLang, near: Neighbors, finalFixes: [(w: String, s: Double, p: Double)]? = nil) -> String? {
+    /// `before` — the text before the word: a word the user capitalized mid-sentence is a name, fixed only into a name.
+    func autocorrect(_ word: String, before: String = "", lang: KeyboardLang, near: Neighbors, finalFixes: [(w: String, s: Double, p: Double)]? = nil) -> String? {
         guard word.count >= 3, word.allSatisfy({ $0.isLetter }), word.dropFirst().allSatisfy({ $0.isLowercase }) else { return nil }
         let key = norm(word, lang)
         // a real word is never replaced by itself, however rare ("веб", "лого"): only offered on the "↩" button
-        guard !isReal(key, lang), !isName(key, lang) else { return nil }
+        let capital = word.first?.isUppercase == true
+        guard !isReal(key, lang), !isName(key, lang) || (isRareName(key, lang) && !capital) else { return nil }
         let list = finalFixes ?? fixes(key, lang: lang, near: near, final: true)
         // only into a real, common word (the dictionary also has rare noise like "пожав", "немног")
         // and only by a likely slip: a neighbour key, swapped / missed / doubled letter, a letter for the space
@@ -146,6 +161,7 @@ final class Suggester {
         let second = all.first { $0.w != best.w }?.s ?? 0
         let exact = isJunk(key, lang) ? 0 : Double(freq(key, lang))
         guard best.s >= 3 * second, exact * 100 < best.s else { return nil }
+        if capital, Self.isMidSentence(before), !isName(best.w, lang) { return nil }
         return best.w
     }
 
@@ -153,7 +169,7 @@ final class Suggester {
     /// so not "вера", "роман", "лена"), typed in lower case.
     func nameCase(_ word: String, _ lang: KeyboardLang) -> String? {
         guard word.count >= 3, word.allSatisfy({ $0.isLetter || $0 == "-" }), word == word.lowercased(),
-              isName(norm(word, lang), lang) else { return nil }
+              isName(norm(word, lang), lang), !isRareName(norm(word, lang), lang) else { return nil }
         return word.prefix(1).uppercased() + word.dropFirst()
     }
 
@@ -186,6 +202,12 @@ final class Suggester {
         var seen = Set<String>()
         var out = cands.map(\.w).filter { seen.insert($0).inserted }
         out.removeAll { $0 == key }       // the typed word itself isn't a suggestion
+        // a capital letter: first names that start so ("Яш" → "Яша"), the shortest first, while there is room
+        if word.first?.isUppercase == true, key.count >= 2, out.count < SuggestionBar.slots, let set = WordSet.names(lang) {
+            let names = set.starting(with: key).filter { !seen.contains($0) }.map { (w: $0, f: d.freq($0)) }
+                .sorted { (-$0.w.count, $0.f, $1.w) > (-$1.w.count, $1.f, $0.w) }
+            out += names.prefix(2).map(\.w)
+        }
         return Array(out.prefix(SuggestionBar.slots))
     }
 

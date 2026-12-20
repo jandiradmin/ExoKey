@@ -120,6 +120,9 @@ def build(lang):
     for w in [w for w in freq if REPEAT4.search(w) or (REPEAT3.search(w) and len(COLLAPSE.sub(r'\1', w)) <= 4)]:
         del freq[w]
     ban, keep = rule_list(lang, 'ban'), rule_list(lang, 'keep')
+    # short names ("яша", "яшу") leave the dictionary with the other rare short words; they are kept apart in
+    # <lang>.shortnames (merged into ios/Resources/<lang>.nam): a name must not be "fixed" into another word
+    short_names = {n for n in names if n in freq and len(n) == 3 and n.isalpha() and n not in ban}
     dropped = 0
     for w in list(freq):
         if w in keep:
@@ -167,6 +170,8 @@ def build(lang):
         f.write('\n'.join(sorted(w for w in counts if w not in hun and w in freq)))
     with open(os.path.join(OUT, lang + '.names'), 'w', encoding='utf-8') as f:
         f.write('\n'.join(sorted(n for n in names if n in freq)))
+    with open(os.path.join(OUT, lang + '.shortnames'), 'w', encoding='utf-8') as f:
+        f.write('\n'.join(sorted(n for n in short_names if n not in freq)))
     print(lang, 'names', len(names), end=' ')
     print(lang, 'words', len(words), 'hunspell', len(hun), 'freqlist', len(counts),
           'size MB', round(os.path.getsize(os.path.join(OUT, lang + '.exd')) / 1e6, 1))

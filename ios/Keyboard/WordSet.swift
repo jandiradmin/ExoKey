@@ -39,6 +39,32 @@ final class WordSet {
         }
     }
 
+    /// Words that start like `p` and are longer (at most `limit` of them are looked at).
+    func starting(with p: String, limit: Int = 300) -> [String] {
+        let key = Array(p.utf8)
+        return data.withUnsafeBytes { (b: UnsafeRawBufferPointer) -> [String] in
+            func line(_ i: Int) -> ArraySlice<UInt8> {
+                let a = Int(starts[i])
+                var e = a
+                while e < b.count, b[e] != 10 { e += 1 }
+                return Array(b[a..<e])[...]
+            }
+            var lo = 0, hi = starts.count
+            while lo < hi {
+                let mid = (lo + hi) / 2
+                if line(mid).lexicographicallyPrecedes(key) { lo = mid + 1 } else { hi = mid }
+            }
+            var out: [String] = []
+            while lo < starts.count, out.count < limit {
+                let l = line(lo)
+                guard l.starts(with: key) else { break }
+                if l.count > key.count { out.append(String(decoding: l, as: UTF8.self)) }
+                lo += 1
+            }
+            return out
+        }
+    }
+
     private static let sets: [KeyboardLang: WordSet] = {
         var r: [KeyboardLang: WordSet] = [:]
         for l in KeyboardLang.allCases {

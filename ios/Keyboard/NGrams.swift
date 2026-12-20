@@ -13,6 +13,8 @@ final class NGrams {
         get { next[Self.wordsKey] ?? [:] }
         set { next[Self.wordsKey] = newValue }
     }
+    /// How the user starts a text ("Привет", "Добрый день"), stored in `next` under this key.
+    private static let startsKey = "\u{1}starts"
     private var dirty = false
     private let saveQueue = DispatchQueue(label: "ngrams-save", qos: .utility)
     private static let maxContexts = 30_000
@@ -27,7 +29,7 @@ final class NGrams {
         // older files: the word counts start from the pairs already learned
         if next[Self.wordsKey] == nil {
             var w: [String: Int] = [:]
-            for (ctx, m) in next where !ctx.contains(" ") { for (k, c) in m { w[k, default: 0] += c } }
+            for (ctx, m) in next where !ctx.contains(" ") && ctx != Self.startsKey { for (k, c) in m { w[k, default: 0] += c } }
             next[Self.wordsKey] = w
         }
     }
@@ -49,10 +51,26 @@ final class NGrams {
         scheduleSave()
     }
 
+    func learnStart(_ s: String) {
+        guard !s.isEmpty else { return }
+        next[Self.startsKey, default: [:]][s.lowercased(), default: 0] += 1
+        dirty = true
+        scheduleSave()
+    }
+
+    /// What to offer in an empty field: the user's own beginnings in this language (3+ times), then greetings.
+    func starts(_ lang: KeyboardLang, hour: Int, limit: Int) -> [String] {
+        let mine = (next[Self.startsKey] ?? [:]).filter { $0.value >= 3 && KeyboardLang.of($0.key) == lang }
+            .sorted { ($0.value, $1.key) > ($1.value, $0.key) }.prefix(3).map(\.key)
+        var seen = Set<String>()
+        return Array((mine + Greeting.list(lang, hour: hour)).filter { seen.insert($0.lowercased()).inserted }.prefix(limit))
+            .map { $0.prefix(1).uppercased() + $0.dropFirst() }
+    }
+
     private func bump(_ ctx: String, _ w: String) {
         if next[ctx] == nil, next.count >= Self.maxContexts {
             // forget the contexts seen least
-            let weakest = next.filter { $0.key != Self.wordsKey }.min { $0.value.values.reduce(0, +) < $1.value.values.reduce(0, +) }?.key
+            let weakest = next.filter { $0.key != Self.wordsKey && $0.key != Self.startsKey }.min { $0.value.values.reduce(0, +) < $1.value.values.reduce(0, +) }?.key
             if let k = weakest { next[k] = nil }
         }
         next[ctx, default: [:]][w, default: 0] += 1
@@ -117,6 +135,18 @@ final class NGrams {
                 guard let u, let d = try? JSONEncoder().encode(snapshot) else { return }
                 try? d.write(to: u, options: .atomic)
             }
+        }
+    }
+}
+
+/// The first words of a message for someone whose habits are not known yet; the greeting follows the time of day.
+enum Greeting {
+    static func list(_ lang: KeyboardLang, hour: Int) -> [String] {
+        let part = (5..<12).contains(hour) ? 0 : (12..<18).contains(hour) ? 1 : 2
+        switch lang {
+        case .ru: return ["Привет", ["Доброе утро", "Добрый день", "Добрый вечер"][part], "Здравствуйте"]
+        case .uk: return ["Привіт", ["Доброго ранку", "Добрий день", "Добрий вечір"][part], "Вітаю"]
+        case .en: return ["Hi", ["Good morning", "Good afternoon", "Good evening"][part], "Hello"]
         }
     }
 }

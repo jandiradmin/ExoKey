@@ -6,11 +6,12 @@ final class People {
     static let shared = People()
     private(set) var names: [String] = []                 // display forms: "Виталий", "Ткачишин"
     private(set) var emails: [(email: String, name: String)] = []
+    private var own: [String] = []
     struct Contact { let name: String; let phones: [String]; let emails: [String]; let company: String; let tokens: [String] }
     private(set) var contacts: [Contact] = []
 
     func reload(_ controller: UIInputViewController) {
-        guard KLog.defaults.object(forKey: "contacts") as? Bool ?? true else { names = []; emails = []; return }
+        guard KLog.defaults.object(forKey: "contacts") as? Bool ?? true else { names = []; emails = []; own = []; return }
         var set = Set<String>()
         controller.requestSupplementaryLexicon { [weak self] lex in
             for e in lex.entries where e.userInput.first?.isUppercase == true && e.userInput.allSatisfy({ $0.isLetter || $0 == "-" }) {
@@ -40,16 +41,18 @@ final class People {
             DispatchQueue.main.async {
                 self?.names = Array(set)
                 self?.emails = emails
+                self?.own = mine
                 self?.contacts = contacts
                 KLog.write("people: names=\(set.count) emails=\(emails.count) mine=\(mine.count)")
             }
         }
     }
 
-    /// E-mails for what is being typed: "vit@" → Vitaliy's address, "jan" → jandir@…; in an e-mail field any start.
+    /// E-mails for what is being typed: "vit@" → Vitaliy's address, "jan" → jandir@…; in an e-mail field two letters
+    /// are enough. Nothing typed yet or one letter: only the user's own addresses (from the app), never a contact's.
     func emails(for token: String, emailField: Bool) -> [String] {
         let t = token.lowercased()
-        if t.isEmpty { return emailField ? emails.prefix(3).map(\.email) : [] }
+        if t.count < 2 { return emailField ? own.filter { $0.lowercased().hasPrefix(t) } : [] }
         var out: [String] = []
         if t.hasPrefix("@") {
             return []

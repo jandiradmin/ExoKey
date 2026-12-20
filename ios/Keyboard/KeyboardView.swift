@@ -758,7 +758,7 @@ final class KeyboardView: UIView {
         // and the fix (if any) comes on the "previous word" button
         let shortcut = abbrevMatch(typed, before: String(before.dropLast(typed.count)))
         let fix = shortcut == nil ? ready?.fix : nil          // a shortcut is never "fixed" ("кд" stays "кд")
-        if ready == nil, shortcut == nil, typed.count >= 3, autocorrectOn, !Self.simple { offerPreviousFix(typed) }
+        if ready == nil, shortcut == nil, typed.count >= 3, autocorrectOn, !Self.simple { offerPreviousFix(typed, before: String(before.dropLast(typed.count))) }
         if let m = shortcut, m.orig == typed {
             prevFix = (typed, m.expansions)               // still offered after the space
         } else if autocorrectOn, !Self.simple, !typed.isEmpty, !keepAsTyped.contains(typed.lowercased()), let fix, !People.shared.isName(typed) || fix.lowercased() == typed.lowercased(),
@@ -813,12 +813,12 @@ final class KeyboardView: UIView {
 
     /// Worked out in the background for a word finished before its fix was ready: a clear fix replaces the word
     /// if nothing was typed after it yet (Backspace still brings it back); otherwise the "↩" button offers it.
-    private func offerPreviousFix(_ typed: String) {
+    private func offerPreviousFix(_ typed: String, before: String) {
         let lang = self.lang, near = self.neighbors
         work.async { [weak self] in
             let sg = Suggester.shared
             let ff = sg.fixes(sg.norm(typed, lang), lang: lang, near: near, final: true, deep: true)
-            let sure = sg.autocorrect(typed, lang: lang, near: near, finalFixes: ff) ?? sg.nameCase(typed, lang)
+            let sure = sg.autocorrect(typed, before: before, lang: lang, near: near, finalFixes: ff) ?? sg.nameCase(typed, lang)
             let best = ff.first(where: { $0.p >= 0.25 || $0.w.contains(" ") })?.w
             DispatchQueue.main.async {
                 guard let self else { return }
@@ -829,6 +829,13 @@ final class KeyboardView: UIView {
                 if let best { self.setChip(typed, Self.matchCase(best, typed)) }
             }
         }
+    }
+
+    /// Ordinary text: not a search, an address, a name or a number field.
+    private var isMessageField: Bool {
+        guard let p = proxy, capitalsAllowed, (p.keyboardType ?? .default) == .default else { return false }
+        if let c = p.textContentType ?? nil, !c.rawValue.isEmpty { return false }
+        return ![.search, .google, .yahoo, .go, .join, .route].contains(p.returnKeyType ?? .default)
     }
 
     /// The field wants capitals (not a login, e-mail or code field).
@@ -856,6 +863,7 @@ final class KeyboardView: UIView {
         let ws = NGrams.sentenceWords(before)
         guard let w = ws.last, knownWord(w) else { return }
         NGrams.shared.learn(ws)
+        if before.split(whereSeparator: \.isWhitespace).count == 1 { NGrams.shared.learnStart(w) }
         learnGender(before)
     }
 
@@ -1271,6 +1279,15 @@ final class KeyboardView: UIView {
         // phrases from Apple's model: off — asking the system whether the model is ready froze the keyboard
         // for 0.45–0.85 s after every space (the log: "MAIN STALL … after refresh"), and the model is unavailable here
         if word.isEmpty, let pf = prevFix, ctx.hasSuffix(pf.typed + " ") { bar.show(pf.fixes, typed: ""); lastShown = pf.fixes; return }
+        // an empty message: how the user usually starts, or a greeting
+        if word.isEmpty, !symbolsMode, ctx.isEmpty, proxy?.hasText != true, isMessageField {
+            let s = NGrams.shared.starts(lang, hour: Calendar.current.component(.hour, from: Date()), limit: SuggestionBar.slots)
+            contactToken = nil; emailToken = nil; abbrevToken = nil
+            latest.bump()
+            bar.show(s, typed: "")
+            lastShown = s
+            return
+        }
         // after a space: the next word (and a short phrase) the user usually writes here
         if word.isEmpty, !symbolsMode, !Self.simple, ctx.last == " " {
             let words = NGrams.sentenceWords(ctx)
@@ -1363,7 +1380,7 @@ final class KeyboardView: UIView {
             }
             // what space would do with this word: worked out here, never on the key press itself
             let finalFixes = sg.fixes(key, lang: lang, near: near, final: true, deep: true)
-            var fix = sg.autocorrect(word, lang: lang, near: near, finalFixes: finalFixes)
+            var fix = sg.autocorrect(word, before: before, lang: lang, near: near, finalFixes: finalFixes)
             // the "↩" button only for a likely slip (not "кей" → "ей": dropping the first letter)
             var fixes = Array(finalFixes.filter { $0.p >= 0.25 || $0.w.contains(" ") }.prefix(3).map(\.w))
             // a contact name that isn't a dictionary word: written as in the contacts ("даша" → "Даша"), and
@@ -1582,6 +1599,7 @@ final class KeyboardView: UIView {
         let ctxNow = (proxy?.documentContextBeforeInput ?? "")
         let ws = NGrams.sentenceWords(ctxNow)
         for i in max(1, ws.count - s.split(separator: " ").count + 1)...max(1, ws.count) { NGrams.shared.learn(Array(ws.prefix(i))) }
+        if ctxNow.trimmingCharacters(in: .whitespaces) == s { NGrams.shared.learnStart(s) }
         learnGender(String(ctxNow.dropLast()))
         lastWasSpace = true
         if shift == .once { shift = .off; shiftIsAuto = false; refreshTitles() }
