@@ -268,6 +268,26 @@ const SIGNS = {"CN¥": "CNY", "RMB¥": "CNY", "CNY¥": "CNY", "JP¥": "JPY", "US
 // Codes that may be glued to the amount: "CNY133888", "人民币133888".
 const GLUED = new Set([...COMMON_CODES, "RMB", "CNH", "人民币", "人民幣"]);
 
+// Typographic fractions: "½", "⅜", "³⁄₁₆". Keep in sync with Fractions in Lexer.swift.
+const FRACTIONS = { "½": [1, 2], "⅓": [1, 3], "⅔": [2, 3], "¼": [1, 4], "¾": [3, 4], "⅕": [1, 5], "⅖": [2, 5], "⅗": [3, 5], "⅘": [4, 5],
+  "⅙": [1, 6], "⅚": [5, 6], "⅐": [1, 7], "⅛": [1, 8], "⅜": [3, 8], "⅝": [5, 8], "⅞": [7, 8], "⅑": [1, 9], "⅒": [1, 10] };
+const SUP = "⁰¹²³⁴⁵⁶⁷⁸⁹", SUB = "₀₁₂₃₄₅₆₇₈₉";
+// 3, 4 → "¾"; 3, 16 → "³⁄₁₆".
+function fractionText(n, d) {
+  const g = Object.keys(FRACTIONS).find((k) => FRACTIONS[k][0] === n && FRACTIONS[k][1] === d);
+  const small = (x, set) => [...String(x)].map((c) => set[+c]).join("");
+  return g || small(n, SUP) + "⁄" + small(d, SUB);
+}
+// Fraction starting at i → [value, end index] or null.
+function readFraction(s, i) {
+  const g = FRACTIONS[s[i]];
+  if (g) return [g[0] / g[1], i + 1];
+  const m = /^([⁰¹²³⁴⁵⁶⁷⁸⁹]{1,4})[⁄∕/]([₀₁₂₃₄₅₆₇₈₉]{1,4})/.exec(s.slice(i, i + 9));
+  if (!m) return null;
+  const num = (t, set) => +[...t].map((c) => set.indexOf(c)).join(""), d = num(m[2], SUB);
+  return d > 0 ? [num(m[1], SUP) / d, i + m[0].length] : null;
+}
+
 class Lexer {
   /** `vars`: names already in use, never split into a code and a number. */
   constructor(text, base, settings, vars = new Map()) {
@@ -295,13 +315,17 @@ class Lexer {
         const dt = this.lexDateTime(i);
         if (dt) { push(dt.kind, s.slice(i, dt.end), i, dt.end, dt.num); i = dt.end; continue; }
       }
-      if (isDigit(c) || leadingSep) {
-        const [v, e] = this.lexNumber(i);
+      const glyph = readFraction(s, i);
+      if (isDigit(c) || leadingSep || glyph) {
+        let [v, e] = glyph || this.lexNumber(i);
+        // "2½", "2 ½": a whole number and a fraction.
+        const f = !glyph && Number.isInteger(v) && readFraction(s, s[e] === " " ? e + 1 : e);
+        if (f) { v += f[0]; e = f[1]; }
         push("num", s.slice(i, e), i, e, v);
         i = e;
         if (i + 1 < n) {
           const x = this.code(i);
-          if ((x === 120 || x === 88 || x === 0x445) && isDigit(this.code(i + 1))) { push("op", "*", i, i + 1); i++; }
+          if ((x === 120 || x === 88 || x === 0x445) && (isDigit(this.code(i + 1)) || readFraction(s, i + 1))) { push("op", "*", i, i + 1); i++; }
         }
         continue;
       }
@@ -341,7 +365,7 @@ class Lexer {
           if (i + 1 < n && s[i + 1] === "*") { push("op", "^", i, i + 2); i += 2; } else { push("op", "*", i, i + 1); i++; }
           break;
         case "×": case "·": case "∙": push("op", "*", i, i + 1); i++; break;
-        case "÷": push("op", "/", i, i + 1); i++; break;
+        case "÷": case "⁄": case "∕": push("op", "/", i, i + 1); i++; break;
         case "→": push("op", "->", i, i + 1); i++; break;
         case "+": case "/": case "^": case "%": case "!": case "=": push("op", ch, i, i + 1); i++; break;
         default: throw new CalcError(tr("unknownChar", ch));
@@ -647,6 +671,11 @@ class Parser {
   fracSpec(k) {
     const tk = this.at(k);
     if (tk.kind === "ident" && FRAC_WORDS.has(tk.text.toLowerCase()) && this.at(k + 1).kind === "eof") return [16, 1];
+    // The same as one sign: "½", "¹⁄₁₆".
+    if (tk.kind === "num" && tk.num > 0 && this.at(k + 1).kind === "eof" && readFraction(tk.text, 0)) {
+      const g = [2, 4, 8, 16, 32, 64].find((x) => tk.num * x === 1);
+      if (g) return [g, 1];
+    }
     if (tk.kind !== "num" || tk.num !== 1 || !this.isOp(this.at(k + 1), "/") || this.at(k + 2).kind !== "num" || this.at(k + 3).kind !== "eof") return null;
     const d = this.at(k + 2).num;
     return [2, 4, 8, 16, 32, 64].includes(d) ? [d, 3] : null;
@@ -1361,6 +1390,17 @@ export class PinStore {
   toJSON() { return this.pins; }
 }
 
+// The line without its comment and label.
+const lineBody = (line) => line.split("//")[0].replace(/^[^:=(]*\p{L}[^:=(]*:/u, "").trim();
+const shortLine = (line) => { const s = lineBody(line); return s.length > 24 ? s.slice(0, 23) + "…" : s; };
+// Nothing that could mix with the neighbours in a sum: "9898", "100*3", "25 USD".
+const isSimpleTerm = (s) => /^[\d.,*/^×÷()½⅓⅔¼¾⅛⅜⅝⅞ ]*\d?[\d½⅓⅔¼¾⅛⅜⅝⅞)]( ?[$€₴£¥″′]| (?!in$)\p{L}+)?$/u.test(s);
+// "total", "Bills: итого", "total in usd": already a sum of the lines above.
+function isTotalLine(line) {
+  const m = /^(\p{L}+)\s*(.?)/u.exec(lineBody(line).toLowerCase());
+  return !!m && (SUM_WORDS.has(m[1]) || AVG_WORDS.has(m[1])) && m[2] !== "(" && m[2] !== "=";
+}
+
 export class Engine {
   constructor(rates) {
     this.rates = rates;
@@ -1468,6 +1508,72 @@ export class Engine {
     return res;
   }
 
+  // Sum of the result column (or of `rows` = [from, to)) for the status line. Keep in sync with Totals.swift.
+  // A bare number: the unit is dropped. Dates, times, percents, failed lines and different units are an error.
+  // → { count, text: "419,806.05" or the error, number: "419806.05" or null } or null.
+  total(lines, results, rows = null) {
+    const [from, to] = rows || [0, results.length];
+    let sum = 0, count = 0, bad = null, unit = null;
+    for (let k = from; k < to && k < results.length && k < lines.length; k++) {
+      if (isTotalLine(lines[k])) continue;
+      const r = results[k], v = r.value;
+      if (!v) {
+        // Plain notes are not an error, a failed calculation is (it shows "?").
+        if (r.error && /\p{N}/u.test(lines[k])) { count++; bad = bad || tr("totalBad", shortLine(lines[k])); }
+        continue;
+      }
+      count++;
+      if (v.kind !== "plain" || v.isPercent || isHMS(v) || !isFinite(v.num)) { bad = bad || tr("totalBad", r.display || shortLine(lines[k])); continue; }
+      if (v.unit) {
+        if (unit && unit !== v.unit.id) bad = bad || tr("totalUnits", unit, v.unit.id);
+        unit = unit || v.unit.id;
+      }
+      sum += v.num;
+    }
+    if (!count) return null;
+    if (bad) return { count, text: bad, number: null };
+    const text = this.number(sum, this.settings.decimals);
+    return { count, text, number: this.groupSep ? text.split(this.groupSep).join("") : text };
+  }
+
+  // The rows as one editable expression: "100*3", "20/4" → "(100*3 + 20/4)".
+  // A row that needs other lines (variables, prev, total) gives its result instead.
+  // null when a row is not a number (the same rows `total` complains about).
+  expression(lines, results, rows) {
+    const out = [];
+    for (let k = rows[0]; k < rows[1] && k < results.length && k < lines.length; k++) {
+      const v = results[k].value;
+      if (isTotalLine(lines[k])) continue;
+      if (!v) { if (results[k].error && /\p{N}/u.test(lines[k])) return null; continue; }
+      if (v.kind !== "plain" || v.isPercent || isHMS(v) || !isFinite(v.num)) return null;
+      out.push(this.sourceText(lines[k], v) ?? this.plainText(v));
+    }
+    if (!out.length) return null;
+    return out.length === 1 ? out[0] : "(" + out.map((t) => (isSimpleTerm(t) ? t : `(${t})`)).join(" + ") + ")";
+  }
+
+  // What was typed on the line, if it means the same on its own.
+  sourceText(line, v) {
+    const s = lineBody(line);
+    const tries = s.includes("=") ? [s.slice(0, s.lastIndexOf("=")), s.slice(s.indexOf("=") + 1)] : [s];   // "14*5 = 70", "price = 1250"
+    for (const t of tries.map((x) => x.trim())) {
+      if (!t) continue;
+      if (t.toLowerCase().split(/[^\p{L}]+/u).some((w) => PREV_WORDS.has(w) || SUM_WORDS.has(w) || AVG_WORDS.has(w))) continue;
+      const r = this.evaluate([`(${t})`])[0].value;
+      if (!r || r.kind !== "plain" || r.isPercent || (r.unit ? r.unit.id : "") !== (v.unit ? v.unit.id : "")) continue;
+      // Exchange rates may have moved since the line was calculated.
+      if ((v.unit && v.unit.dim === "currency") || Math.abs(r.num - v.num) <= 1e-9 * Math.max(1, Math.abs(v.num))) return t;
+    }
+    return null;
+  }
+
+  // No thousands separators and up to 12 digits, so the pasted numbers are exact.
+  plainText(v) {
+    let n = String(Number(v.num.toPrecision(12)));
+    if (this.settings.decimalSeparator === ",") n = n.replace(".", ",");
+    return v.unit ? n + ({ in: "″", ft: "′", "°": "°" }[v.unit.id] || " " + v.unit.id) : n;
+  }
+
   format(v) {
     if (v.kind === "clock") return this.formatClock(v);
     if (v.kind === "date") return this.formatDate(v.num);
@@ -1524,12 +1630,12 @@ export class Engine {
     const b = r + (feet ? "″" : " " + this.unitName(s, rest, this.settings.decimals));
     return (x < 0 ? "-" : "") + a + " " + b;
   }
-  // 2.75 with 16 → "2 3/4"; 0.375 → "3/8"; rounded to the nearest 1/d.
+  // 2.75 with 16 → "2¾"; 0.1875 → "³⁄₁₆"; rounded to the nearest 1/d.
   fraction(x, d) {
     const n = Math.round(Math.abs(x) * d), w = Math.floor(n / d), r = n % d;
     let s;
     if (!r) s = this.number(w, 0);
-    else { let a = r, b = d; while (b) [a, b] = [b, a % b]; s = (w > 0 ? this.number(w, 0) + " " : "") + `${r / a}/${d / a}`; }
+    else { let a = r, b = d; while (b) [a, b] = [b, a % b]; s = (w > 0 ? this.number(w, 0) : "") + fractionText(r / a, d / a); }
     return (x < 0 && n > 0 ? "-" : "") + s;
   }
   formatClock(v) {
