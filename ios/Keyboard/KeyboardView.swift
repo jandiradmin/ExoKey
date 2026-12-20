@@ -199,6 +199,7 @@ final class KeyboardView: UIView {
         bar.onChip = { [weak self] in self?.applyChip() }
         bar.onSettings = { [weak self] in self?.openSettings() }
         bar.onPhrase = { [weak self] in self?.pickPhrase($0) }
+        KLog.removeOldLog()
         KLog.write("start fullAccess=\(controller.hasFullAccess) group=\(FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: KLog.group) != nil)")
         KLog.defaults.removeObject(forKey: "logLines")      // the old log kept in settings (heavy)
         KLog.write("mode: \(Self.simple ? "simple" : "full")")
@@ -1924,6 +1925,8 @@ final class SettingsPanel: UIView {
             debugItems.forEach { $0.isHidden = !show }
             more.setTitle(show ? "Для отладки ▾" : "Для отладки ▸", for: .normal)
         }, for: .touchUpInside)
+
+        more.isHidden = !KLog.dev
 
         let stack = UIStackView(arrangedSubviews: [lTitle] + langRows + [gTitle, seg, auto, emojiKey, translate, tNote, people, calc, vib, strength, shortTap, note, prev, more] + debugItems + [save])
         stack.setCustomSpacing(16, after: debugItems.last!)

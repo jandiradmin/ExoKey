@@ -1,7 +1,8 @@
 import Foundation
 
 /// Debug log kept in the shared settings (written through the system even without Full Access);
-/// read from the Mac with ios/pull_log.sh. Contains typed words — prototype only.
+/// read from the Mac with ios/pull_log.sh. Contains typed words, so it exists only in builds made on the Mac (build 1000):
+/// in TestFlight and App Store builds nothing is written and a log left by an older build is deleted.
 enum KLog {
     static let group = "group.com.jandiradmin.exokeymobile"
     static let defaults = UserDefaults(suiteName: group) ?? .standard
@@ -10,7 +11,17 @@ enum KLog {
     private static var flushing = false
     private static let fmt: DateFormatter = { let f = DateFormatter(); f.dateFormat = "HH:mm:ss.SSS"; return f }()
 
-    static var enabled: Bool { defaults.object(forKey: "log") as? Bool ?? true }
+    /// A build from the Mac (CURRENT_PROJECT_VERSION=1000), not from TestFlight or the App Store.
+    static let dev = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String == "1000"
+    static var enabled: Bool { dev && defaults.object(forKey: "log") as? Bool ?? true }
+
+    /// Older TestFlight builds kept a log with typed words: remove it.
+    static func removeOldLog() {
+        guard !dev, let root = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) else { return }
+        queue.async {
+            for f in ["Library/keyboard.log", "keyboard.log"] { try? FileManager.default.removeItem(at: root.appendingPathComponent(f)) }
+        }
+    }
 
     /// Library/ of the shared folder: the Mac can copy files from there (not from the folder's root).
     private static let fileURL: URL? = {
