@@ -70,6 +70,12 @@ final class People {
         return out.filter { seen.insert($0.lowercased()).inserted }
     }
 
+    /// The user's own addresses (from the app) that start like the typed text.
+    func own(startingWith t: String) -> [String] {
+        let l = t.lowercased()
+        return own.filter { $0.lowercased().hasPrefix(l) && $0.count > t.count }
+    }
+
     /// Contact names starting like the typed word (≥ 2 letters).
     func names(startingWith w: String) -> [String] {
         guard w.count >= 2 else { return [] }

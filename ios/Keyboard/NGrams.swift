@@ -15,6 +15,9 @@ final class NGrams {
     }
     /// How the user starts a text ("Привет", "Добрый день"), stored in `next` under this key.
     private static let startsKey = "\u{1}starts"
+    /// Whole addresses the user wrote: e-mails ("name@mail.com") and links ("www.site.com"), stored under this key.
+    private static let emailsKey = "\u{1}emails"
+    private static func isMeta(_ k: String) -> Bool { k.hasPrefix("\u{1}") }
     private var dirty = false
     private let saveQueue = DispatchQueue(label: "ngrams-save", qos: .utility)
     private static let maxContexts = 30_000
@@ -29,7 +32,7 @@ final class NGrams {
         // older files: the word counts start from the pairs already learned
         if next[Self.wordsKey] == nil {
             var w: [String: Int] = [:]
-            for (ctx, m) in next where !ctx.contains(" ") && ctx != Self.startsKey { for (k, c) in m { w[k, default: 0] += c } }
+            for (ctx, m) in next where !ctx.contains(" ") && !Self.isMeta(ctx) { for (k, c) in m { w[k, default: 0] += c } }
             next[Self.wordsKey] = w
         }
     }
@@ -51,6 +54,73 @@ final class NGrams {
         scheduleSave()
     }
 
+    /// A word that is not in the dictionary ("exokey", a login, slang): only counted. Written 3+ times and left
+    /// as typed, it becomes the user's own word (suggested, not "fixed", learned in pairs).
+    func learnNew(_ w: String) {
+        var m = words
+        if m[w] == nil, m.count >= 60_000 { m = m.filter { $0.value > 1 } }     // forget words seen once
+        m[w, default: 0] += 1
+        words = m
+        dirty = true
+        scheduleSave()
+    }
+
+    /// A whole e-mail address the user wrote.
+    func learnEmail(_ e: String) {
+        var m = next[Self.emailsKey] ?? [:]
+        if m[e] == nil, m.count >= 500 { m = m.filter { $0.value > 1 } }
+        m[e, default: 0] += 1
+        next[Self.emailsKey] = m
+        dirty = true
+        scheduleSave()
+    }
+
+    /// The user's own addresses (written twice or more) that start like the typed text, most written first.
+    /// A link only once the text looks like one ("www", "http", a dot): "cnn" stays a word.
+    func emails(startingWith prefix: String) -> [String] {
+        let p = prefix.lowercased()
+        let linkLike = p.contains(".") || p.hasPrefix("www") || p.hasPrefix("http")
+        return (next[Self.emailsKey] ?? [:]).filter { $0.value >= 2 && $0.key.count > p.count && $0.key.hasPrefix(p)
+            && ($0.key.contains("@") || linkLike) }
+            .sorted { ($0.value, $1.key) > ($1.value, $0.key) }.map(\.key)
+    }
+
+    /// "name@mail.com" (trailing punctuation dropped), lower case; nil if the token is not an address.
+    static func email(_ token: Substring) -> String? {
+        let t = token.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: ".,;:!?)»\"'"))
+        guard let at = t.firstIndex(of: "@"), at != t.startIndex else { return nil }
+        let host = t[t.index(after: at)...]
+        guard !host.contains("@"), let dot = host.lastIndex(of: "."), dot != host.startIndex,
+              host[host.index(after: dot)...].count >= 2, host[host.index(after: dot)...].allSatisfy(\.isLetter),
+              !t.contains(where: \.isWhitespace) else { return nil }
+        return t
+    }
+
+    /// "www.cnn.com", "github.com/user", "https://site.org/a" (trailing punctuation dropped), lower case; nil if not a link.
+    static func link(_ token: Substring) -> String? {
+        let t = token.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: ".,;:!?)»\"'(«"))
+        guard t.allSatisfy(\.isASCII), !t.contains("@") else { return nil }
+        let rest = t.hasPrefix("https://") ? t.dropFirst(8) : t.hasPrefix("http://") ? t.dropFirst(7) : Substring(t)
+        let host = rest.split(separator: "/", maxSplits: 1, omittingEmptySubsequences: false).first ?? ""
+        let parts = host.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count >= 2, parts.allSatisfy({ !$0.isEmpty && $0.allSatisfy { $0.isLetter || $0.isNumber || $0 == "-" } }),
+              let tld = parts.last, tld.count >= 2, tld.allSatisfy(\.isLetter) else { return nil }
+        return t
+    }
+
+    /// Part of an address or a number, not a word: "www.cnn", "name@gm", "site.com/pa", "192.168.5".
+    /// Nothing in it is fixed, suggested as a word, learned as a word, or ended with a full stop.
+    static func isTech(_ token: Substring) -> Bool {
+        let t = token.drop { "(«\"'".contains($0) }
+        guard t.contains(where: { $0.isLetter || $0.isNumber }) else { return false }
+        if t.contains("@") || t.contains("://") { return true }
+        guard t.allSatisfy(\.isASCII) else { return false }          // "т.е", "и.т.д" stay words
+        if t.dropFirst().contains("/") { return true }
+        // a dot with something after it
+        if let d = t.firstIndex(of: "."), t[t.index(after: d)...].contains(where: { $0.isLetter || $0.isNumber }) { return true }
+        return false
+    }
+
     func learnStart(_ s: String) {
         guard !s.isEmpty else { return }
         next[Self.startsKey, default: [:]][s.lowercased(), default: 0] += 1
@@ -70,7 +140,7 @@ final class NGrams {
     private func bump(_ ctx: String, _ w: String) {
         if next[ctx] == nil, next.count >= Self.maxContexts {
             // forget the contexts seen least
-            let weakest = next.filter { $0.key != Self.wordsKey && $0.key != Self.startsKey }.min { $0.value.values.reduce(0, +) < $1.value.values.reduce(0, +) }?.key
+            let weakest = next.filter { !Self.isMeta($0.key) }.min { $0.value.values.reduce(0, +) < $1.value.values.reduce(0, +) }?.key
             if let k = weakest { next[k] = nil }
         }
         next[ctx, default: [:]][w, default: 0] += 1

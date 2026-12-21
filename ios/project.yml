@@ -32,6 +32,7 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: ExoKey
+        CFBundleShortVersionString: "1.0.1"
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
         CFBundleLocalizations: [en, uk, ru]
@@ -102,6 +103,7 @@ targets:
       path: Keyboard/Info.plist
       properties:
         CFBundleDisplayName: ExoKey
+        CFBundleShortVersionString: "1.0.1"
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.keyboard-service

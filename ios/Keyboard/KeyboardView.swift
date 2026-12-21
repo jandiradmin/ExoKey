@@ -758,11 +758,14 @@ final class KeyboardView: UIView {
         // nothing is computed on the key press: if the background hasn't finished this word, space goes in now
         // and the fix (if any) comes on the "previous word" button
         let shortcut = abbrevMatch(typed, before: String(before.dropLast(typed.count)))
-        let fix = shortcut == nil ? ready?.fix : nil          // a shortcut is never "fixed" ("кд" stays "кд")
-        if ready == nil, shortcut == nil, typed.count >= 3, autocorrectOn, !Self.simple { offerPreviousFix(typed, before: String(before.dropLast(typed.count))) }
+        // an address or a number ("www.cnn.com", "192.168.5.44") is left as typed
+        let tech = before.split(whereSeparator: \.isWhitespace).last.map(NGrams.isTech) ?? false
+        if tech { KLog.write("space after an address / number: left as typed") }
+        let fix = shortcut == nil && !tech ? ready?.fix : nil          // a shortcut is never "fixed" ("кд" stays "кд")
+        if ready == nil, shortcut == nil, !tech, typed.count >= 3, autocorrectOn, !Self.simple { offerPreviousFix(typed, before: String(before.dropLast(typed.count))) }
         if let m = shortcut, m.orig == typed {
             prevFix = (typed, m.expansions)               // still offered after the space
-        } else if autocorrectOn, !Self.simple, !typed.isEmpty, !keepAsTyped.contains(typed.lowercased()), let fix, !People.shared.isName(typed) || fix.lowercased() == typed.lowercased(),
+        } else if autocorrectOn, !Self.simple, !typed.isEmpty, !keepAsTyped.contains(typed.lowercased()), NGrams.shared.count(of: typed.lowercased()) < 3, let fix, !People.shared.isName(typed) || fix.lowercased() == typed.lowercased(),
            fix.lowercased() != typed.lowercased() || capitalsAllowed {
             let shown = Self.matchCase(fix, typed)
             replaceTail(typed, with: shown)
@@ -770,7 +773,7 @@ final class KeyboardView: UIView {
             lastCorrection = (typed, shown)
             lastWasSpace = false
             KLog.write("autocorrect «\(typed)» → «\(shown)»")
-        } else if let r = ready, !r.fixes.isEmpty {
+        } else if !tech, let r = ready, !r.fixes.isEmpty {
             // not sure which fix: keep offering them for the word just finished
             prevFix = (typed, r.fixes.map { Self.matchCase($0, typed) })
             setChip(typed, Self.matchCase(r.fixes[0], typed))
@@ -778,7 +781,8 @@ final class KeyboardView: UIView {
         learnLastWord(before)
         let after: String
         // double space → ". " after a word, "? " when the sentence is a question ("где ты сейчас")
-        if lastWasSpace, page != .numbers, before.hasSuffix(" "), let c = before.dropLast().last, c.isLetter || c.isNumber {
+        if lastWasSpace, page != .numbers, before.hasSuffix(" "), let c = before.dropLast().last, c.isLetter || c.isNumber,
+           !(before.dropLast().split(whereSeparator: \.isWhitespace).last.map(NGrams.isTech) ?? false) {
             let mark = SentenceEnd.mark(String(before.dropLast()))
             proxy?.deleteBackward()
             proxy?.insertText(mark)
@@ -823,7 +827,7 @@ final class KeyboardView: UIView {
             let best = ff.first(where: { $0.p >= 0.25 || $0.w.contains(" ") })?.w
             DispatchQueue.main.async {
                 guard let self else { return }
-                if let sure, !self.keepAsTyped.contains(typed.lowercased()),
+                if let sure, !self.keepAsTyped.contains(typed.lowercased()), NGrams.shared.count(of: typed.lowercased()) < 3,
                    !People.shared.isName(typed) || sure.lowercased() == typed.lowercased(),
                    sure.lowercased() != typed.lowercased() || self.capitalsAllowed,
                    self.applyLateFix(typed, Self.matchCase(sure, typed)) { return }
@@ -861,8 +865,18 @@ final class KeyboardView: UIView {
     /// Learns the word just finished after the ones before it — only a real word, a contact name or a word the
     /// user kept: a typo ("галости") is not a habit.
     private func learnLastWord(_ before: String) {
+        // a whole e-mail address is one thing to remember, not "gmail" and "com"
+        if let tok = before.split(whereSeparator: \.isWhitespace).last {
+            if let e = NGrams.email(tok) ?? NGrams.link(tok) { NGrams.shared.learnEmail(e); return }
+            if NGrams.isTech(tok) { return }          // "192.168.5.44", "file.txt": not words
+        }
         let ws = NGrams.sentenceWords(before)
-        guard let w = ws.last, knownWord(w) else { return }
+        guard let w = ws.last else { return }
+        // not in the dictionary: counted, becomes the user's word after 3 times (a typo is rarely the same 3 times)
+        guard knownWord(w) else {
+            if w.count >= 2, w.contains(where: \.isLetter) { NGrams.shared.learnNew(w.lowercased()) }
+            return
+        }
         NGrams.shared.learn(ws)
         if before.split(whereSeparator: \.isWhitespace).count == 1 { NGrams.shared.learnStart(w) }
         learnGender(before)
@@ -870,7 +884,7 @@ final class KeyboardView: UIView {
 
     private func knownWord(_ w: String) -> Bool {
         let l = w.lowercased()
-        if keepAsTyped.contains(l) || People.shared.isName(l) { return true }
+        if keepAsTyped.contains(l) || People.shared.isName(l) || NGrams.shared.count(of: l) >= 3 { return true }
         let lang = KeyboardLang.of(l)
         let s = Suggester.main, k = s.norm(l, lang)
         return s.isReal(k, lang) || s.isName(k, lang)
@@ -1328,7 +1342,9 @@ final class KeyboardView: UIView {
         contactToken = nil
         // e-mails: "vit@" → the contact's address; in an e-mail field — any beginning
         let emailField = proxy?.keyboardType == .emailAddress || proxy?.textContentType == .emailAddress || proxy?.textContentType == .username
-        if let e = People.shared.emails(for: token, emailField: emailField).first {
+        // the user's own addresses (from the app, or written twice) in any field after 3 letters, then the contacts'
+        let ownEmails = token.count >= 3 || emailField ? People.shared.own(startingWith: token) + NGrams.shared.emails(startingWith: token) : []
+        if let e = (ownEmails + People.shared.emails(for: token, emailField: emailField)).first {
             emailToken = token
             bar.showWide(e)
             lastShown = [e]
@@ -1336,6 +1352,12 @@ final class KeyboardView: UIView {
             return
         }
         emailToken = nil
+        if NGrams.isTech(Substring(token)) {
+            latest.bump()
+            bar.show([], typed: "")
+            lastShown = []
+            return
+        }
         // the user's shortcuts ("те" → "т.е.", "то есть"): the expansions, the first in the middle
         abbrevToken = nil
         if !word.isEmpty, !symbolsMode, let m = abbrevMatch(word, before: String(ctx.dropLast(word.count))) {
