@@ -46,6 +46,56 @@ const ENDINGS = [
   "ий", "ій", "ия", "ія", "ию", "ію", "ые", "ых", "и", "ы", "і", "а", "я", "у", "ю", "е", "є", "о", "ь", "й",
 ];
 const hasCyrillic = (s) => /[Ѐ-ӿ]/.test(s);
+const COMMON_HINT_UNITS = new Set(["mm", "cm", "m", "km", "in", "ft", "yd", "mi", "g", "kg", "t", "lb", "oz", "ml", "l", "gal", "bbl",
+  "s", "min", "h", "day", "week", "month", "year", "°C", "°F", "m²", "ha"]);
+
+// One name of a unit for a hint, from its names that start with the typed word (`forms`: {w, pos, c0, c1, uk0}).
+// `num` is the number before the word, `conv` — the word goes after "in" / "в".
+function pickHintForm(forms, num, conv, lang, means) {
+  const cyr = hasCyrillic(forms[0].w);
+  const keep = (fs) => (fs.length ? fs : forms);
+  let kind = conv ? "conv" : "one";
+  if (!conv && num) {
+    const n = /^\d+$/.test(num) ? Number(num) : NaN;
+    if (Number.isNaN(n)) kind = "few";
+    else if (!cyr) kind = n === 1 ? "one" : "many";
+    else kind = n % 10 === 1 && n % 100 !== 11 ? "one" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "few" : "many";
+  }
+  if (!cyr) {
+    const fs = keep(forms.filter((f) => f.c0 < 0 || (lang === "es" || lang === "fr" ? f.pos > f.c1 : f.pos < f.c0))).sort((a, b) => a.pos - b.pos);
+    if (lang === "fr") fs.reverse(); // French names follow the Spanish ones
+    const has = (w) => fs.find((f) => f.w === w);
+    // The singular that has a plural, a full name before the symbol ("minute", not "min").
+    const one = fs.find((f) => f.pos > 0 && (has(f.w + "s") || has(f.w + "es"))) ?? fs.find((f) => has(f.w + "s") || has(f.w + "es"))
+      ?? [...fs].sort((a, b) => a.w.length - b.w.length)[0];
+    if (kind === "one") return one.w;
+    return (has(one.w + "s") ?? has(one.w + "es") ?? fs.find((f) => f.w.endsWith("s")) ?? one).w;
+  }
+  const uk = lang === "uk";
+  // Russian names come before the Ukrainian ones.
+  const fs = keep(forms.filter((f) => !(uk ? /[ыэъё]/i : /[іїєґ]/i).test(f.w))).sort((a, b) => (uk ? b.pos - a.pos : a.pos - b.pos));
+  const by = (re) => fs.find((f) => re.test(f.w))?.w;
+  // Feminine names ("миля", "минута", "унция"): 2 мили, 5 миль, 5 минут, 5 унций.
+  // Not "литра" of "литр": a masculine name stands before its other forms.
+  const fem = fs.find((f) => /[ая]$/.test(f.w) && fs.some((g) => g.w.length === f.w.length && g.w.slice(0, -1) === f.w.slice(0, -1) && /[иыі]$/.test(g.w))
+    && !forms.some((g) => g.w === f.w.slice(0, -1) && g.pos < f.pos));
+  let one = fem?.w;
+  if (!one && uk && fs[0].uk0 >= 0) one = fs.filter((f) => f.pos >= f.uk0 - 1).sort((a, b) => a.w.length - b.w.length || a.pos - b.pos)[0]?.w;
+  one ??= [...fs].sort((a, b) => a.pos - b.pos)[0].w;
+  if (kind === "one") return one;
+  if (kind === "conv") {
+    // "в литрах": made from the plain name when the table has no such form, if the stem still reads as this unit.
+    const made = /[ьйяа]$/.test(one) ? one.slice(0, -1) + (/[ьйя]$/.test(one) ? "ях" : "ах") : one + "ах";
+    return by(/[ая]х$/) ?? (!/[\s/]/.test(one) && means(made) ? made : one);
+  }
+  if (fem) {
+    const stem = fem.w.slice(0, -1);
+    if (kind === "few") return fs.find((g) => g.w.length === fem.w.length && g.w.startsWith(stem) && /[иыі]$/.test(g.w)).w;
+    return [stem, stem + "ь", stem + "й"].find((g) => fs.some((f) => f.w === g)) ?? one;
+  }
+  if (kind === "few") return (uk ? by(/[иі]$/) : undefined) ?? by(/[ая]$/) ?? one;
+  return (uk ? by(/(ів|їв)$/) : undefined) ?? by(/(ов|ев|ей|ів|їв)$/) ?? one;
+}
 function stem(s) {
   return s.toLowerCase().split(" ").filter((p) => p.length).map((w) => {
     if ([...w].length < 4 || !hasCyrillic(w)) return w;
@@ -190,6 +240,15 @@ export class UnitRegistry {
     }
     for (const c of COMMON_CODES) words.add(c);
     this.completionWords = [...words].filter((w) => /^\p{L}/u.test(w)).sort();
+    // Where each name stands in its unit's list: English names come first, then Russian, Ukrainian,
+    // Spanish and French. c0/c1 — the first and last Cyrillic name, uk0 — the first with Ukrainian letters.
+    this.forms = new Map();
+    for (const [id, , , aliases] of UNIT_DEFS) {
+      const all = [id, ...aliases];
+      const cyr = all.map(hasCyrillic);
+      const c0 = cyr.indexOf(true), c1 = cyr.lastIndexOf(true), uk0 = all.findIndex((a) => /[іїєґ]/i.test(a));
+      all.forEach((a, pos) => { if (!this.forms.has(a)) this.forms.set(a, { id, pos, c0, c1, uk0 }); });
+    }
   }
   // Codes of the currencies whose name has a word starting with `prefix` (3+ letters), the most used first.
   currencyCodes(prefix) {
@@ -349,9 +408,9 @@ class Lexer {
       switch (ch) {
         case "$": case "€": case "£": case "₴": case "¥": case "₿": case "√": case "℃": case "℉":
           push("ident", ch, i, i + 1); i++; break;
-        // Inches and feet right after a number: 1/8", 5' 10".
+        // Inches and feet right after a number (1/8", 5' 10") or as the target of a conversion ("in ″", "-> ′").
         case '"': case "″": case "'": case "′":
-          if (toks.length && toks[toks.length - 1].kind === "num" && toks[toks.length - 1].end === this.base + i) {
+          if (unitSignAllowed(toks, this.base + i)) {
             push("ident", ch === "″" ? '"' : ch === "′" ? "'" : ch, i, i + 1); i++; break;
           }
           throw new CalcError(tr("unknownChar", ch));
@@ -485,6 +544,13 @@ class Lexer {
 // ───────────────────────── Parser ─────────────────────────
 
 const CONV_WORDS = new Set(["in", "to", "as", "into", "в", "во", "у", "en"]);
+// An inch or foot sign is a unit right after a number or after a conversion word ("in", "в", "->"). Keep in sync with Lexer.unitSignAllowed.
+function unitSignAllowed(toks, at) {
+  const p = toks[toks.length - 1];
+  if (!p) return false;
+  if (p.kind === "num") return p.end === at;
+  return (p.kind === "ident" && CONV_WORDS.has(p.text.toLowerCase())) || (p.kind === "op" && p.text === "->");
+}
 const FORMAT_WORDS = { hex: "hex", bin: "bin", binary: "bin", oct: "oct", octal: "oct", sci: "sci", scientific: "sci", dec: "dec", decimal: "dec" };
 const SCALES = {
   "万": 1e4, "萬": 1e4, "亿": 1e8, "億": 1e8,
@@ -1695,6 +1761,28 @@ export class Engine {
     let [mant, exp] = x.toExponential(digits).split("e");
     if (mant.includes(".")) mant = mant.replace(/0+$/, "").replace(/\.$/, "");
     return mant.replace(".", this.settings.decimalSeparator) + "e" + Number(exp);
+  }
+
+  // Completions of a word typed after `head`, as hints: one per unit, in the form that fits
+  // ("1 дюйм", "2 дюйма", "5 дюймов", "в дюймах", "5 inches"). What the user writes most (`weight`) first,
+  // then the usual units, then squares, cubes, currency codes and compound names ("in" → inch before in²).
+  hintWords(prefix, head = "", weight = () => 0) {
+    const reg = this.registry, groups = new Map();
+    for (const w of this.completions(prefix)) {
+      if (w === prefix) continue;
+      const key = reg.forms.get(w)?.id ?? "\u0000" + w;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(w);
+    }
+    const conv = /(^|\s)(in|to|as|into|в|во|у|en)\s+$/iu.test(head);
+    const num = head.match(/(\d[\d\s.,]*|[½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞])\s*$/u)?.[0].replace(/\s/g, "");
+    const items = [...groups].map(([key, forms], i) => {
+      const w = forms.length > 1 && reg.forms.has(forms[0])
+        ? pickHintForm(forms.map((x) => ({ w: x, ...reg.forms.get(x) })), num, conv, L10n.lang, (m) => reg.lookup(m)?.id === key) : forms[0];
+      const odd = /[\d²³^/ ]/.test(w) ? 2 : /^[A-Z]{2,5}$/.test(w) && prefix !== prefix.toUpperCase() ? 1 : 0;
+      return { w, i, odd, wt: forms.reduce((s, x) => s + weight(x), 0), rare: COMMON_HINT_UNITS.has(key) ? 0 : 1 };
+    });
+    return items.sort((a, b) => b.wt - a.wt || a.odd - b.odd || a.rare - b.rare || a.i - b.i).map((x) => x.w);
   }
 
   completions(prefix) {
