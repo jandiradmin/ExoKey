@@ -73,6 +73,8 @@ final class Settings: ObservableObject {
     @Published var notifications: Bool { didSet { d.set(notifications, forKey: "notifications") } }
     @Published var uiLang: UILang { didSet { d.set(uiLang.rawValue, forKey: "uiLang") } }
     @Published var excludedApps: [String] { didSet { d.set(excludedApps, forKey: "excludedApps") } }
+    /// Web sites where ExoKey is off ("docs.google.com/spreadsheets"): ⌃⌥E in a browser
+    @Published var excludedSites: [String] { didSet { d.set(excludedSites, forKey: "excludedSites") } }
     @Published var aiEnabled: Bool { didSet { d.set(aiEnabled, forKey: "aiEnabled") } }
     @Published var aiMode: AIMode { didSet { d.set(aiMode.rawValue, forKey: "aiMode") } }
     @Published var aiVariant: AIVariant { didSet { d.set(aiVariant.rawValue, forKey: "aiVariant") } }
@@ -142,7 +144,7 @@ final class Settings: ObservableObject {
             "repeatCount": 3, "undosToException": 2, "notifications": true, "uiLang": UILang.system.rawValue,
             "excludedApps": ["com.apple.Terminal", "com.googlecode.iterm2", "com.apple.keychainaccess"],
             "activeLangs": ["en", "ru", "uk"],
-            "aiEnabled": false, "aiMode": AIMode.model.rawValue, "aiPhrases": true, "badgeMode": 1, "spellMode": 1, "abbreviations": Abbreviations.defaultText, "fixNameCase": false, "aiLearnStyle": false, "aiVariant": AIVariant.fast.rawValue, "aiWindowContext": true, "aiMaxWords": 10, "aiDelay": 120, "aiConfidence": 1,
+            "aiEnabled": false, "aiMode": AIMode.model.rawValue, "aiPhrases": true, "badgeMode": 1, "spellMode": 1, "abbreviations": Abbreviations.defaultText, "fixNameCase": false, "aiLearnStyle": false, "aiVariant": AIVariant.fast.rawValue, "aiWindowContext": true, "aiMaxWords": 10, "aiDelay": 80, "aiConfidence": 1,
             "aiLangs": ["en", "ru", "uk"], "aiPersonalization": true, "learnPhrases": false,
             "aiExcludedApps": ["com.apple.Terminal", "com.googlecode.iterm2", "com.microsoft.VSCode",
                                "com.todesktop.230313mzl4w4u92", "com.apple.dt.Xcode", "dev.zed.Zed", "dev.warp.Warp-Stable",
@@ -161,6 +163,7 @@ final class Settings: ObservableObject {
         notifications = d.bool(forKey: "notifications")
         uiLang = UILang(rawValue: d.string(forKey: "uiLang") ?? "") ?? .system
         excludedApps = d.stringArray(forKey: "excludedApps") ?? []
+        excludedSites = d.stringArray(forKey: "excludedSites") ?? []
         aiEnabled = d.bool(forKey: "aiEnabled")
         skipAllCaps = d.bool(forKey: "skipAllCaps")
         aiMode = AIMode(rawValue: d.string(forKey: "aiMode") ?? "") ?? .model

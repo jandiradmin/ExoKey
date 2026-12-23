@@ -24,7 +24,7 @@ final class Predictor {
     private var lastFieldText = ""       // field text from the latest read (for style learning on Return)
 
     // last insertion (for undo and learning)
-    private var lastInsert = ""
+    private(set) var lastInsert = ""
     private(set) var lastInsertedChar: Character?
     private var lastInsertLang: Lang = .en
     private var keysSinceInsert = 0
@@ -63,7 +63,7 @@ final class Predictor {
 
     var available: Bool {
         let s = Settings.shared
-        guard s.aiEnabled, !Engine.shared.excludedApp, !IsSecureEventInputEnabled(), !FieldGuard.focusedIsSensitive() else { return false }
+        guard s.aiEnabled, !Engine.shared.excludedApp, !Engine.shared.formula, !IsSecureEventInputEnabled(), !FieldGuard.focusedIsSensitive() else { return false }
         if let id = NSWorkspace.shared.frontmostApplication?.bundleIdentifier, s.isAIExcluded(id) { return false }
         guard let l = LayoutManager.shared.currentLang, s.aiLangs.contains(l) else { return false }
         return true
@@ -79,7 +79,7 @@ final class Predictor {
     var recentTypedTail: String { recentTyped }
 
     func keyTyped(code: Int64, typed: String?) {
-        Subtitle.shared.keyTyped(code: code)
+        if !Engine.shared.formula { Subtitle.shared.keyTyped(code: code) }
         if let t = typed, t.count == 1 { recentTyped = String((recentTyped + t).suffix(40)) }
         else if code == 51 { if !recentTyped.isEmpty { recentTyped.removeLast() } }
         else if code >= 0 { recentTyped = "" }
@@ -112,6 +112,7 @@ final class Predictor {
 
     func schedule(extraDelay: Double = 0) {
         WindowContext.shared.refresh()
+        if Settings.shared.aiEnabled, Settings.shared.aiMode == .model { AIModel.shared.touch() }
         timer?.invalidate()
         generation += 1
         let delay = Double(max(50, Settings.shared.aiDelay)) / 1000 + extraDelay
@@ -128,6 +129,7 @@ final class Predictor {
         streamTask = nil
         consumed = ""
         namePartial = ""
+        waiting = ""
         generation += 1
         suggestion = ""
         panel.orderOut(nil)
@@ -150,6 +152,8 @@ final class Predictor {
             }
             part = out
         }
+        // what the field will hold once the word is in (a name is retyped with a capital: read the field instead)
+        let expected = part == suggestion && namePartial.isEmpty && !shownText.isEmpty ? shownText + consumed + part : nil
         Injector.lastWasAccept = true
         StyleMemory.shared.lastShown?.accepted = true
         Stats.add(.aiAccepted)
@@ -173,9 +177,9 @@ final class Predictor {
         Log.write("ai: accepted \(all ? "all" : "word")" + Log.words(part))
         if part == suggestion {
             hide()
-            // the app needs a moment to show the inserted text: asking right away read the old caret position
-            // and the next suggestion never came ("suggestions disappear after Tab")
-            schedule(extraDelay: 0.3)
+            // the next suggestion is asked for at once, for the text as it will be; it is shown when the app has
+            // put the inserted word on screen (asking the app right away gave the old caret position)
+            if let e = expected { request(expected: e) } else { schedule(extraDelay: 0.3) }
         } else {
             suggestion.removeFirst(part.count)
             consumed += part        // the stream keeps coming: don't bring the accepted word back
@@ -185,7 +189,7 @@ final class Predictor {
 
     /// Text we inserted is "just typed" too: readContext finds the caret by it (Electron reports the caret off),
     /// otherwise the accepted word looked like text after the caret and the rest of the suggestion vanished.
-    private func noteInserted(_ s: String, erased: Int = 0) {
+    func noteInserted(_ s: String, erased: Int = 0) {
         recentTyped = String((String(recentTyped.dropLast(erased)) + s).suffix(40))
     }
 
@@ -197,6 +201,7 @@ final class Predictor {
         }
         hide()
         Injector.backspaces(lastInsert.count)
+        noteInserted("", erased: lastInsert.count)
         recordRejection()
         keysSinceInsert = 1
     }
@@ -399,6 +404,9 @@ final class Predictor {
         }
         guard range.length == 0 else { return fail("selection") }
         var loc = min(max(0, range.location), ns.length)
+        // a spreadsheet formula ("=SUM(A1" in a cell clicked into): the app's own hints use Tab
+        let lineBefore = ns.substring(to: loc).split(separator: "\n", omittingEmptySubsequences: false).last ?? ""
+        if lineBefore.trimmingCharacters(in: .whitespaces).hasPrefix("=") { Engine.shared.formula = true; return fail("formula") }
         // some Electron editors report the caret at 0 — assume typing at the end
         if loc == 0, ns.length > 0 { loc = ns.length }
         let terminal = Self.terminals.contains(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "")
@@ -427,7 +435,9 @@ final class Predictor {
                 return fail("text-after-caret [\(kinds)] probe=\(fixed.location != NSNotFound) len=\(restOfLine.count) role=\(role as? String ?? "-") value=\(ns.length) caret=\(loc) typed=\(recentTyped.count)")
             }
         }
-        let start = max(0, loc - (terminal ? 4000 : 2000))
+        // a long text is cut in steps of 500: a start moving with every letter made the model read it all again
+        let limit = terminal ? 4000 : 2000
+        let start = loc <= limit ? 0 : ((loc - limit) / 500 + 1) * 500
         var text = ns.substring(with: NSRange(location: start, length: loc - start))
         if terminal { text = Self.terminalText(text) }
         lastFieldText = text
@@ -503,10 +513,40 @@ final class Predictor {
 
     // MARK: Request
 
-    private func request() {
+    /// Field text the suggestion on screen was made for.
+    private var shownText = ""
+    /// A suggestion ready before the app has shown the word just accepted.
+    private var waiting = ""
+
+    /// Shows `waiting` once the field ends with the accepted text (asked every 40 ms, up to 0.8 s).
+    private func presentWhenTyped(_ expected: String, _ lang: Lang, gen: Int, left: Int = 20) {
+        guard gen == generation, !waiting.isEmpty else { return }
+        if let ctx = readContext(), ctx.text.hasSuffix(String(expected.suffix(12))) {
+            let s = waiting
+            waiting = ""
+            present(s, ctx, lang)
+        } else if left > 0 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.04) { [weak self] in
+                self?.presentWhenTyped(expected, lang, gen: gen, left: left - 1)
+            }
+        } else {
+            hide()
+            schedule()          // the field holds something else: start from what is there
+        }
+    }
+
+    /// `expected`: the field's text after an accepted word, when the app may not show it yet.
+    private func request(expected: String? = nil) {
         let gen = generation
         guard available, !Engine.shared.wordUncertain, !SpellFix.shared.isOffering else { return }
-        guard let ctx = readContext() else { return }
+        guard let ctx = expected.map({ Ctx(text: $0, anchor: .zero, kind: .char) }) ?? readContext() else { return }
+        let present: (String) -> Void = { [weak self] s in
+            guard let self else { return }
+            guard let e = expected else { self.present(s, ctx, LayoutManager.shared.currentLang ?? .en); return }
+            let first = self.waiting.isEmpty
+            self.waiting = s
+            if first { self.presentWhenTyped(e, LayoutManager.shared.currentLang ?? .en, gen: gen) }
+        }
         let text = ctx.text
         guard text.trimmingCharacters(in: .whitespacesAndNewlines).count >= 2,
               let lastChar = text.last, !lastChar.isNewline else { return }
@@ -519,7 +559,7 @@ final class Predictor {
 
         // 1) saved phrases
         if s.aiPhrases, s.aiPersonalization, let p = phraseCompletion(text, lang) {
-            present(applyNames(p, partial: partial, lang: lang), ctx, lang)
+            present(applyNames(p, partial: partial, lang: lang))
             return
         }
         // 2) the model leads, as in the early versions: it finishes the current word AND continues the phrase.
@@ -548,7 +588,7 @@ final class Predictor {
                 }
                 out = self.applyNames(out, partial: partial, lang: lang)
                 // the final answer may reject what an earlier streamed piece already showed — don't leave it on screen
-                let dropShown = { if done, self.isVisible { self.hide() } }
+                let dropShown = { if done { self.waiting = ""; if self.isVisible { self.hide() } } }
                 if Self.repeatsTyped(out, text: text, partial: partial) {
                     if done, debug { Log.write("ai: suggestion repeats what was just typed — dropped") }
                     dropShown()
@@ -558,12 +598,12 @@ final class Predictor {
                 let rest = String(out.dropFirst(self.consumed.count))
                 guard !rest.isEmpty else { dropShown(); return }
                 guard rest != self.suggestion else { return }
-                if self.isVisible { self.suggestion = rest; self.layout() } else { self.present(rest, ctx, lang) }
+                if self.isVisible { self.suggestion = rest; self.layout() } else { present(rest) }
             }
             return
         }
         // 3) light mode (no model): screen words, dictionary, habits
-        if let f = fallback(text, partial: partial, lang: lang) { present(applyNames(f, partial: partial, lang: lang), ctx, lang) }
+        if let f = fallback(text, partial: partial, lang: lang) { present(applyNames(f, partial: partial, lang: lang)) }
     }
 
     /// The suggestion just repeats the user's last words ("пока не нужно" + "пока не нужно", "нужно" + "нужно"):
@@ -596,6 +636,22 @@ final class Predictor {
         return bigramNext(text, lang)
     }
 
+    private var steady: (pid: pid_t, text: String, count: Int, at: Date)?
+
+    /// The screen text stays the same while one message is being written: any change on screen (a counter, a new
+    /// line) made the model read the whole prompt again before every suggestion. New for a new message, another
+    /// app or after 20 s without typing.
+    private func steadyContext(_ now: String, pid: pid_t, field: String) -> String {
+        let count = field.count
+        if let s = steady, s.pid == pid, !s.text.isEmpty, Date().timeIntervalSince(s.at) < 20,
+           count >= s.count - 40 || count >= 1500 {
+            steady = (pid, s.text, count, Date())
+            return s.text
+        }
+        steady = (pid, now, count, Date())
+        return now
+    }
+
     /// Prompt = (style examples) + meaningful context above the field + the user's draft.
     /// Plain text for a base model (chosen with tools/test/prompt_bench.py on real samples):
     /// a few of the user's own messages, the text on screen (the conversation), then the draft.
@@ -608,10 +664,10 @@ final class Predictor {
         if !styles.isEmpty {
             head += (labeled ? "How I write:\n" : "") + styles.map { "- " + $0.replacingOccurrences(of: "\n", with: " ") }.joined(separator: "\n") + "\n\n"
         }
-        var field = String(draft.suffix(1500))
+        var field = String(draft.suffix(2000))
         if s.aiWindowContext, let pid = app?.processIdentifier {
             let ctx = WindowContext.shared.context(for: pid)
-            var win = ctx.text
+            var win = steadyContext(ctx.text, pid: pid, field: field)
             // the field's own text may also be visible in the window — don't repeat it
             let probe = String(field.prefix(120))
             if probe.count > 10 { win = win.replacingOccurrences(of: probe, with: "") }
@@ -635,6 +691,7 @@ final class Predictor {
 
     /// Return pressed (message sent / paragraph finished): learn from the text typed so far.
     func messageSent() {
+        steady = nil
         guard Settings.shared.aiLearnStyle, !lastFieldText.isEmpty else { return }
         StyleMemory.shared.capture(fieldText: lastFieldText, app: NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "")
         lastFieldText = ""
@@ -653,6 +710,7 @@ final class Predictor {
                 app: app?.bundleIdentifier ?? "")
         }
         suggestion = s
+        shownText = ctx.text
         suggestionLang = lang
         anchor = ctx.anchor
         anchorKind = ctx.kind

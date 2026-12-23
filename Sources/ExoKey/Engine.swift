@@ -11,7 +11,19 @@ final class Engine {
     private let settings = Settings.shared
     private(set) var dicts: [Lang: WordDictionary] = [:]
 
-    var excludedApp = false
+    /// Off in the frontmost app (settings / ⌃⌥E) or on the web site in front (⌃⌥E in a browser)
+    var appOff = false
+    var siteOff = false
+    var excludedApp: Bool { appOff || siteOff }
+    /// The site in front and when it was last read (it changes with browser tabs, not with apps)
+    private var site: String?
+    private var siteCheckedAt = Date.distantPast
+    private var siteChecking = false
+    /// A spreadsheet formula is being typed ("=" first on the line): nothing is offered, Tab is the app's
+    var formula = false
+    private var lineStart = true
+    /// Characters of the formula typed so far (erasing them all ends it); ⌘A was the last key
+    private var formulaLength = 0, allSelected = false
     /// Language assigned to the frontmost app: automatic corrections may only switch to it.
     var lockedLang: Lang?
     /// The last key the user pressed (letters, ⌃Space…): ExoKey's own layout choices never override it.
@@ -40,6 +52,18 @@ final class Engine {
     /// no automatic fixes until space / Return / Tab.
     var holdUntilSpace = false
     var typingWord: Bool { !keys.isEmpty }
+    /// Tab on a suggestion: the sentence goes on with the inserted words (for "two spaces → . / ? / !").
+    private func acceptSuggestion(all: Bool) {
+        var said = typedSentence
+        if let l = screenLang, !keys.isEmpty { said += (said.isEmpty ? "" : " ") + core(keys, l) }
+        Predictor.shared.accept(all: all)
+        reset()
+        afterInsert()
+        said += Predictor.shared.lastInsert
+        typedSentence = said.split(omittingEmptySubsequences: false, whereSeparator: { ".!?…".contains($0) }).last.map(String.init) ?? ""
+        tailKnown = true
+    }
+
     /// After an accepted suggestion: we know exactly what is before the caret now.
     private func afterInsert() {
         if let c = Predictor.shared.lastInsertedChar, c == " " || c == "\n" { lastBoundary = c }
@@ -152,12 +176,15 @@ final class Engine {
     /// space: for "two spaces → . / ? / !".
     private var typedSentence = ""
     private var spaceAfterWordAt: Date?
+    /// The text before the caret was typed or inserted here (no click / other field since): `recentTypedTail` is true.
+    private var tailKnown = false
     private func code(_ k: KeyStroke) -> UInt16 { k.code }
 
     func reset() {
         lastBoundary = nil
         typedSentence = ""
         spaceAfterWordAt = nil
+        tailKnown = false
         contactAt = false
         prevTyped = nil
         ContactPicker.shared.close()
@@ -256,12 +283,23 @@ final class Engine {
             return .swallow
         }
         if settings.hkApp.matches(code: code, flags: flags) {
+            // in a browser: on / off just on this site (Google Sheets off, Gmail still on)
+            if !appOff, let s = Site.current() {
+                let on = settings.excludedSites.contains(s)
+                if on { settings.excludedSites.removeAll { $0 == s } } else { settings.excludedSites.append(s) }
+                site = s; siteCheckedAt = Date(); siteOff = !on
+                reset()
+                Notifier.show(L.t(on ? "notif.appOn" : "notif.appOff").replacingOccurrences(of: "%@", with: s))
+                Log.write("site → \(on ? "on" : "off") (hotkey)")
+                onStateChange?()
+                return .swallow
+            }
             // on / off just in this app (iTerm2: off for the shell, on for typing prompts)
             let app = NSWorkspace.shared.frontmostApplication
             if let id = app?.bundleIdentifier {
                 let on = settings.excludedApps.contains(id)
                 if on { settings.excludedApps.removeAll { $0 == id } } else { settings.excludedApps.append(id) }
-                excludedApp = !on || Settings.isRemote(id)
+                appOff = !on || Settings.isRemote(id)
                 reset()
                 Notifier.show(L.t(on ? "notif.appOn" : "notif.appOff").replacingOccurrences(of: "%@", with: app?.localizedName ?? id))
                 Log.write("app \(id) → \(on ? "on" : "off") (hotkey)")
@@ -303,8 +341,8 @@ final class Engine {
             return .swallow
         }
         if pred.isVisible {
-            if settings.hkAcceptAll.matches(code: code, flags: flags) { pred.accept(all: true); reset(); afterInsert(); return .swallow }
-            if settings.hkAcceptWord.matches(code: code, flags: flags) { pred.accept(all: false); reset(); afterInsert(); return .swallow }
+            if settings.hkAcceptAll.matches(code: code, flags: flags) { acceptSuggestion(all: true); return .swallow }
+            if settings.hkAcceptWord.matches(code: code, flags: flags) { acceptSuggestion(all: false); return .swallow }
             if settings.hkHide.matches(code: code, flags: flags) { pred.dismiss(); return .swallow }
         }
         // the translation line: Tab / Esc when no suggestion is on screen
@@ -331,6 +369,8 @@ final class Engine {
         if keyCount <= 3 || keyCount % 200 == 0 {
             Log.write("key #\(keyCount) enabled=\(settings.enabled) excluded=\(excludedApp) secure=\(IsSecureEventInputEnabled()) layout=\(layouts.currentID) lang=\(layouts.currentLang?.rawValue ?? "nil")")
         }
+        checkSite()
+        trackFormula(code: code, flags: flags, char: spellChar)
         guard settings.enabled, !excludedApp, !IsSecureEventInputEnabled() else { reset(); return .pass }
         // the system's layout switch shortcut (⌃Space…) doesn't edit text: keep the word — the switch itself is
         // handled when macOS reports it (in the middle of a word: no more guessing for it)
@@ -526,6 +566,7 @@ final class Engine {
             let mark = SentenceEnd.mark(typedSentence)
             Injector.backspaces(1)
             Injector.type(mark)
+            Predictor.shared.noteInserted(mark, erased: 1)
             Log.write("double space → \(mark.first!)")
             typedSentence = ""
             sentence = []; prevTyped = nil
@@ -545,6 +586,8 @@ final class Engine {
             if kind != .symbol { holdUntilSpace = false; erasedSinceSpace = false; continuesWord = false }
         }
         guard !keys.isEmpty, let screen = screenLang else {
+            // a space after a word that was inserted (Tab) or whose space was erased: it ends a word too
+            if kind == .space, tailKnown, Predictor.shared.recentTypedTail.last?.isLetter == true { spaceAfterWordAt = Date() }
             resetWord(); last = nil
             return .pass
         }
@@ -607,6 +650,7 @@ final class Engine {
         }
         finishWord(endedWithSpace: kind == .space)
         if kind == .space { spaceAfterWordAt = Date() }
+        tailKnown = kind != .control
         if kind == .control { typedSentence = "" }
         sentenceStart = pendingSentenceEnd
         if pendingSentenceEnd { sentence = []; pendingSentenceEnd = false; prevTyped = nil; typedSentence = "" }
@@ -914,6 +958,47 @@ final class Engine {
     }
 
     // MARK: - Manual conversion
+
+    /// The web site in front, read in the background at most every 1.5 s (a tab switch is no app switch).
+    private func checkSite() {
+        guard !excludedSitesEmpty, !siteChecking, Date().timeIntervalSince(siteCheckedAt) > 1.5 else { return }
+        siteChecking = true
+        DispatchQueue.global(qos: .userInitiated).async {
+            let s = Site.current()
+            DispatchQueue.main.async {
+                self.siteChecking = false
+                self.siteCheckedAt = Date()
+                if s != self.site { self.site = s; Log.write("site: \(s == nil ? "none" : "web")\(s.map { self.settings.excludedSites.contains($0) ? " (off)" : "" } ?? "")") }
+                self.siteOff = s.map { self.settings.excludedSites.contains($0) } ?? false
+            }
+        }
+    }
+    private var excludedSitesEmpty: Bool { settings.excludedSites.isEmpty }
+
+    /// Another app: the site is read again.
+    func appChanged() { site = nil; siteOff = false; siteCheckedAt = .distantPast; lineStart = true; formula = false }
+
+    /// "=" first on a line (after Return, Tab, Esc, a click, ↑/↓) starts a formula, which lasts to the end of the line.
+    private func trackFormula(code: UInt16, flags: CGEventFlags, char: String?) {
+        if [36, 76, 48, 53, 125, 126].contains(code) { lineStart = true; formula = false; return }
+        if code == 51 {
+            // the "=" erased (or the whole line with ⌘/⌥, or a selection after ⌘A): ordinary text again
+            guard formula else { return }
+            formulaLength = flags.intersection([.maskCommand, .maskAlternate]).isEmpty && !allSelected ? formulaLength - 1 : 0
+            allSelected = false
+            if formulaLength <= 0 { formula = false; lineStart = true; Log.write("formula: erased") }
+            return
+        }
+        allSelected = code == 0 && flags.contains(.maskCommand)
+        guard flags.intersection([.maskCommand, .maskControl]).isEmpty, let c = char, !c.isEmpty else { return }
+        if formula { formulaLength += 1 }
+        guard c != " " else { return }
+        if lineStart { formula = c == "="; formulaLength = 1; if formula { Log.write("formula: nothing offered on this line") } }
+        lineStart = false
+    }
+
+    /// A click: the caret may be at the start of a line (a new cell).
+    func clicked() { lineStart = true; formula = false }
 
     func spellFix() { if settings.enabled, !excludedApp { spellHotkey() } }
 

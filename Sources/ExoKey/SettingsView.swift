@@ -69,6 +69,11 @@ struct AISection: View {
     @ObservedObject private var s = Settings.shared
     @ObservedObject private var ai = AIModel.shared
     private let rec = AIRecorders.shared
+    @State private var confirmHeavy = false
+
+    private var heavyText: String {
+        L.t("ai.heavy", String(format: "%.0f", AIModel.memoryGB(AIModel.current)), String(format: "%.0f", AIModel.macMemoryGB))
+    }
 
     private var stateText: String {
         switch ai.state {
@@ -77,6 +82,7 @@ struct AISection: View {
         case .installed: return L.t("ai.state.installed")
         case .starting: return L.t("ai.state.starting")
         case .ready: return L.t("ai.state.ready")
+        case .sleeping: return L.t("ai.state.sleeping")
         case .failed(let e): return L.t("ai.state.failed", e)
         }
     }
@@ -111,12 +117,17 @@ struct AISection: View {
                     Spacer()
                     switch ai.state {
                     case .notInstalled, .failed:
-                        Button(L.t("ai.download")) { ai.download() }
+                        Button(L.t("ai.download")) {
+                            if AIModel.isTooHeavy(AIModel.current) { confirmHeavy = true } else { ai.download() }
+                        }
                     case .downloading:
                         Button(L.t("ai.cancel")) { ai.cancel() }
                     default:
                         Button(L.t("ai.remove"), role: .destructive) { ai.remove() }
                     }
+                }
+                if AIModel.isTooHeavy(AIModel.current) {
+                    Text(heavyText).font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
                 }
                 if case .downloading(let p) = ai.state { ProgressView(value: p) }
                 Text(stateText).font(.caption).foregroundStyle(.secondary)
@@ -126,6 +137,10 @@ struct AISection: View {
                 Text(L.t("ai.phrases.all")).tag(true)
             }
             .pickerStyle(.segmented)
+            .alert(L.t("ai.heavy.title"), isPresented: $confirmHeavy) {
+                Button(L.t("ai.heavy.go")) { ai.download() }
+                Button(L.t("ai.heavy.cancel"), role: .cancel) {}
+            } message: { Text(heavyText) }
             if s.aiPhrases {
                 Stepper("\(L.t("ai.length")): \(s.aiMaxWords)", value: $s.aiMaxWords, in: 2...15)
             }
@@ -136,7 +151,7 @@ struct AISection: View {
                 Text(L.t("ai.confidence.3")).tag(3)
             }
             .pickerStyle(.segmented)
-            Stepper("\(L.t("ai.delay")): \(s.aiDelay)", value: $s.aiDelay, in: 100...1500, step: 50)
+            Stepper("\(L.t("ai.delay")): \(s.aiDelay)", value: $s.aiDelay, in: 50...1500, step: 10)
             LabeledContent(L.t("ai.langs")) {
                 HStack(spacing: 6) {
                     ForEach(Lang.allCases) { l in
@@ -304,6 +319,20 @@ struct SettingsView: View {
                     }
                 }
                 Button(L.t("set.add")) { addApp() }
+            }
+            Section {
+                ForEach(s.excludedSites, id: \.self) { site in
+                    HStack {
+                        Text(site)
+                        Spacer()
+                        Button(L.t("set.remove")) { s.excludedSites.removeAll { $0 == site } }
+                    }
+                }
+                if s.excludedSites.isEmpty { Text(L.t("set.sites.none")).foregroundStyle(.secondary) }
+            } header: {
+                Text(L.t("set.sites"))
+            } footer: {
+                Text(L.t("set.sites.hint")).font(.caption).foregroundStyle(.secondary)
             }
             Section(L.t("set.data")) {
                 HStack {

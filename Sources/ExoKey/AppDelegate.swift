@@ -168,7 +168,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func updateExcluded() {
         let id = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? ""
-        Engine.shared.excludedApp = settings.excludedApps.contains(id) || Settings.isRemote(id)
+        Engine.shared.appOff = settings.excludedApps.contains(id) || Settings.isRemote(id)
+        Engine.shared.appChanged()
         Engine.shared.lockedLang = settings.appLayoutLocks.contains(id) ? settings.appLayouts[id].flatMap(Lang.init(rawValue:)) : nil
         Engine.shared.preferredLang = settings.appLayouts[id].flatMap(Lang.init(rawValue:))
     }
@@ -376,7 +377,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func spellFix() { afterMenu { Engine.shared.spellFix() } }
     @objc private func quit() { NSApp.terminate(nil) }
 
-    /// PayPal donation link (Info.plist "ExoKeyDonateURL"); the button is hidden while it is empty.
+    /// Donation link (Buy Me a Coffee) (Info.plist "ExoKeyDonateURL"); the button is hidden while it is empty.
     static var donateURL: URL? {
         (Bundle.main.object(forInfoDictionaryKey: "ExoKeyDonateURL") as? String).flatMap { $0.isEmpty ? nil : URL(string: $0) }
     }

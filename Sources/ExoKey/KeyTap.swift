@@ -80,6 +80,7 @@ private func keyTapCallback(proxy: CGEventTapProxy, type: CGEventType, event: CG
             || Subtitle.shared.contains(event.location) { return Unmanaged.passUnretained(event) }
         DispatchQueue.main.async { Subtitle.shared.hide() }
         Engine.shared.reset()
+        Engine.shared.clicked()
         FieldGuard.reset()
         Predictor.shared.hide()
         if type == .leftMouseDown { DispatchQueue.main.async { LayoutBadge.shared.caretPlaced(delay: 0.3) } }

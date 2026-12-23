@@ -22,6 +22,12 @@ enum L {
 
     static func t(_ key: String, _ arg: String) -> String { t(key).replacingOccurrences(of: "%@", with: arg) }
 
+    /// Two values, in the order of the "%@" signs.
+    static func t(_ key: String, _ a: String, _ b: String) -> String {
+        let parts = t(key).components(separatedBy: "%@")
+        return parts.count == 3 ? parts[0] + a + parts[1] + b + parts[2] : t(key)
+    }
+
     static func langName(_ l: Lang) -> String { t("lang." + l.rawValue) }
 
     // key: (ru, uk, en)
@@ -71,6 +77,11 @@ enum L {
         "hk.convert": ("Исправить последнее слово вручную", "Виправити останнє слово вручну", "Convert last word manually"),
         "hk.pause": ("Включить / приостановить", "Увімкнути / призупинити", "Enable / pause"),
         "hk.press": ("Нажмите сочетание…", "Натисніть комбінацію…", "Press shortcut…"),
+        "set.sites": ("Не работать на сайтах", "Не працювати на сайтах", "Don't work on sites"),
+        "set.sites.none": ("Пока нет", "Поки немає", "None yet"),
+        "set.sites.hint": ("⌃⌥E в браузере выключает ExoKey только на этом сайте (например, Google Таблицы), Gmail и другие сайты работают. В формулах (строка начинается с «=») подсказок нет и так — Tab остаётся таблице.",
+                           "⌃⌥E у браузері вимикає ExoKey лише на цьому сайті (наприклад, Google Таблиці), Gmail та інші сайти працюють. У формулах (рядок починається з «=») підказок і так немає — Tab лишається таблиці.",
+                           "⌃⌥E in a browser turns ExoKey off just on that site (Google Sheets, say); Gmail and other sites keep working. In formulas (a line starting with \"=\") nothing is offered anyway — Tab stays with the spreadsheet."),
         "set.excluded": ("Не работать в программах", "Не працювати в програмах", "Don't work in apps"),
         "set.add": ("Добавить…", "Додати…", "Add…"),
         "set.remove": ("Удалить", "Видалити", "Remove"),
@@ -181,6 +192,11 @@ enum L {
         "ai.state.installed": ("Модель скачана, выключена", "Модель завантажена, вимкнена", "Model downloaded, off"),
         "ai.state.starting": ("Запуск модели…", "Запуск моделі…", "Starting model…"),
         "ai.state.ready": ("Работает", "Працює", "Running"),
+        "ai.state.sleeping": ("Выгружена из памяти, загрузится, когда начнёте печатать", "Вивантажена з пам’яті, завантажиться, коли почнете друкувати", "Unloaded from memory, loads again when you type"),
+        "ai.heavy": ("Эта модель займёт около %@ ГБ памяти, а на этом Mac её всего %@ ГБ. Она может быть слишком тяжёлой: подсказки и другие программы будут работать медленнее. Выберите модель поменьше или облегчённый режим.", "Ця модель займе близько %@ ГБ пам’яті, а на цьому Mac її лише %@ ГБ. Вона може бути заважкою: підказки та інші програми працюватимуть повільніше. Виберіть меншу модель або полегшений режим.", "This model needs about %@ GB of memory, and this Mac has only %@ GB. It may be too heavy: suggestions and other apps will run slower. Choose a smaller model or the light mode."),
+        "ai.heavy.title": ("Модель может быть слишком тяжёлой", "Модель може бути заважкою", "The model may be too heavy"),
+        "ai.heavy.go": ("Всё равно скачать", "Усе одно завантажити", "Download anyway"),
+        "ai.heavy.cancel": ("Отмена", "Скасувати", "Cancel"),
         "ai.state.failed": ("Ошибка: %@", "Помилка: %@", "Error: %@"),
         "first.title": ("Добро пожаловать в ExoKey", "Ласкаво просимо до ExoKey", "Welcome to ExoKey"),
         "set.badge": ("Ярлык раскладки у курсора", "Ярлик розкладки біля курсора", "Layout label at the cursor"),

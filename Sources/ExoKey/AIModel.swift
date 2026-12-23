@@ -23,11 +23,17 @@ final class AIModel: NSObject, ObservableObject, URLSessionDownloadDelegate {
     static var modelURL: URL { current.url }
     static var modelName: String { current.name }
     static var modelBytes: Int64 { current.bytes }
+    /// Memory the running model takes (the file, the context and buffers; measured 4.5 GB for the 2.5 GB file), GB.
+    static func memoryGB(_ v: Variant) -> Double { Double(v.bytes) / 1e9 + 1.7 }
+    static var macMemoryGB: Double { Double(ProcessInfo.processInfo.physicalMemory) / 1_073_741_824 }
+    /// More than a third of this Mac's memory: other apps would be pushed out to the disk.
+    static func isTooHeavy(_ v: Variant) -> Bool { memoryGB(v) > macMemoryGB * 0.36 }
     static let port = 8737
-    /// Early versions' gate: stop the suggestion when a token is less likely than this…
-    static var minTokenProb: Double { [0.10, 0.05, 0.02, 0.01][min(3, Settings.shared.aiConfidence)] }
-    /// …or the whole suggestion so far is less likely than this.
-    static var minTotalProb: Double { [0.03, 0.01, 0.002, 0.0005][min(3, Settings.shared.aiConfidence)] }
+    /// The suggestion stops before the first word less likely than this. Each word is judged by itself: a limit on
+    /// the whole suggestion cut every phrase after about two words, Russian and Ukrainian sooner (more tokens a word).
+    static var minWordProb: Double { [0.10, 0.05, 0.03, 0.02][min(3, max(0, Settings.shared.aiConfidence))] }
+    /// Each kind of request keeps its own server slot, so its prompt stays read ("cache_prompt"): 30 ms, not 200–800.
+    private static let ghostSlot = 0, chatSlot = 1
 
     enum State: Equatable {
         case notInstalled
@@ -35,6 +41,7 @@ final class AIModel: NSObject, ObservableObject, URLSessionDownloadDelegate {
         case installed                // files present, server stopped
         case starting
         case ready
+        case sleeping                 // unloaded after a long pause, comes back with the next typing
         case failed(String)
     }
 
@@ -94,10 +101,15 @@ final class AIModel: NSObject, ObservableObject, URLSessionDownloadDelegate {
         state = isInstalled ? .installed : .notInstalled
     }
 
+    /// Deletes the chosen model only; the engine goes too when no other model is left.
     func remove() {
         stop()
-        try? FileManager.default.removeItem(at: dir)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let fm = FileManager.default
+        try? fm.removeItem(at: modelFile)
+        if !Self.variants.values.contains(where: { fm.fileExists(atPath: dir.appendingPathComponent($0.file).path) }) {
+            try? fm.removeItem(at: dir)
+            try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        }
         state = .notInstalled
         Settings.shared.aiEnabled = false
     }
@@ -212,6 +224,7 @@ final class AIModel: NSObject, ObservableObject, URLSessionDownloadDelegate {
             try p.run()
             process = p
             Log.write("ai: server started")
+            touch()
             waitHealthy(attempt: 0)
         } catch {
             state = .failed(error.localizedDescription)
@@ -239,6 +252,34 @@ final class AIModel: NSObject, ObservableObject, URLSessionDownloadDelegate {
 
     private var restarts = 0
 
+    /// The model holds gigabytes: unloaded after this long without typing.
+    /// (`defaults write app.exokey.ExoKey aiIdleMinutes 1` for a test).
+    private static var idleLimit: TimeInterval {
+        let m = UserDefaults.standard.integer(forKey: "aiIdleMinutes")
+        return Double(m > 0 ? m : 20) * 60
+    }
+    private var lastUse = Date()
+    private var idleTimer: Timer?
+
+    /// The user types: keeps the model loaded, or loads it again after a pause.
+    func touch() {
+        lastUse = Date()
+        if state == .sleeping { Log.write("ai: typing again, loading the model"); start(); return }
+        guard idleTimer == nil else { return }
+        idleTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] t in
+            guard let self else { t.invalidate(); return }
+            guard self.state == .ready else {
+                if self.process == nil { t.invalidate(); self.idleTimer = nil }
+                return
+            }
+            guard Date().timeIntervalSince(self.lastUse) > Self.idleLimit else { return }
+            t.invalidate(); self.idleTimer = nil
+            self.stop()
+            self.state = .sleeping
+            Log.write("ai: no typing for \(Int(Self.idleLimit / 60)) min, the model is unloaded")
+        }
+    }
+
     func stop() {
         let p = process
         process = nil
@@ -258,13 +299,15 @@ final class AIModel: NSObject, ObservableObject, URLSessionDownloadDelegate {
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         let body: [String: Any] = ["prompt": prompt, "n_predict": maxTokens, "temperature": 0,
                                    "cache_prompt": true, "stop": ["\n"], "stream": true,
-                                   "n_probs": 1, "post_sampling_probs": false, "lora": loraBody]
+                                   "n_probs": 1, "post_sampling_probs": false, "lora": loraBody,
+                                   "id_slot": Self.ghostSlot]
         req.httpBody = try? JSONSerialization.data(withJSONObject: body)
-        // Only the confident part is shown: stop when the model starts guessing (early versions' logic).
-        let minToken = Self.minTokenProb, minTotal = Self.minTotalProb
+        // Only the confident part is shown: stop when the model starts guessing.
+        let minWord = Self.minWordProb
         return Task {
             var acc = ""
-            var total = 1.0
+            var complete = ""       // `acc` up to the last finished word
+            var word = 1.0          // probability of the word being written
             do {
                 let (bytes, _) = try await URLSession.shared.bytes(for: req)
                 for try await line in bytes.lines {
@@ -279,14 +322,14 @@ final class AIModel: NSObject, ObservableObject, URLSessionDownloadDelegate {
                     let done = (obj["stop"] as? Bool) == true
                     // models sometimes drift into another script (Chinese etc.) — never part of the user's text
                     let foreign = piece.unicodeScalars.contains { (0x2E80...0xD7FF).contains($0.value) || (0xF900...0xFFEF).contains($0.value) }
-                    if !piece.isEmpty, foreign || p < minToken || total * p < minTotal {
-                        // unsure from here on: finish with what we have
-                        let midWord = !(piece.first?.isWhitespace ?? true) && (acc.last?.isLetter ?? false) && (piece.first?.isLetter ?? false)
-                        let snapshot = acc
-                        await MainActor.run { onUpdate(snapshot, true, midWord) }
+                    if piece.first?.isWhitespace == true, acc.contains(where: { !$0.isWhitespace }) { complete = acc; word = 1 }
+                    word *= p
+                    if !piece.isEmpty, foreign || word < minWord {
+                        // unsure of this word: finish with the ones before it
+                        let snapshot = complete
+                        await MainActor.run { onUpdate(snapshot, true, false) }
                         return
                     }
-                    total *= p
                     acc += piece
                     let cut = (obj["stopped_limit"] as? Bool) == true || (obj["stop_type"] as? String) == "limit"
                     let snapshot = acc
@@ -376,7 +419,7 @@ final class AIModel: NSObject, ObservableObject, URLSessionDownloadDelegate {
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         let prompt = "<|im_start|>system\n\(system)<|im_end|>\n<|im_start|>user\n\(user)<|im_end|>\n<|im_start|>assistant\n"
         let body: [String: Any] = ["prompt": prompt, "n_predict": maxTokens, "temperature": 0, "cache_prompt": true,
-                                   "stop": ["<|im_end|>", "<|endoftext|>"],
+                                   "stop": ["<|im_end|>", "<|endoftext|>"], "id_slot": Self.chatSlot,
                                    "lora": loadedAdapters.indices.map { ["id": $0, "scale": 0.0] }]
         req.httpBody = try? JSONSerialization.data(withJSONObject: body)
         let t = URLSession.shared.dataTask(with: req) { data, _, _ in
