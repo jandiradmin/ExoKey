@@ -34,8 +34,44 @@ final class Suggester {
             guard c.count == w.count + 1 else { return false }
             let fc = d.freq(c)
             return fc > 20 * max(1, f) && !unverified(c, l)
-        }
+        } || isCommonTypo(w, l, d, f)
     }
+
+    /// The corpus also has everyday typos ("хорощо", "првиет", "поянтно"): 5+ letters, a neighbour key, two letters
+    /// swapped or one doubled away from a confirmed word thousands of times more frequent.
+    private func isCommonTypo(_ w: String, _ l: KeyboardLang, _ d: WordDictionary, _ f: Int) -> Bool {
+        guard w.count >= 5, let near = Self.keyNeighbors[l] else { return false }
+        let c = Array(w)
+        func common(_ t: [Character]) -> Bool {
+            let s = String(t), fc = d.freq(s)
+            return fc >= 3000 * max(1, f) && !unverified(s, l)
+        }
+        for i in 0..<c.count {
+            for a in near[c[i]] ?? [] { var t = c; t[i] = a; if common(t) { return true } }
+            if i + 1 < c.count, c[i] != c[i + 1] { var t = c; t.swapAt(i, i + 1); if common(t) { return true } }
+            if i > 0, c[i] == c[i - 1] { var t = c; t.remove(at: i); if common(t) { return true } }
+        }
+        return false
+    }
+
+    /// Letters next to each other on the keys (the same or the next row).
+    private static let keyNeighbors: [KeyboardLang: Neighbors] = {
+        let rows: [KeyboardLang: [String]] = [.ru: ["йцукенгшщзх", "фывапролджэ", "ячсмитьбю"],
+                                              .uk: ["йцукенгшщзх", "фівапролджє", "ячсмитьбю"],
+                                              .en: ["qwertyuiop", "asdfghjkl", "zxcvbnm"]]
+        return rows.mapValues { rows in
+            let r = rows.map(Array.init)
+            var out: Neighbors = [:]
+            for y in 0..<r.count { for x in 0..<r[y].count {
+                var s = Set<Character>()
+                for y2 in max(0, y - 1)...min(r.count - 1, y + 1) {
+                    for x2 in (x - 1)...(x + 1) where r[y2].indices.contains(x2) && (y2, x2) != (y, x) { s.insert(r[y2][x2]) }
+                }
+                out[r[y][x]] = s
+            } }
+            return out
+        }
+    }()
 
     func isReal(_ w: String, _ l: KeyboardLang) -> Bool { freq(w, l) > 0 && !isJunk(w, l) }
 

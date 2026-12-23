@@ -13,7 +13,21 @@ final class TypingTests: XCTestCase {
 
     private func field() -> XCUIElement {
         let f = app.descendants(matching: .any)["testField"].firstMatch
+        for _ in 0..<8 where !(f.exists && f.isHittable) { app.swipeUp() }      // the form is longer than the screen
         XCTAssertTrue(f.waitForExistence(timeout: 5), "no test field")
+        f.tap()
+        sleep(1)
+        // the system keyboard is up: the globe goes to ExoKey (its space key is named "␣")
+        for _ in 0..<6 where !key("␣").exists {
+            let globe = app.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] 'next keyboard' OR identifier ==[c] 'next keyboard' OR label ==[c] 'emoji'")).firstMatch
+            guard globe.exists else {                    // no keyboard yet: the tap missed the field
+                if !f.isHittable { app.swipeUp() }
+                f.tap(); sleep(1)
+                continue
+            }
+            globe.tap(); sleep(1)
+            if app.buttons["Continue"].exists { app.buttons["Continue"].tap(); sleep(1) }
+        }
         return f
     }
 
@@ -262,10 +276,194 @@ final class TypingTests: XCTestCase {
         ensureRussian()
         _ = typeFast("доброе утро всем. доброе утро всем. доброе ", every: 0.2, hold: 0.08, f)
         sleep(1)
-        let shown = app.buttons.allElementsBoundByIndex.map(\.label).filter { !$0.isEmpty }.prefix(12)
+        let shown = ((try? app.snapshot())?.dictionaryRepresentation).map { d -> [String] in
+            func labels(_ d: [XCUIElement.AttributeName: Any]) -> [String] {
+                let own = (d[.elementType] as? UInt) == XCUIElement.ElementType.button.rawValue ? [d[.label] as? String ?? ""] : []
+                return own + ((d[.children] as? [[XCUIElement.AttributeName: Any]]) ?? []).flatMap(labels)
+            }
+            return labels(d).filter { !$0.isEmpty }
+        } ?? []
         print("ROBOT next: bar «\(shown.joined(separator: " | "))», text «\(text(f))»")
         let ph = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "утро")).firstMatch
         if ph.exists { ph.tap(); sleep(1) }
         print("ROBOT next: after tap «\(text(f))»")
+    }
+
+    private var centers: [Character: CGPoint] = [:]
+
+    /// Types a script in one recording: letters and spaces as keys; "⏸" waits 0.8 s, "₁₂₃₄" are double spaces of
+    /// different speed (hold, gap). Returns the whole text of the field.
+    private func play(_ script: String, _ f: XCUIElement, every: Double = 0.11) -> String {
+        let pairs: [Character: (Double, Double)] = ["₁": (0.05, 0.10), "₂": (0.08, 0.22), "₃": (0.12, 0.5), "₄": (0.10, 0.08)]
+        for ch in Set(script) where centers[ch] == nil && ch != "⏸" && pairs[ch] == nil {
+            let k = key(ch == " " ? "␣" : String(ch))
+            if k.exists { let r = k.frame; centers[ch] = CGPoint(x: r.midX, y: r.midY) } else { print("ROBOT no key «\(ch)»") }
+        }
+        if centers[" "] == nil { let r = key("␣").frame; centers[" "] = CGPoint(x: r.midX, y: r.midY) }
+        let rec = XCSynthesizedEventRecord(name: "script", interfaceOrientation: .portrait)!
+        var t = 0.0
+        func tap(_ p: CGPoint, _ at: Double, _ hold: Double) {
+            let path = XCPointerEventPath(forTouchAt: p, offset: at)!
+            path.liftUp(atOffset: at + hold)
+            rec.add(path)
+        }
+        for ch in script {
+            if ch == "⏸" { t += 0.8; continue }
+            if let (hold, gap) = pairs[ch], let sp = centers[" "] {
+                t += 0.15                                    // the thumb gets to the space bar
+                tap(sp, t, hold); tap(CGPoint(x: sp.x + 6, y: sp.y), t + gap, hold)
+                t += gap + hold + 0.7
+                continue
+            }
+            guard let p = centers[ch] else { continue }
+            tap(p, t, 0.07)
+            t += every
+        }
+        try? rec.synthesize()
+        sleep(1)
+        return text(f)
+    }
+
+    /// Two quick spaces end the sentence, at any speed of the two taps and after any kind of word.
+    func testA_doubleSpace() {
+        let f = field()
+        ensureRussian()
+        for phrase in ["не надо коммерческих", "где ты", "я работл", "привет"] {
+            var s = ""
+            for g in "₁₂₃₄" { s += phrase + String(g) }
+            let before = text(f)
+            print("ROBOT dspace «\(phrase)»: «\(play(s, f).dropFirst(before.count))»")
+        }
+    }
+
+    /// The main functions by typing alone: what goes in and what must come out.
+    func testB_functions() {
+        let f = field()
+        ensureRussian()
+        var bad = 0
+        let cases: [(name: String, script: String, want: String)] = [
+            ("double letters, fast", "коммерческих ванна длинный ", "оммерческих ванна длинный "),
+            ("typo fixed on space", "првиет ", "ривет "),
+            ("typo, neighbour key", "хорощо ", "орошо "),
+            ("typo, two quick spaces", "првиет₂", "ривет! "),
+            ("typo, two quick spaces 2", "хорощо₂", "орошо. "),
+            ("typo mid-sentence", "это хорощо ", "то хорошо "),
+            ("a typo is never learned", "хорощо хорощо хорощо хорощо ", "орошо хорошо хорошо хорошо "),
+            ("question", "когда ты придешь₂", "огда ты придешь? "),
+            ("greeting with a name", "привет саша₂", "! "),
+            ("real words stay", "вот так и живем₂", "от так и живем. "),
+            ("capital after the end", "да₂нет₂", "Нет. "),
+            ("three spaces", "дом₂ ", "ом.  "),
+            ("shortcut stays as typed", "кд ", "д "),
+        ]
+        for c in cases {
+            let before = text(f)
+            let got = String(play(c.script + "⏸", f, every: 0.13).dropFirst(before.count))
+            let ok = got.hasSuffix(c.want)
+            if !ok { bad += 1 }
+            print("ROBOT func \(ok ? "ok" : "FAILED") \(c.name): «\(c.script)» → «\(got)»")
+            _ = play("₂", f)
+        }
+        print("ROBOT func: \(cases.count - bad) of \(cases.count) ok")
+    }
+
+    /// The next word in the right case: genitive without a preposition, "-ах/-ях" after "в / на / о".
+    func testC_nextWordCase() {
+        let f = field()
+        ensureRussian()
+        for (script, want) in [("не надо коммерческих ", "целей"), ("в коммерческих ", "целях"), ("много закрытых ", "дверей"),
+                               ("в идеальных ", "условиях"), ("нет идеальных ", "условий")] {
+            _ = play(script + "⏸", f)
+            let b = app.buttons[want].firstMatch
+            print("ROBOT case \(b.exists ? "ok" : "FAILED") «\(script)» → «\(want)»")
+            _ = play("₂", f)
+        }
+    }
+
+    /// The other functions: number pad, calculator, long press, emoji, addresses, English, undo, settings.
+    func testD_more() {
+        let f = field()
+        ensureRussian()
+        var bad = 0, all = 0
+        func check(_ name: String, _ ok: Bool, _ got: String) {
+            all += 1
+            if !ok { bad += 1 }
+            print("ROBOT more \(ok ? "ok" : "FAILED") \(name): «\(got)»")
+        }
+        func run(_ script: String) -> String { let b = text(f); return String(play(script + "⏸", f, every: 0.13).dropFirst(b.count)) }
+        func page(_ k: String) { key(k).tap(); usleep(400_000); centers = [:] }
+
+        // ⌫ right after a fix brings the typed word back, and it is then left alone
+        _ = run("првиет ")
+        key("⌫").tap(); usleep(400_000)
+        var t = text(f)
+        check("undo a fix with ⌫", t.lowercased().hasSuffix("првиет"), String(t.suffix(12)))
+        _ = run("₂")
+
+        // long press: е → ё
+        key("е").press(forDuration: 0.9); usleep(400_000)
+        t = text(f)
+        check("long press е → ё", t.lowercased().hasSuffix("ё"), String(t.suffix(4)))
+        _ = run("₂")
+
+        page("numbers")
+        t = run("200+15%=")
+        check("calculator 200+15%=", t.hasSuffix("=230"), t)
+        t = run(" 5'5\"=")
+        check("number pad signs", t.hasPrefix(" 5'5\"="), t)
+        page("letters")
+        t = run(" 33 ")
+        check("digits on the letters page", t == " 33 ", t)
+
+        key("emoji").tap(); sleep(1)
+        // the first emoji of the panel by its place: above "return", at the left edge
+        let was = text(f)
+        let ret = key("⏎").frame
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 30, dy: ret.minY - ret.height * 2.5)).tap()
+        usleep(500_000)
+        print("ROBOT emoji: «\(text(f).suffix(4))»")
+        let emojiShown = text(f) != was
+        t = text(f)
+        check("emoji panel", emojiShown && t.unicodeScalars.last.map { $0.properties.isEmoji && !$0.isASCII } == true, String(t.suffix(3)))
+        for n in ["АБВ", "ABC", "абв"] where app.buttons[n].exists { app.buttons[n].tap(); break }
+        usleep(500_000)
+        check("back from emoji", key("й").exists, "")
+
+        // English by a swipe on the space bar
+        let sp = key("␣")
+        sp.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).press(forDuration: 0.01, thenDragTo: sp.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)), withVelocity: .fast, thenHoldForDuration: 0)
+        sleep(1); centers = [:]
+        check("swipe to English", key("q").exists, "")
+        t = run(" teh ")
+        check("English typo teh", t.lowercased().hasSuffix("the "), t)
+        t = run("www.cnn.com₂")
+        check("a link and two spaces", t.hasSuffix("www.cnn.com  "), t)
+        t = run("192.168.5.44₂")
+        check("an IP address and two spaces", t.hasSuffix("192.168.5.44  "), t)
+        t = run("where are you₂")
+        check("English question", t.hasSuffix("here are you? "), t)
+
+        let gear = app.buttons["Gear shape"].firstMatch
+        if gear.exists { gear.tap(); sleep(1) }
+        check("settings open", !key("q").exists || app.switches.count > 0, "\(app.switches.count) switches")
+        print("ROBOT more: \(all - bad) of \(all) ok")
+    }
+
+    /// Simulator: turns ExoKey on in Settings → General → Keyboard → Keyboards (as a user does), if it is off.
+    func test00_enableKeyboard() {
+        let st = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
+        st.terminate(); st.launch()
+        func open(_ name: String) -> Bool {
+            let e = st.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+            for _ in 0..<6 where !(e.exists && e.isHittable) { st.swipeUp() }
+            guard e.exists else { print("ROBOT settings: no «\(name)»: \(st.buttons.allElementsBoundByIndex.map(\.label).prefix(40))"); return false }
+            e.tap(); sleep(1)
+            return true
+        }
+        guard open("General"), open("Keyboard"), open("Keyboards,") else { return }
+        if st.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'ExoKey'")).firstMatch.exists { print("ROBOT settings: ExoKey listed already") }
+        else if open("Add New Keyboard"), st.staticTexts["ExoKey"].waitForExistence(timeout: 3) {
+            st.staticTexts["ExoKey"].tap(); sleep(1); print("ROBOT settings: ExoKey added") }
+        print("ROBOT settings: \(st.buttons.allElementsBoundByIndex.map(\.label).prefix(30)) \(st.staticTexts.allElementsBoundByIndex.map(\.label).prefix(30))")
     }
 }

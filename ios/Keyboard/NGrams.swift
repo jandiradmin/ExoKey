@@ -9,14 +9,12 @@ final class NGrams {
     private var next: [String: [String: Int]] = [:]
     /// How often the user wrote each word at all ("привет", "здравствуйте"), stored in `next` under this key.
     private static let wordsKey = "\u{1}words"
-    private var words: [String: Int] {
-        get { next[Self.wordsKey] ?? [:] }
-        set { next[Self.wordsKey] = newValue }
-    }
     /// How the user starts a text ("Привет", "Добрый день"), stored in `next` under this key.
     private static let startsKey = "\u{1}starts"
     /// Whole addresses the user wrote: e-mails ("name@mail.com") and links ("www.site.com"), stored under this key.
     private static let emailsKey = "\u{1}emails"
+    /// The user's own words that are not in the dictionary, stored under this key.
+    private static let ownKey = "\u{1}own"
     private static func isMeta(_ k: String) -> Bool { k.hasPrefix("\u{1}") }
     private var dirty = false
     private let saveQueue = DispatchQueue(label: "ngrams-save", qos: .utility)
@@ -49,18 +47,19 @@ final class NGrams {
         let n = words.count
         if n >= 2 { bump(words[n - 2], w) }
         if n >= 3 { bump(words[n - 3] + " " + words[n - 2], w) }
-        self.words[w, default: 0] += 1          // the first word of a sentence too ("Привет")
+        next[Self.wordsKey, default: [:]][w, default: 0] += 1          // the first word of a sentence too ("Привет")
         dirty = true
         scheduleSave()
     }
 
-    /// A word that is not in the dictionary ("exokey", a login, slang): only counted. Written 3+ times and left
-    /// as typed, it becomes the user's own word (suggested, not "fixed", learned in pairs).
+    /// A word that is not in the dictionary and has no clear fix ("exokey", a login, slang): only counted.
+    /// Written 3+ times, it becomes the user's own word (suggested, learned in pairs). Counted apart from the
+    /// dictionary words: 1.0.1 kept typos ("хорощо") among those.
     func learnNew(_ w: String) {
-        var m = words
-        if m[w] == nil, m.count >= 60_000 { m = m.filter { $0.value > 1 } }     // forget words seen once
-        m[w, default: 0] += 1
-        words = m
+        if (next[Self.ownKey]?.count ?? 0) >= 20_000, next[Self.ownKey]?[w] == nil {
+            next[Self.ownKey] = next[Self.ownKey]?.filter { $0.value > 1 }     // forget words seen once
+        }
+        next[Self.ownKey, default: [:]][w, default: 0] += 1
         dirty = true
         scheduleSave()
     }
@@ -182,11 +181,15 @@ final class NGrams {
     }
 
     /// How many times the user wrote this word.
-    func count(of w: String) -> Int { next[Self.wordsKey]?[w] ?? 0 }
+    func count(of w: String) -> Int { max(next[Self.wordsKey]?[w] ?? 0, next[Self.ownKey]?[w] ?? 0) }
+
+    /// Is it the user's own word: not in the dictionary, no clear fix, written 3+ times?
+    func isOwn(_ w: String) -> Bool { (next[Self.ownKey]?[w] ?? 0) >= 3 }
 
     /// The user's own frequent words that start like the typed text, most written first (written 3+ times).
     func frequent(startingWith prefix: String, limit: Int = 3) -> [String] {
-        guard !prefix.isEmpty, let m = next[Self.wordsKey] else { return [] }
+        guard !prefix.isEmpty else { return [] }
+        let m = (next[Self.wordsKey] ?? [:]).merging(next[Self.ownKey] ?? [:], uniquingKeysWith: max)
         return m.filter { $0.value >= 3 && $0.key.count > prefix.count && $0.key.hasPrefix(prefix) }
             .sorted { $0.value > $1.value }.prefix(limit).map(\.key)
     }

@@ -8,6 +8,13 @@ final class KeyCap: UIControl {
         CGRect(x: -hitOutset.left, y: -hitOutset.top, width: bounds.width + hitOutset.left + hitOutset.right,
                height: bounds.height + hitOutset.top + hitOutset.bottom).contains(p)
     }
+    /// Another finger came down while this key was held (UIControl itself follows only the first one).
+    var onSecondTouch: ((UITouch) -> Void)?
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        let held = isTracking
+        guard held else { super.touchesBegan(touches, with: event); return }
+        if let t = touches.first { onSecondTouch?(t) }
+    }
     let key: Key
     let row: Int
     private let label = UILabel()
@@ -169,6 +176,9 @@ final class KeyboardView: UIView {
     private var tracks: [ObjectIdentifier: Track] = [:]
     private var touchCount = 0
     private var lastDown: (p: CGPoint, at: TimeInterval)?
+    private var lastUp: (cap: ObjectIdentifier, at: TimeInterval)?
+    /// The last press was a second finger on a held key: iOS re-sends it when the first one lifts.
+    private var secondDown = false
     private var lastOtherDown: TimeInterval = 0
     private let preview = PreviewBalloon()
     private let bar = SuggestionBar()
@@ -244,6 +254,8 @@ final class KeyboardView: UIView {
         caps = rows.enumerated().map { r, row in row.map { KeyCap(key: $0, row: r) } }
         for cap in caps.flatMap({ $0 }) {
             addSubview(cap)
+            cap.isMultipleTouchEnabled = true
+            cap.onSecondTouch = { [weak self, weak cap] t in if let cap { self?.secondTouch(cap, t) } }
             cap.addTarget(self, action: #selector(capDown(_:event:)), for: .touchDown)
             cap.addTarget(self, action: #selector(capDrag(_:event:)), for: [.touchDragInside, .touchDragOutside])
             cap.addTarget(self, action: #selector(capUp(_:event:)), for: [.touchUpInside, .touchUpOutside])
@@ -443,7 +455,12 @@ final class KeyboardView: UIView {
     // Every key is its own UIControl and gets its own touches from UIKit (the in-keyboard test with plain system
     // buttons lost nothing, while one big view that handled all touches itself lost many of them).
 
-    private func touch(of cap: KeyCap, _ event: UIEvent?) -> UITouch? { event?.touches(for: cap)?.first }
+    /// The finger the event is about; with two fingers on one key, the newest one still down (the set has no order).
+    private func touch(of cap: KeyCap, _ event: UIEvent?) -> UITouch? {
+        guard let all = event?.touches(for: cap) else { return nil }
+        let down = all.filter { $0.phase != .ended && $0.phase != .cancelled }
+        return (down.isEmpty ? all : down).max { $0.timestamp < $1.timestamp }
+    }
 
     @objc private func capDown(_ cap: KeyCap, event: UIEvent?) {
         let t0 = CACurrentMediaTime()
@@ -452,13 +469,17 @@ final class KeyboardView: UIView {
         guard let t = touch(of: cap, event) else { KLog.write("↓\(cap.debugName) without its touch — dropped"); return }
         let p = t.location(in: self)
         // iOS re-sends a finger still on the glass as a new touch when another finger lifts (the very same point,
-        // up to ~0.25 s later): not a new press — a human never hits the same point twice
-        if let last = lastDown, t.timestamp - last.at < 0.25, hypot(p.x - last.p.x, p.y - last.p.y) <= 1 {
+        // up to ~0.25 s later): not a new press. Only right after another key was let go: a quick double tap of one
+        // finger (two spaces, "мм", ⌫⌫) often hits the same point too, and those were lost
+        if let last = lastDown, t.timestamp - last.at < (secondDown ? 0.6 : 0.25), hypot(p.x - last.p.x, p.y - last.p.y) <= 1,
+           secondDown || tracks.keys.contains(where: { $0 != ObjectIdentifier(cap) })
+            || (lastUp.map { $0.cap != ObjectIdentifier(cap) && t.timestamp - $0.at < 0.05 } ?? false) {
             KLog.write("↓ repeat of the same touch ignored")
             lastDown = (p, t.timestamp)
             return
         }
         lastDown = (p, t.timestamp)
+        secondDown = false
         let chosen = likelyKey(at: p, nearest: cap)
         Speed.lastAction = "key \(chosen.debugName)"
         lastOtherDown = t.timestamp
@@ -529,7 +550,28 @@ final class KeyboardView: UIView {
         if cap.key.kind == .globe, let e = event { controller?.handleInputModeList(from: cap, with: e) }
     }
 
+    /// The second finger on a key still held by the first (two thumbs on the space bar, a fast "нн"): a press too.
+    private func secondTouch(_ cap: KeyCap, _ t: UITouch) {
+        guard let tr = tracks[ObjectIdentifier(cap)], tr.popup == nil, !tr.cursorMode else { return }
+        // the same point: not a second finger but the first one, re-sent by iOS when another key was let go
+        let p = t.location(in: self)
+        guard hypot(p.x - tr.last.x, p.y - tr.last.y) > 1 else { return }
+        tr.longTimer?.invalidate()
+        lastDown = (p, t.timestamp)
+        secondDown = true
+        KLog.write("↓\(tr.cap.debugName) second finger")
+        switch tr.cap.key.kind {
+        case .space:
+            tick()
+            if tr.spacePending { tr.spacePending = false; space() }
+            space()
+        case .char: tick(); type(tr.cap)
+        default: break
+        }
+    }
+
     @objc private func capUp(_ cap: KeyCap, event: UIEvent?) {
+        lastUp = (ObjectIdentifier(cap), CACurrentMediaTime())
         let t0 = CACurrentMediaTime()
         defer { Speed.add(.up, CACurrentMediaTime() - t0) }
         guard let tr = tracks.removeValue(forKey: ObjectIdentifier(cap)) else { return }
@@ -765,7 +807,7 @@ final class KeyboardView: UIView {
         if ready == nil, shortcut == nil, !tech, typed.count >= 3, autocorrectOn, !Self.simple { offerPreviousFix(typed, before: String(before.dropLast(typed.count))) }
         if let m = shortcut, m.orig == typed {
             prevFix = (typed, m.expansions)               // still offered after the space
-        } else if autocorrectOn, !Self.simple, !typed.isEmpty, !keepAsTyped.contains(typed.lowercased()), NGrams.shared.count(of: typed.lowercased()) < 3, let fix, !People.shared.isName(typed) || fix.lowercased() == typed.lowercased(),
+        } else if autocorrectOn, !Self.simple, !typed.isEmpty, !keepAsTyped.contains(typed.lowercased()), let fix, !People.shared.isName(typed) || fix.lowercased() == typed.lowercased(),
            fix.lowercased() != typed.lowercased() || capitalsAllowed {
             let shown = Self.matchCase(fix, typed)
             replaceTail(typed, with: shown)
@@ -778,7 +820,7 @@ final class KeyboardView: UIView {
             prevFix = (typed, r.fixes.map { Self.matchCase($0, typed) })
             setChip(typed, Self.matchCase(r.fixes[0], typed))
         }
-        learnLastWord(before)
+        if before.last != " " { learnLastWord(before) }          // the second of two spaces: learned already
         let after: String
         // double space → ". " after a word, "? " when the sentence is a question ("где ты сейчас")
         if lastWasSpace, page != .numbers, before.hasSuffix(" "), let c = before.dropLast().last, c.isLetter || c.isNumber,
@@ -827,7 +869,7 @@ final class KeyboardView: UIView {
             let best = ff.first(where: { $0.p >= 0.25 || $0.w.contains(" ") })?.w
             DispatchQueue.main.async {
                 guard let self else { return }
-                if let sure, !self.keepAsTyped.contains(typed.lowercased()), NGrams.shared.count(of: typed.lowercased()) < 3,
+                if let sure, !self.keepAsTyped.contains(typed.lowercased()),
                    !People.shared.isName(typed) || sure.lowercased() == typed.lowercased(),
                    sure.lowercased() != typed.lowercased() || self.capitalsAllowed,
                    self.applyLateFix(typed, Self.matchCase(sure, typed)) { return }
@@ -846,16 +888,20 @@ final class KeyboardView: UIView {
     /// The field wants capitals (not a login, e-mail or code field).
     private var capitalsAllowed: Bool { proxy?.autocapitalizationType != UITextAutocapitalizationType.none }
 
-    /// A fix that came after the space: only while the text still ends with "word " (nothing typed after it).
+    /// A fix that came after the space: only while the text still ends with "word " (nothing typed after it),
+    /// or with the sentence ended by a quick second space ("хорощо. " → "хорошо. ").
     private func applyLateFix(_ typed: String, _ fixed: String) -> Bool {
         let before = proxy?.documentContextBeforeInput ?? ""
-        let tail = typed + " "
-        guard before.hasSuffix(tail), localWord.isEmpty, chip == nil || chip?.word == typed else { return false }
+        guard let end = [" ", ". ", "? ", "! "].first(where: { before.hasSuffix(typed + $0) }) else { return false }
+        let tail = typed + end
+        guard localWord.isEmpty, chip == nil || chip?.word == typed else { return false }
         if let c = before.dropLast(tail.count).last, c.isLetter || c.isNumber { return false }
+        // the mark may depend on the fixed word ("првиет." → "привет!")
+        let newEnd = end == " " ? " " : SentenceEnd.mark(before.dropLast(tail.count) + fixed)
         for _ in 0..<tail.count { proxy?.deleteBackward() }
-        proxy?.insertText(fixed + " ")
-        lastCorrection = (typed, fixed)
-        lastWasSpace = true
+        proxy?.insertText(fixed + newEnd)
+        lastCorrection = (typed, fixed + newEnd.dropLast())
+        lastWasSpace = end == " "
         KLog.write("autocorrect (late) «\(typed)» → «\(fixed)»")
         scheduleRefresh()
         return true
@@ -872,9 +918,10 @@ final class KeyboardView: UIView {
         }
         let ws = NGrams.sentenceWords(before)
         guard let w = ws.last else { return }
-        // not in the dictionary: counted, becomes the user's word after 3 times (a typo is rarely the same 3 times)
+        // not in the dictionary: counted, becomes the user's word after 3 times — unless it has a clear fix: a habitual
+        // typo ("хорощо") is the same every time too (the user keeps such a word by undoing the fix with ⌫)
         guard knownWord(w) else {
-            if w.count >= 2, w.contains(where: \.isLetter) { NGrams.shared.learnNew(w.lowercased()) }
+            if w.count >= 2, w.contains(where: \.isLetter), let p = precomputed, p.word.lowercased() == w, p.fix == nil { NGrams.shared.learnNew(w.lowercased()) }
             return
         }
         NGrams.shared.learn(ws)
@@ -884,7 +931,7 @@ final class KeyboardView: UIView {
 
     private func knownWord(_ w: String) -> Bool {
         let l = w.lowercased()
-        if keepAsTyped.contains(l) || People.shared.isName(l) || NGrams.shared.count(of: l) >= 3 { return true }
+        if keepAsTyped.contains(l) || People.shared.isName(l) || NGrams.shared.isOwn(l) { return true }
         let lang = KeyboardLang.of(l)
         let s = Suggester.main, k = s.norm(l, lang)
         return s.isReal(k, lang) || s.isName(k, lang)
@@ -1309,7 +1356,8 @@ final class KeyboardView: UIView {
             // the user's own habits first, then the built-in base of common pairs ("доброе" → "утро")
             let mine = NGrams.shared.predict(after: words, limit: 6).filter { knownWord($0) }
             let common = words.isEmpty ? [] : NGramBase.predict(after: words).filter { w in !mine.contains(w) && knownWord(w) }
-            var next = Array((mine + common).prefix(SuggestionBar.slots)).map { w in
+            let fit = NGramBase.lang(of: words) == .ru ? Agreement.adjust(mine + common, after: words) { Suggester.main.freq($0, .ru) } : mine + common
+            var next = Array(fit.prefix(SuggestionBar.slots)).map { w in
                 People.shared.names.first { $0.lowercased() == w } ?? w }.map { Self.matchCase($0, ctx.trimmingCharacters(in: .whitespaces).last.map { ".!?".contains($0) } == true ? "A" : "a") }
             if let ph = NGrams.shared.phrase(after: words), let first = next.first, ph.hasPrefix(first.lowercased() + " "),
                ph.split(separator: " ").allSatisfy({ knownWord(String($0)) }) {

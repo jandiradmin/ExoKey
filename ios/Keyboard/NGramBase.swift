@@ -69,3 +69,42 @@ final class NGramBase {
         return out
     }
 }
+
+/// The next word in the right case (Russian). The base counts "коммерческих" → "целях" without looking further back;
+/// an adjective in -ых/-их is followed by -ах/-ях only after "в / на / о / при / по" ("в коммерческих целях"),
+/// else by the genitive ("не надо коммерческих целей"). Told by the endings, no word lists.
+enum Agreement {
+    private static let locative: Set<String> = ["в", "во", "на", "о", "об", "обо", "при", "по"]
+
+    static func adjust(_ next: [String], after words: [String], freq: (String) -> Int) -> [String] {
+        guard let last = words.last, isAdjective(last), words.count >= 2 else { return next }
+        // the word before the adjectives: "в новых коммерческих …" → "в"
+        let before = words.dropLast().last { !isAdjective($0) } ?? ""
+        let isLoc = { (w: String) in w.count > 3 && (w.hasSuffix("ах") || w.hasSuffix("ях")) }
+        if locative.contains(before) {
+            let fit = next.filter(isLoc)
+            return fit.isEmpty ? next : fit
+        }
+        // a preposition a little further back ("в больших и новых …"): can't tell, leave as is
+        if words.dropLast().suffix(4).contains(where: locative.contains) { return next }
+        var seen = Set<String>()
+        return next.compactMap { isLoc($0) ? genitive($0, freq) : $0 }.filter { seen.insert($0).inserted }
+    }
+
+    private static func isAdjective(_ w: String) -> Bool { w.count > 4 && (w.hasSuffix("ых") || w.hasSuffix("их")) }
+
+    /// "целях" → "целей", "условиях" → "условий", "каблуках" → "каблуков", "местах" → "мест"; nil when none is
+    /// a word ("горках": "горок" has another stem).
+    static func genitive(_ w: String, _ freq: (String) -> Int) -> String? {
+        let stem = String(w.dropLast(2))
+        func ok(_ x: String) -> String? { freq(x) >= 300 ? x : nil }
+        if w.hasSuffix("иях") { return ok(stem + "й") }
+        if w.hasSuffix("ьях") { return ok(stem.dropLast() + "ей") ?? ok(stem + "ев") }       // семьях → семей
+        if w.hasSuffix("ях") { return ok(stem + "ев") ?? ok(stem + "ей") }                    // краях → краев
+        // feminine ("рукой", "войной"): no ending
+        if freq(stem + "ой") > freq(stem + "ом"), let f = ok(stem) { return f }
+        // "магазин" is a word too, but the nominative: "-ов" wins if it is in real use ("местов" is not)
+        if freq(stem + "ов") * 50 >= max(freq(stem), 300) { return stem + "ов" }
+        return ok(stem) ?? ok(stem + "ей")
+    }
+}
