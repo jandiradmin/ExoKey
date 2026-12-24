@@ -105,6 +105,8 @@ final class Settings: ObservableObject {
     @Published var hkSubtitle: Hotkey { didSet { save(hkSubtitle, "hkSubtitle") } }
     @Published var hkAcceptWord: Hotkey { didSet { save(hkAcceptWord, "hkAcceptWord") } }
     @Published var hkAcceptAll: Hotkey { didSet { save(hkAcceptAll, "hkAcceptAll") } }
+    /// Another variant instead of the suggestion on screen
+    @Published var hkNextVariant: Hotkey { didSet { save(hkNextVariant, "hkNextVariant") } }
     @Published var hkHide: Hotkey { didSet { save(hkHide, "hkHide") } }
     @Published var hkUndoInsert: Hotkey { didSet { save(hkUndoInsert, "hkUndoInsert") } }
     @Published var hkToggleAI: Hotkey { didSet { save(hkToggleAI, "hkToggleAI") } }
@@ -209,6 +211,7 @@ final class Settings: ObservableObject {
         hkSpell = Self.load(d, "hkSpell") ?? Hotkey(keyCode: 8, mods: ctrlOpt)   // ⌃⌥C
         hkAcceptWord = Self.load(d, "hkAcceptWord") ?? Hotkey(keyCode: 48, mods: 0) // Tab
         hkAcceptAll = Self.load(d, "hkAcceptAll") ?? Hotkey(keyCode: 48, mods: CGEventFlags.maskShift.rawValue) // ⇧Tab
+        hkNextVariant = Self.load(d, "hkNextVariant") ?? Hotkey(keyCode: 48, mods: CGEventFlags.maskAlternate.rawValue) // ⌥Tab
         hkHide = Self.load(d, "hkHide") ?? Hotkey(keyCode: 53, mods: 0)            // Esc
         hkUndoInsert = Self.load(d, "hkUndoInsert") ?? Hotkey(keyCode: 51, mods: ctrlOpt) // ⌃⌥⌫
         hkToggleAI = Self.load(d, "hkToggleAI") ?? Hotkey(keyCode: 0, mods: ctrlOpt)      // ⌃⌥A

@@ -74,6 +74,8 @@ struct ContentView: View {
                     Text(tr("Калькулятор: 200+15%= → 230", "Калькулятор: 200+15%= → 230", "Calculator: 200+15%= → 230"))
                 }
                 Section(tr("О приложении", "Про застосунок", "About")) {
+                    Link(tr("Сайт exokey.top", "Сайт exokey.top", "Website: exokey.top"),
+                         destination: URL(string: "https://exokey.top")!)
                     Link(tr("Политика конфиденциальности", "Політика конфіденційності", "Privacy policy"),
                          destination: URL(string: "https://exokey.top/ios/privacy/")!)
                     Link(tr("Поддержка и отзывы", "Підтримка та відгуки", "Support and feedback"),

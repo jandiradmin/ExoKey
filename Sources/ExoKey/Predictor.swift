@@ -130,6 +130,7 @@ final class Predictor {
         consumed = ""
         namePartial = ""
         waiting = ""
+        variants = nil
         generation += 1
         suggestion = ""
         panel.orderOut(nil)
@@ -623,6 +624,104 @@ final class Predictor {
         if Array(typed.suffix(n)) == Array(sug.prefix(n)) { return true }
         // the next word equals the last typed word ("нужно нужно")
         return sug.first == typed.last && (sug.first?.count ?? 0) > 2
+    }
+
+    // MARK: Other variants (⌥Tab)
+
+    /// The variants for one place in the text: those seen so far and the beginnings not tried yet.
+    private struct Variants {
+        let base: String                 // the field's text they continue
+        var shown: [String]
+        var index = 0
+        var starts: [String]? = nil      // nil: the model was not asked yet
+        var loading = false
+    }
+    private var variants: Variants?
+
+    /// Puts another variant in place of the suggestion on screen: the model's next likely beginning, finished by the
+    /// model. When there are no more, the ones already seen come round again. The right word is among the first five
+    /// about twice as often as it is the first (measured on the user's texts, 2026-12-23).
+    func nextVariant() {
+        guard isVisible, !suggestion.isEmpty, !shownText.isEmpty else { return }
+        let base = shownText + consumed
+        if variants?.base != base { variants = Variants(base: base, shown: [suggestion]) }
+        guard variants?.loading == false else { return }
+        // the first suggestion may have grown since
+        if variants!.shown.count == 1 { variants!.shown[0] = suggestion }
+        if variants!.index + 1 < variants!.shown.count { showVariant(variants!.index + 1); return }
+        guard useModel else { return }
+        streamTask?.cancel()
+        generation += 1
+        let gen = generation
+        var draft = base
+        while draft.last == " " { draft.removeLast() }
+        let lang = LayoutManager.shared.currentLang ?? .en
+        let prompt = buildPrompt(draft: draft, lang: lang)
+        variants!.loading = true
+        if variants!.starts != nil { tryVariant(prompt, lang, gen); return }
+        AIModel.shared.nextTokens(prompt) { [weak self] tokens in
+            guard let self, gen == self.generation, self.variants?.base == base else { return }
+            let afterSpace = base.last == " "
+            self.variants!.starts = tokens.map(\.token).filter { t in
+                t.contains(where: \.isLetter) && !t.contains("<") && !t.contains("\u{FFFD}") && !t.contains(where: \.isNewline)
+                    && (!afterSpace || t.first == " ")
+            }
+            self.tryVariant(prompt, lang, gen)
+        }
+    }
+
+    private func tryVariant(_ prompt: String, _ lang: Lang, _ gen: Int) {
+        guard gen == generation, let v = variants else { return }
+        guard let start = v.starts?.first else {
+            variants!.loading = false
+            Log.write("ai: no more variants (\(v.shown.count))")
+            if v.shown.count > 1 { showVariant(0) }
+            return
+        }
+        variants!.starts!.removeFirst()
+        let partial = Self.currentWord(v.base), afterSpace = v.base.last == " "
+        let maxWords = Settings.shared.aiPhrases ? max(1, Settings.shared.aiMaxWords) : 1
+        let seen = seenWords(v.base)
+        var skipped = false             // a repeat: the next beginning is being tried
+        var at: Int?                    // where this variant went in the list, once it has a whole word
+        streamTask = AIModel.shared.stream(prompt, start: start, maxTokens: min(48, 4 + maxWords * 3)) { [weak self] raw, done, cut in
+            guard let self, !skipped, gen == self.generation, self.variants?.base == v.base, self.shownText + self.consumed == v.base else { return }
+            var out = Self.extract(raw, afterSpace: afterSpace, midWord: !partial.isEmpty, maxWords: maxWords, cut: !done || cut)
+            out = self.removeBanned(out, partial: partial, lang: lang)
+            out = self.knownWordsOnly(out, partial: partial, lang: lang, final: done, seen: seen)
+            out = self.consumed.isEmpty ? self.applyNames(out, partial: partial, lang: lang) : NameCase.shared.fixWords(out, lang)
+            if let i = at {
+                if !out.isEmpty, out != self.variants!.shown[i] {
+                    self.variants!.shown[i] = out
+                    if self.variants!.index == i { self.suggestion = out; self.layout() }
+                }
+                return
+            }
+            let first = Self.firstWord(out)
+            if !first.isEmpty, !self.variants!.shown.contains(where: { Self.firstWord($0) == first }),
+               !Self.repeatsTyped(out, text: v.base, partial: partial) {
+                at = v.shown.count
+                self.variants!.shown.append(out)
+                self.variants!.loading = false
+                self.showVariant(v.shown.count)
+            } else if done || !first.isEmpty {
+                skipped = true
+                self.streamTask?.cancel()
+                self.tryVariant(prompt, lang, gen)
+            }
+        }
+    }
+
+    private static func firstWord(_ s: String) -> String {
+        String(s.drop { !($0.isLetter || $0.isNumber) }.prefix { $0.isLetter || $0.isNumber || $0 == "'" || $0 == "’" || $0 == "-" }).lowercased()
+    }
+
+    private func showVariant(_ i: Int) {
+        guard let v = variants, v.shown.indices.contains(i) else { return }
+        variants!.index = i
+        suggestion = consumed.isEmpty ? applyNames(v.shown[i], partial: Self.currentWord(v.base), lang: suggestionLang) : v.shown[i]
+        layout()
+        Log.write("ai: variant \(i + 1) of \(v.shown.count)" + Log.words(v.shown[i]))
     }
 
     /// Whole words only (never a piece of a word): from the conversation on screen, the dictionary when one word

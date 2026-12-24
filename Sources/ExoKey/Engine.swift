@@ -343,6 +343,11 @@ final class Engine {
         if pred.isVisible {
             if settings.hkAcceptAll.matches(code: code, flags: flags) { acceptSuggestion(all: true); return .swallow }
             if settings.hkAcceptWord.matches(code: code, flags: flags) { acceptSuggestion(all: false); return .swallow }
+            if settings.hkNextVariant.matches(code: code, flags: flags) {
+                Injector.lastWasAccept = true       // the suggestion stays on screen (see KeyTap)
+                DispatchQueue.main.async { pred.nextVariant() }
+                return .swallow
+            }
             if settings.hkHide.matches(code: code, flags: flags) { pred.dismiss(); return .swallow }
         }
         // the translation line: Tab / Esc when no suggestion is on screen

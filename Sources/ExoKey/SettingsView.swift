@@ -61,6 +61,7 @@ final class SettingsUIState: ObservableObject {
 }
 
 final class AIRecorders {
+    let variant = HotkeyRecorder()
     static let shared = AIRecorders()
     let word = HotkeyRecorder(), all = HotkeyRecorder(), hide = HotkeyRecorder(), undo = HotkeyRecorder(), toggle = HotkeyRecorder()
 }
@@ -174,6 +175,7 @@ struct AISection: View {
             Button(L.t("ai.clear")) { UserStore.shared.clearPersonalization() }
             LabeledContent(L.t("hk.acceptWord")) { HotkeyField(hotkey: $s.hkAcceptWord, rec: rec.word, allowPlain: true) }
             LabeledContent(L.t("hk.acceptAll")) { HotkeyField(hotkey: $s.hkAcceptAll, rec: rec.all, allowPlain: true) }
+            LabeledContent(L.t("hk.nextVariant")) { HotkeyField(hotkey: $s.hkNextVariant, rec: rec.variant, allowPlain: true) }
             LabeledContent(L.t("hk.hide")) { HotkeyField(hotkey: $s.hkHide, rec: rec.hide, allowPlain: true) }
             LabeledContent(L.t("hk.undoInsert")) { HotkeyField(hotkey: $s.hkUndoInsert, rec: rec.undo) }
             LabeledContent(L.t("hk.toggleAI")) { HotkeyField(hotkey: $s.hkToggleAI, rec: rec.toggle) }

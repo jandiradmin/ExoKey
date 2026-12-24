@@ -290,14 +290,15 @@ final class AIModel: NSObject, ObservableObject, URLSessionDownloadDelegate {
     // MARK: Completion
 
     /// Streams the completion: `onUpdate(accumulatedText, done, cutByTokenLimit)` on the main queue.
+    /// `start`: how the answer must begin (another variant of a suggestion); part of the accumulated text.
     @discardableResult
-    func stream(_ prompt: String, maxTokens: Int, onUpdate: @escaping (String, Bool, Bool) -> Void) -> Task<Void, Never>? {
+    func stream(_ prompt: String, start: String = "", maxTokens: Int, onUpdate: @escaping (String, Bool, Bool) -> Void) -> Task<Void, Never>? {
         guard state == .ready else { return nil }
         var req = URLRequest(url: URL(string: "http://127.0.0.1:\(Self.port)/completion")!)
         req.httpMethod = "POST"
         req.timeoutInterval = 5
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        let body: [String: Any] = ["prompt": prompt, "n_predict": maxTokens, "temperature": 0,
+        let body: [String: Any] = ["prompt": prompt + start, "n_predict": maxTokens, "temperature": 0,
                                    "cache_prompt": true, "stop": ["\n"], "stream": true,
                                    "n_probs": 1, "post_sampling_probs": false, "lora": loraBody,
                                    "id_slot": Self.ghostSlot]
@@ -305,7 +306,7 @@ final class AIModel: NSObject, ObservableObject, URLSessionDownloadDelegate {
         // Only the confident part is shown: stop when the model starts guessing.
         let minWord = Self.minWordProb
         return Task {
-            var acc = ""
+            var acc = start
             var complete = ""       // `acc` up to the last finished word
             var word = 1.0          // probability of the word being written
             do {
@@ -378,7 +379,7 @@ final class AIModel: NSObject, ObservableObject, URLSessionDownloadDelegate {
         req.timeoutInterval = 1.5
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         let body: [String: Any] = ["prompt": prompt, "n_predict": 1, "temperature": 0, "cache_prompt": true,
-                                   "n_probs": k, "lora": loraBody]
+                                   "n_probs": k, "lora": loraBody, "id_slot": Self.ghostSlot]
         req.httpBody = try? JSONSerialization.data(withJSONObject: body)
         URLSession.shared.dataTask(with: req) { data, _, _ in
             var out: [(String, Double)] = []

@@ -261,6 +261,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(au)
         menu.addItem(.separator())
         if Self.donateURL != nil { menu.addItem(item(L.t("menu.donate"), #selector(donate))) }
+        menu.addItem(item(L.t("menu.site"), #selector(openSite)))
         menu.addItem(item(L.t("menu.restart"), #selector(restartApp)))
         menu.addItem(item(L.t("menu.checkUpdates"), #selector(checkUpdates)))
         menu.addItem(item(L.t("menu.about"), #selector(about)))
@@ -381,6 +382,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     static var donateURL: URL? {
         (Bundle.main.object(forInfoDictionaryKey: "ExoKeyDonateURL") as? String).flatMap { $0.isEmpty ? nil : URL(string: $0) }
     }
+    static let siteURL = URL(string: "https://exokey.top")!
+    @objc private func openSite() { NSWorkspace.shared.open(Self.siteURL) }
     @objc private func donate() { if let u = Self.donateURL { NSWorkspace.shared.open(u) } }
 
     /// Restart from the menu: the new process says thank you (with a donate button).
