@@ -71,6 +71,16 @@ final class SpellFix {
         }
     }
 
+    /// Before an unknown word is learned. ALL CAPS abbreviations have no spelling to compare. The answer comes on the main thread.
+    func looksLikeTypo(_ word: String, _ lang: Lang, abbreviation: Bool, _ done: @escaping (Bool) -> Void) {
+        if abbreviation || Settings.shared.spellMode == 0 { done(false); return }      // no typo check, no index
+        guard let ix = indexes[lang] else { warmUp(); done(true); return }      // can't tell yet: not learned this time
+        queue.async {
+            let typo = ix.looksLikeTypo(word)
+            DispatchQueue.main.async { done(typo) }
+        }
+    }
+
     // MARK: decision
 
     /// Correction for a finished word as typed (with case), or nil. Runs on the spell queue.

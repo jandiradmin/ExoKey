@@ -110,6 +110,9 @@ final class UserStore: ObservableObject {
         return index[Self.key(kind, lang, word)].map { entries[$0] }
     }
 
+    /// Rules noted by the app itself only count fixes and undos; the engine follows the user's own ones.
+    func isCounter(_ e: UserEntry) -> Bool { e.kind == .rule && e.source != .manual }
+
     func isWord(_ w: String, _ l: Lang) -> Bool { find(.word, l, w) != nil }
     func isException(_ w: String, _ l: Lang) -> Bool { find(.exception, l, w) != nil }
     func hasPrefix(_ p: String, _ l: Lang) -> Bool {

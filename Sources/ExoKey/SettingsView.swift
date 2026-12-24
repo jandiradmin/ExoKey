@@ -234,13 +234,15 @@ private struct AboutSection: View {
 
 /// The pages of the settings, in the order of the list on the left.
 enum SettingsPage: String, CaseIterable, Identifiable {
-    case general, layout, text, ai, translate, hotkeys, exceptions, stats, about
+    case general, layout, text, shortcuts, dictionary, ai, translate, hotkeys, exceptions, stats, about
     var id: String { rawValue }
     var icon: String {
         switch self {
         case .general: return "gearshape"
         case .layout: return "keyboard"
         case .text: return "textformat"
+        case .shortcuts: return "text.insert"
+        case .dictionary: return "character.book.closed"
         case .ai: return "sparkles"
         case .translate: return "character.bubble"
         case .hotkeys: return "command"
@@ -265,12 +267,16 @@ struct SettingsView: View {
             .listStyle(.sidebar)
             .frame(width: 200)
             Divider()
-            Form { content }
-                .formStyle(.grouped)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .id(page)               // each page starts at its top
+            if page == .dictionary {
+                DictionaryView()
+            } else {
+                Form { content }
+                    .formStyle(.grouped)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .id(page)               // each page starts at its top
+            }
         }
-        .frame(minWidth: 740, minHeight: 480)
+        .frame(minWidth: 860, minHeight: 480)
         .confirmationDialog(L.t("set.deleteAll.confirm"), isPresented: $ui.confirmDelete) {
             Button(L.t("dict.delete"), role: .destructive) { UserStore.shared.deleteAll(); ui.message = "✓" }
         }
@@ -281,6 +287,8 @@ struct SettingsView: View {
         case .general: generalPage
         case .layout: layoutPage
         case .text: textPage
+        case .shortcuts: shortcutsPage
+        case .dictionary: EmptyView()       // a table, not a form: see body
         case .ai: aiPage
         case .translate: translatePage
         case .hotkeys: hotkeysPage
@@ -390,10 +398,13 @@ struct SettingsView: View {
             Toggle(L.t("set.clipboardAssist"), isOn: $s.clipboardAssist).disabled(!s.clipboardHistory)
             Button(L.t("set.clipboardClear")) { ClipboardHistory.shared.clear() }
         }
+    }
+
+    @ViewBuilder private var shortcutsPage: some View {
         Section {
             TextEditor(text: $s.abbreviations)
                 .font(.system(size: 13, design: .monospaced))
-                .frame(minHeight: 90)
+                .frame(minHeight: 340)
         } header: {
             Text(L.t("set.abbrev"))
         } footer: {

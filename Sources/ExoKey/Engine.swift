@@ -1081,15 +1081,25 @@ final class Engine {
         if let ex = store.find(.exception, from, orig) { store.delete(ex) }
         _ = store.touch(.rule, from, orig, uses: 1, target: word, targetLang: to)
         if wordScore(word, to) == 0, isLearnable(word, to) {
-            _ = store.touch(.word, to, word, uses: 1)
+            // converting by hand says which layout was meant, not that the word is spelled right
+            SpellFix.shared.looksLikeTypo(word, to, abbreviation: isAbbreviation(keys)) { [store] typo in
+                if typo { Log.write("learn: converted word looks like a typo, stays a candidate len=\(word.count)") }
+                _ = store.touch(typo ? .candidate : .word, to, word, uses: 1)
+            }
         }
     }
 
     // MARK: - Learning new words
 
     private func isLearnable(_ w: String, _ l: Lang) -> Bool {
-        guard w.count >= 2, w.count <= 32 else { return false }
+        // one or two letters are nearly always a slip
+        guard w.count >= 3, w.count <= 32 else { return false }
         return w.allSatisfy { TextNorm.isLetter($0, l) || TextNorm.isInner($0, l) }
+    }
+
+    /// ALL CAPS, 2–6 letters
+    private func isAbbreviation(_ keys: [KeyStroke]) -> Bool {
+        (2...6).contains(keys.count) && keys.allSatisfy { $0.shift != $0.caps }
     }
 
     private func learnUnknown(_ lang: Lang) {
@@ -1100,19 +1110,26 @@ final class Engine {
         // Names, places (Capitalized) and abbreviations (ALL CAPS) are learned faster
         let ups = keys.map { $0.shift != $0.caps }
         let isName = ups.first == true && !ups.dropFirst().contains(true)
-        let isAbbr = ups.count >= 2 && ups.count <= 6 && ups.allSatisfy { $0 }
+        let isAbbr = isAbbreviation(keys)
         let threshold = settings.learnNames && (isName || isAbbr) ? min(2, settings.repeatCount) : settings.repeatCount
         switch settings.addMode {
         case .immediate:
-            _ = store.touch(.word, lang, w, uses: 1)
+            SpellFix.shared.looksLikeTypo(w, lang, abbreviation: isAbbr) { [store] typo in
+                _ = store.touch(typo ? .candidate : .word, lang, w, uses: 1)
+            }
         case .confirm:
             _ = store.touch(.candidate, lang, w, uses: 1)
         case .repeated:
             let e = store.touch(.candidate, lang, w, uses: 1)
-            if e.uses >= threshold {
-                if let c = store.find(.candidate, lang, w) { store.delete(c) }
+            guard e.uses >= threshold else { return }
+            // a slip repeated is still a slip: it stays a candidate until the user confirms it in the dictionary
+            SpellFix.shared.looksLikeTypo(w, lang, abbreviation: isAbbr) { [store] typo in
+                if typo { Log.write("learn: looks like a typo, stays a candidate len=\(w.count)"); return }
+                guard let c = store.find(.candidate, lang, w) else { return }
+                store.delete(c)
                 _ = store.touch(.word, lang, w, uses: e.uses)
                 Notifier.show(L.t("notif.learned", w))
+                Log.write("learn: new word len=\(w.count)")
             }
         }
     }

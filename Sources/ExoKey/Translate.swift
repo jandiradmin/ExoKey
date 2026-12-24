@@ -6,7 +6,8 @@ import Translation
 
 /// Translation of selected text: an icon next to a selection made with the mouse, or the hotkey (⌥D). The window shows
 /// the text (it can be edited), the translation and, for the user's own language, the translation back: what the other
-/// person will really read. Apple translates on the Mac; Google is a choice in the settings (the text goes out).
+/// person will really read. Apple translates on the Mac; Google is a choice in the window and the settings (the text goes out).
+/// The local Qwen model was compared on technical texts (2026-12-23): slower and worse than Apple, so it is not offered.
 enum TranslateLang {
     /// Shown until the system has told which languages Apple translates; Google knows them all and the extra ones.
     private static let basic = ["ar", "de", "en", "es", "fr", "hi", "id", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr",
@@ -152,7 +153,7 @@ final class TranslateModel: ObservableObject {
 enum GoogleTranslate {
     private static func code(_ l: String) -> String { ["zh-Hans": "zh-CN", "zh-Hant": "zh-TW", "he": "iw"][l] ?? l }
 
-    static func run(_ text: String, from: String, to: String, done: @escaping (String?) -> Void) {
+    static func run(_ text: String, from: String, to: String, again: Bool = true, done: @escaping (String?) -> Void) {
         var c = URLComponents(string: "https://translate.googleapis.com/translate_a/single")!
         c.queryItems = [.init(name: "client", value: "gtx"), .init(name: "sl", value: code(from)),
                         .init(name: "tl", value: code(to)), .init(name: "dt", value: "t")]
@@ -162,10 +163,16 @@ enum GoogleTranslate {
         r.setValue("application/x-www-form-urlencoded; charset=utf-8", forHTTPHeaderField: "Content-Type")
         let safe = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
         r.httpBody = ("q=" + (text.addingPercentEncoding(withAllowedCharacters: safe) ?? "")).data(using: .utf8)
-        URLSession.shared.dataTask(with: r) { data, _, _ in
+        URLSession.shared.dataTask(with: r) { data, answer, error in
             let j = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [Any]
             let t = (j?.first as? [[Any]])?.compactMap { $0.first as? String }.joined()
-            DispatchQueue.main.async { done(t?.isEmpty == false ? t : nil) }
+            if t?.isEmpty == false { DispatchQueue.main.async { done(t) }; return }
+            // the reason only, never the text
+            let e = error as NSError?
+            Log.write("translate: google http=\((answer as? HTTPURLResponse)?.statusCode ?? 0) error=\(e.map { "\($0.domain) \($0.code)" } ?? "none") bytes=\(data?.count ?? 0)\(again ? ", once more" : "")")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                if again { run(text, from: from, to: to, again: false, done: done) } else { done(nil) }
+            }
         }.resume()
     }
 }
@@ -250,7 +257,13 @@ struct TranslateView: View {
                 Button(L.t(m.replacing ? "tr.replace" : "tr.insert") + "  ⌘↩") { Translate.shared.replace() }
                     .controlSize(.small).disabled(m.result.isEmpty)
                     .help(L.t("tr.replace.hint"))
-                Text(Settings.shared.translateGoogle ? "Google" : "Apple").font(.caption2).foregroundStyle(.secondary)
+                // the same text by the other translator at once
+                Picker("", selection: Binding(get: { s.translateGoogle }, set: { s.translateGoogle = $0; m.run() })) {
+                    Text("Apple").tag(false)
+                    Text("Google").tag(true)
+                }
+                .pickerStyle(.segmented).labelsHidden().controlSize(.small).fixedSize()
+                .help(L.t("tr.engine.apple") + "\n" + L.t("tr.engine.google"))
             }
             if m.showBack { pane(m.back, dim: false, copy: "") }
         }

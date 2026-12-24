@@ -20,12 +20,12 @@ final class EditorModel: ObservableObject, Identifiable {
 
 struct DictionaryView: View {
     @ObservedObject private var store = UserStore.shared
-    @ObservedObject private var ui = DictUIState()
+    @StateObject private var ui = DictUIState()
 
     private var rows: [UserEntry] {
         let q = ui.search.lowercased()
         return store.entries
-            .filter { $0.kind == ui.kind && (ui.lang == nil || $0.lang == ui.lang) && (q.isEmpty || $0.word.contains(q) || ($0.target ?? "").contains(q)) }
+            .filter { $0.kind == ui.kind && !store.isCounter($0) && (ui.lang == nil || $0.lang == ui.lang) && (q.isEmpty || $0.word.contains(q)) }
             .sorted { $0.lastUsed > $1.lastUsed }
     }
 
@@ -33,12 +33,12 @@ struct DictionaryView: View {
 
     var body: some View {
         VStack(spacing: 8) {
+            Picker("", selection: $ui.kind) {
+                ForEach(EntryKind.allCases) { k in Text(L.t("kind." + k.rawValue)).tag(k) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
             HStack {
-                Picker("", selection: $ui.kind) {
-                    ForEach(EntryKind.allCases) { k in Text(L.t("kind." + k.rawValue)).tag(k) }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
                 Picker("", selection: $ui.lang) {
                     Text(L.t("dict.all")).tag(Lang?.none)
                     ForEach(Lang.allCases) { l in Text(L.langName(l)).tag(Lang?.some(l)) }
@@ -47,9 +47,9 @@ struct DictionaryView: View {
                 .frame(width: 150)
                 TextField(L.t("dict.search"), text: $ui.search)
                     .textFieldStyle(.roundedBorder)
-                    .frame(width: 170)
             }
             if ui.kind == .exception { Text(L.t("dict.hintException")).font(.caption).foregroundStyle(.secondary) }
+            if ui.kind == .candidate { Text(L.t("dict.hintCandidate")).font(.caption).foregroundStyle(.secondary) }
             if ui.kind == .rule { Text(L.t("dict.hintRule")).font(.caption).foregroundStyle(.secondary) }
             if ui.kind == .phrase { Text(L.t("dict.hintPhrase")).font(.caption).foregroundStyle(.secondary) }
             if ui.kind == .banned { Text(L.t("dict.hintBanned")).font(.caption).foregroundStyle(.secondary) }
@@ -58,7 +58,7 @@ struct DictionaryView: View {
                 TableColumn(L.t("dict.word"), value: \.word)
                 TableColumn(L.t("dict.lang")) { Text($0.lang.short) }.width(50)
                 TableColumn(L.t("dict.target")) { e in
-                    Text(e.target ?? (e.targetLang.map { "→ \($0.short)" } ?? ""))
+                    Text(e.targetLang.map { "→ \($0.short)" } ?? "")
                 }
                 TableColumn(L.t("dict.uses")) { Text("\($0.uses)") }.width(50)
                 TableColumn(L.t("dict.undos")) { Text("\($0.undos)") }.width(50)
@@ -90,7 +90,7 @@ struct DictionaryView: View {
             }
         }
         .padding(12)
-        .frame(minWidth: 700, minHeight: 480)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .sheet(item: $ui.editor) { m in
             EntryEditor(m: m) { ui.editor = nil }
         }
@@ -125,9 +125,8 @@ struct EntryEditor: View {
                 ForEach(Lang.allCases) { l in Text(L.langName(l)).tag(l) }
             }
             if m.entry.kind == .rule {
-                TextField(L.t("dict.target"), text: Binding(get: { m.entry.target ?? "" }, set: { m.entry.target = $0 }))
-                Picker("→", selection: Binding(get: { m.entry.targetLang ?? .ru }, set: { m.entry.targetLang = $0 })) {
-                    ForEach(Lang.allCases) { l in Text(L.langName(l)).tag(l) }
+                Picker(L.t("dict.target"), selection: Binding(get: { Self.ruleTarget(m.entry) }, set: { m.entry.targetLang = $0 })) {
+                    ForEach(Lang.allCases.filter { $0 != m.entry.lang }) { l in Text(L.langName(l)).tag(l) }
                 }
             }
             if !m.error.isEmpty { Text(m.error).foregroundStyle(.orange) }
@@ -141,21 +140,27 @@ struct EntryEditor: View {
         .frame(width: 380)
     }
 
+    /// A rule always leads to another layout
+    private static func ruleTarget(_ e: UserEntry) -> Lang {
+        if let t = e.targetLang, t != e.lang { return t }
+        return Lang.allCases.first { $0 != e.lang } ?? e.lang
+    }
+
     private func save() {
         let store = UserStore.shared
         var entry = m.entry
         let trimmed = entry.word.trimmingCharacters(in: .whitespacesAndNewlines)
         entry.word = (entry.kind == .phrase || entry.kind == .banned) ? trimmed.lowercased() : TextNorm.normalize(trimmed, entry.lang)
         guard !entry.word.isEmpty else { return }
-        if entry.kind == .rule, entry.targetLang == nil { entry.targetLang = .ru }
+        if entry.kind == .rule { entry.targetLang = Self.ruleTarget(entry); entry.target = nil }
         let o = m.original
         let changedKey = m.isNew || entry.word != o.word || entry.lang != o.lang || entry.kind != o.kind
-        if changedKey, store.find(entry.kind, entry.lang, entry.word) != nil {
+        if changedKey, let e = store.find(entry.kind, entry.lang, entry.word), !store.isCounter(e) {
             m.error = L.t("dict.duplicate"); return
         }
         if !m.warned {
             let others = EntryKind.allCases.filter { $0 != entry.kind && $0 != .candidate }
-            if let c = others.first(where: { store.find($0, entry.lang, entry.word) != nil }) {
+            if let c = others.first(where: { store.find($0, entry.lang, entry.word).map { !store.isCounter($0) } ?? false }) {
                 m.error = L.t("dict.conflict", L.t("kind." + c.rawValue))
                 m.warned = true
                 return

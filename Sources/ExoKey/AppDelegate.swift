@@ -9,7 +9,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var permTimer: Timer?
     private var bag: Set<AnyCancellable> = []
     private var settingsWindow: NSWindow?
-    private var dictWindow: NSWindow?
     private let settings = Settings.shared
 
     func applicationDidFinishLaunching(_ n: Notification) {
@@ -49,7 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             guard let self, let p = SettingsPage(rawValue: n.object as? String ?? "") else { return }
             UserDefaults.standard.set(p.rawValue, forKey: "settingsPage")
             if self.settingsWindow?.isVisible != true {
-                self.settingsWindow = self.show(self.settingsWindow, title: L.t("set.title"), view: SettingsView(), size: NSSize(width: 800, height: 600), front: false)
+                self.settingsWindow = self.show(self.settingsWindow, title: L.t("set.title"), view: SettingsView(), size: NSSize(width: 900, height: 620), front: false)
             }
         }
         // scripted check of the translation window: the object is the text
@@ -320,7 +319,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(parent)
         }
         if settings.clipboardHistory { menu.addItem(clipboardMenuItem()) }
-        menu.addItem(item(L.t("menu.dictionary"), #selector(openDictionary)))
         menu.addItem(item(L.t("menu.settings"), #selector(openSettings)))
         menu.addItem(.separator())
         menu.addItem(item(L.t("menu.restart"), #selector(restartApp)))
@@ -449,11 +447,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func installUpdate() { Updater.shared.install() }
 
     @objc private func openSettings() {
-        settingsWindow = show(settingsWindow, title: L.t("set.title"), view: SettingsView(), size: NSSize(width: 800, height: 600))
-    }
-
-    @objc private func openDictionary() {
-        dictWindow = show(dictWindow, title: L.t("dict.title"), view: DictionaryView(), size: NSSize(width: 760, height: 560))
+        settingsWindow = show(settingsWindow, title: L.t("set.title"), view: SettingsView(), size: NSSize(width: 900, height: 620))
     }
 
     private func show<V: View>(_ existing: NSWindow?, title: String, view: V, size: NSSize, front: Bool = true) -> NSWindow {

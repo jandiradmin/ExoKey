@@ -66,6 +66,15 @@ final class SpellIndex {
         return n == 0 ? 0 : Double(hit) / Double(n)
     }
 
+    /// An unknown word that looks like a slip, not like a new word: close to a common word, one letter over and over,
+    /// or letters that don't stand together in this language.
+    func looksLikeTypo(_ word: String) -> Bool {
+        guard ready else { return false }
+        if Set(word).count == 1 || plausibility(word) < 0.6 { return true }
+        guard let b = best(for: word) else { return false }
+        return b.0 <= (word.count >= 8 ? 2 : 1) && b.2 >= 50
+    }
+
     static func maxDist(_ n: Int) -> Int { n <= 4 ? 1 : n <= 8 ? 2 : n <= 11 ? 3 : 4 }
 
     /// Best candidate (distance, word, freq) for a lowercase normalized word.
