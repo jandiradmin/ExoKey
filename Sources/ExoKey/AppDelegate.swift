@@ -101,7 +101,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func checkSecureInput() {
         defer { secureChecked = true }
         let locked = (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] != nil
-        guard IsSecureEventInputEnabled(), !locked else {
+        if locked { return }        // the lock screen has its own password field: says nothing about before
+        guard IsSecureEventInputEnabled() else {
             secureFrom = nil; secureSwitched = false; secureFront = (0, 0)
             if secureStuck { secureStuck = false; Log.write("secure input: off again"); updateStatus() }
             return

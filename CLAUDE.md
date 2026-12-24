@@ -47,7 +47,7 @@ scripts/build_app.sh --install     # swift build (release, arm64) → build/ExoK
 
 - **ExoKey "does nothing" (no full stops, suggestions, layout fixes) and the log has no key lines:** secure input is stuck on
   (2026-12-23). `IsSecureEventInputEnabled()` is true; `kCGSSessionSecureInputPID` only names the app in front, not the culprit.
-  Locking the screen and logging in again cleared it. `AppDelegate.checkSecureInput` warns (log: `secure input: stuck on`).
+  Locking the screen and logging in again did not clear it (culprit still unknown). `AppDelegate.checkSecureInput` warns (log: `secure input: stuck on`).
 
 ## Architecture (Sources/ExoKey)
 - `KeyTap` — CGEventTap (HID level). Synthetic events are tagged (`Injector.tag`) and ignored by the tap.
