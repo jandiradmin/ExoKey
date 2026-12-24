@@ -72,6 +72,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if settings.notifications { Notifier.requestAuthorization() }
         if settings.aiEnabled { AIModel.shared.start() }
         startTapOrAskPermission()
+        let t = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.checkSecureInput() }
+        t.tolerance = 2
         if !settings.firstRunDone {
             settings.firstRunDone = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.openSettings() }
@@ -83,6 +85,52 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         openSettings()
         return false
+    }
+
+    // MARK: Password protection left on by another app
+
+    /// Secure input (password protection) stayed on after the user went to another app: macOS then gives key presses
+    /// to nobody, so ExoKey is blind. Whose fault it is can't be asked: kCGSSessionSecureInputPID names whatever app
+    /// is in front (seen 2026-12-23). The best guess is the app that was in front when it came on.
+    private var secureStuck = false
+    private var secureFrom: (app: NSRunningApplication?, known: Bool)?
+    private var secureSwitched = false
+    private var secureFront: (pid: pid_t, ticks: Int) = (0, 0)
+    private var secureChecked = false
+
+    private func checkSecureInput() {
+        defer { secureChecked = true }
+        let locked = (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] != nil
+        guard IsSecureEventInputEnabled(), !locked else {
+            secureFrom = nil; secureSwitched = false; secureFront = (0, 0)
+            if secureStuck { secureStuck = false; Log.write("secure input: off again"); updateStatus() }
+            return
+        }
+        let front = NSWorkspace.shared.frontmostApplication
+        let pid = front?.processIdentifier ?? 0
+        // already on at launch: nobody knows since when
+        if secureFrom == nil { secureFrom = (front, secureChecked); secureSwitched = !secureChecked }
+        if pid != secureFrom?.app?.processIdentifier { secureSwitched = true }
+        secureFront = secureFront.pid == pid ? (pid, secureFront.ticks + 1) : (pid, 1)
+        // in another app for two checks, and not in a password field there
+        guard !secureStuck, secureSwitched, secureFront.ticks >= 2, !FieldGuard.focusedIsSensitive() else { return }
+        secureStuck = true
+        Log.write("secure input: stuck on, no keys reach ExoKey; came on in \(secureFrom?.known == true ? secureFrom?.app?.bundleIdentifier ?? "?" : "unknown")")
+        Notifier.show(L.t("secure.title") + ". " + secureAdvice)
+        updateStatus()
+    }
+
+    private var secureAdvice: String {
+        if let f = secureFrom, f.known, let n = f.app?.localizedName { return L.t("secure.app", n) }
+        return L.t("secure.unknown")
+    }
+
+    @objc private func explainSecureInput() {
+        let a = NSAlert()
+        a.messageText = L.t("secure.title")
+        a.informativeText = secureAdvice
+        NSApp.activate(ignoringOtherApps: true)
+        a.runModal()
     }
 
     // MARK: Permissions
@@ -178,7 +226,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let b = statusItem?.button else { return }
         let engine = Engine.shared
         var title = engine.statusLang?.short ?? "—"
-        if !KeyTap.shared.isRunning { title = "⚠︎ " + title }
+        if !KeyTap.shared.isRunning || secureStuck { title = "⚠︎ " + title }
         else if !settings.enabled { title = "⏸ " + title }
         else if engine.sleeping { title = "z " + title }
         b.title = title
@@ -193,6 +241,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let engine = Engine.shared
         if !KeyTap.shared.isRunning {
             menu.addItem(item(L.t("menu.permissions"), #selector(askPermissions)))
+            menu.addItem(.separator())
+        }
+        if secureStuck {
+            menu.addItem(item("⚠︎ " + L.t("secure.title") + "…", #selector(explainSecureInput)))
             menu.addItem(.separator())
         }
         if let u = Updater.shared.available {

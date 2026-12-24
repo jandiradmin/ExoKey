@@ -45,6 +45,10 @@ scripts/build_app.sh --install     # swift build (release, arm64) → build/ExoK
   work the caret out from text node frames (log: `ai: shown … at estimate`). Accuracy test: `tools/test/caret/run.sh`.
   Not covered: several-line paragraphs with no longer one-line text seen in the field, plain `<textarea>`/`<input>` (no text nodes expected).
 
+- **ExoKey "does nothing" (no full stops, suggestions, layout fixes) and the log has no key lines:** secure input is stuck on
+  (2026-12-23). `IsSecureEventInputEnabled()` is true; `kCGSSessionSecureInputPID` only names the app in front, not the culprit.
+  Locking the screen and logging in again cleared it. `AppDelegate.checkSecureInput` warns (log: `secure input: stuck on`).
+
 ## Architecture (Sources/ExoKey)
 - `KeyTap` — CGEventTap (HID level). Synthetic events are tagged (`Injector.tag`) and ignored by the tap.
 - `Engine` — the core: word state (`keys` = physical keystrokes), mid-word and end-of-word layout decisions, undo,
