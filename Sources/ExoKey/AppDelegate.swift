@@ -43,6 +43,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                                                             object: nil, queue: .main) { _ in Updater.shared.check(manual: true) }
         DistributedNotificationCenter.default().addObserver(forName: Notification.Name("app.exokey.installUpdate"),
                                                             object: nil, queue: .main) { _ in Updater.shared.install() }
+        // scripted look at a page of the settings (the object is the page), behind the other windows
+        DistributedNotificationCenter.default().addObserver(forName: Notification.Name("app.exokey.settingsPage"),
+                                                            object: nil, queue: .main) { [weak self] n in
+            guard let self, let p = SettingsPage(rawValue: n.object as? String ?? "") else { return }
+            UserDefaults.standard.set(p.rawValue, forKey: "settingsPage")
+            if self.settingsWindow?.isVisible != true {
+                self.settingsWindow = self.show(self.settingsWindow, title: L.t("set.title"), view: SettingsView(), size: NSSize(width: 800, height: 600), front: false)
+            }
+        }
+        // scripted check of the translation window: the object is the text
+        DistributedNotificationCenter.default().addObserver(forName: Notification.Name("app.exokey.translate"),
+                                                            object: nil, queue: .main) { n in Translate.shared.show(n.object as? String ?? "", focus: false) }
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
         ) { [weak self] n in
@@ -72,6 +84,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if settings.notifications { Notifier.requestAuthorization() }
         if settings.aiEnabled { AIModel.shared.start() }
         startTapOrAskPermission()
+        Translate.shared.start()
         let t = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.checkSecureInput() }
         t.tolerance = 2
         if !settings.firstRunDone {
@@ -264,6 +277,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         menu.addItem(item(L.t("menu.undo"), #selector(undo), key: settings.hkUndo))
         menu.addItem(item(L.t("menu.convert"), #selector(convert), key: settings.hkConvert))
+        menu.addItem(item(L.t("tr.hotkey"), #selector(translateSelection), key: settings.hkTranslate))
         menu.addItem(item(L.t("menu.case"), #selector(changeCase), key: settings.hkCase))
         menu.addItem(item(L.t("menu.spell"), #selector(spellFix), key: settings.hkSpell))
         menu.addItem(.separator())
@@ -306,18 +320,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(parent)
         }
         if settings.clipboardHistory { menu.addItem(clipboardMenuItem()) }
-        menu.addItem(statsMenuItem())
         menu.addItem(item(L.t("menu.dictionary"), #selector(openDictionary)))
         menu.addItem(item(L.t("menu.settings"), #selector(openSettings)))
-        let au = item(L.t("menu.autostart"), #selector(toggleAutostart))
-        au.state = settings.autostart ? .on : .off
-        menu.addItem(au)
         menu.addItem(.separator())
-        if Self.donateURL != nil { menu.addItem(item(L.t("menu.donate"), #selector(donate))) }
-        menu.addItem(item(L.t("menu.site"), #selector(openSite)))
         menu.addItem(item(L.t("menu.restart"), #selector(restartApp)))
-        menu.addItem(item(L.t("menu.checkUpdates"), #selector(checkUpdates)))
-        menu.addItem(item(L.t("menu.about"), #selector(about)))
         menu.addItem(item(L.t("menu.quit"), #selector(quit)))
     }
 
@@ -367,31 +373,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func clearClips() { ClipboardHistory.shared.clear() }
 
-    private func statsMenuItem() -> NSMenuItem {
-        let sub = NSMenu()
-        func line(_ s: String) { let i = NSMenuItem(title: s, action: nil, keyEquivalent: ""); i.isEnabled = false; sub.addItem(i) }
-        let shown = Stats.get(.aiShown), hit = Stats.get(.aiHitWords), acc = Stats.get(.aiAccepted)
-        line(L.t("stats.ai", "\(shown)") + " · " + L.t("stats.aiHit", "\(hit)") + " · " + L.t("stats.accepted", "\(acc) (\(Stats.pct(acc, shown)))"))
-        let ss = Stats.get(.spellShown), sa = Stats.get(.spellAccepted), su = Stats.get(.spellUndone)
-        line(L.t("stats.spell", "\(ss)") + " · " + L.t("stats.accepted", "\(sa) (\(Stats.pct(sa, max(ss, sa))))") + " · " + L.t("stats.undone", "\(su)"))
-        let lf = Stats.get(.layoutFixed), lu = Stats.get(.layoutUndone)
-        line(L.t("stats.layout", "\(lf)") + " · " + L.t("stats.undone", "\(lu) (\(Stats.pct(lu, lf)))"))
-        if Stats.get(.contactInserted) > 0 { line(L.t("stats.contacts", "\(Stats.get(.contactInserted))")) }
-        if let d = Stats.since {
-            let f = DateFormatter(); f.dateStyle = .medium
-            line(L.t("stats.since", f.string(from: d)))
-        }
-        sub.addItem(.separator())
-        let r = NSMenuItem(title: L.t("stats.reset"), action: #selector(resetStats), keyEquivalent: "")
-        r.target = self
-        sub.addItem(r)
-        let parent = NSMenuItem(title: L.t("stats.title"), action: nil, keyEquivalent: "")
-        parent.submenu = sub
-        return parent
-    }
-
-    @objc private func resetStats() { Stats.reset() }
-
     @objc private func toggleExcluded(_ sender: NSMenuItem) {
         guard let id = sender.representedObject as? String else { return }
         if settings.excludedApps.contains(id) { settings.excludedApps.removeAll { $0 == id } } else { settings.excludedApps.append(id) }
@@ -422,11 +403,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func askPermissions() { startTapOrAskPermission() }
     @objc private func toggleEnabled() { settings.enabled.toggle(); Engine.shared.reset(); updateStatus() }
-    @objc private func toggleAutostart() { settings.autostart.toggle() }
     // menu closes first, then the action goes to the app the user was typing in
     private func afterMenu(_ f: @escaping () -> Void) { DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: f) }
     @objc private func undo() { afterMenu { Engine.shared.undo() } }
     @objc private func convert() { afterMenu { Engine.shared.convert() } }
+    @objc private func translateSelection() { afterMenu { Translate.shared.hotkey() } }
     @objc private func changeCase() { afterMenu { Selection.changeCase() } }
     @objc private func spellFix() { afterMenu { Engine.shared.spellFix() } }
     @objc private func quit() { NSApp.terminate(nil) }
@@ -436,7 +417,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         (Bundle.main.object(forInfoDictionaryKey: "ExoKeyDonateURL") as? String).flatMap { $0.isEmpty ? nil : URL(string: $0) }
     }
     static let siteURL = URL(string: "https://exokey.top")!
-    @objc private func openSite() { NSWorkspace.shared.open(Self.siteURL) }
     @objc private func donate() { if let u = Self.donateURL { NSWorkspace.shared.open(u) } }
 
     /// Restart from the menu: the new process says thank you (with a donate button).
@@ -467,28 +447,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func installUpdate() { Updater.shared.install() }
-    @objc private func checkUpdates() { Updater.shared.check(manual: true) }
-
-    @objc private func about() {
-        NSApp.activate(ignoringOtherApps: true)
-        NSApp.orderFrontStandardAboutPanel(options: [
-            .applicationName: "ExoKey",
-            .applicationVersion: Updater.currentVersion,
-            .version: "build " + Updater.currentBuild,
-            .credits: NSAttributedString(string: "Layout switcher for English, Russian, Ukrainian.\nDictionaries: FrequencyWords (CC BY-SA 4.0), LibreOffice hunspell dictionaries."),
-        ])
-    }
 
     @objc private func openSettings() {
-        settingsWindow = show(settingsWindow, title: L.t("set.title"), view: SettingsView(), size: NSSize(width: 560, height: 640))
+        settingsWindow = show(settingsWindow, title: L.t("set.title"), view: SettingsView(), size: NSSize(width: 800, height: 600))
     }
 
     @objc private func openDictionary() {
         dictWindow = show(dictWindow, title: L.t("dict.title"), view: DictionaryView(), size: NSSize(width: 760, height: 560))
     }
 
-    private func show<V: View>(_ existing: NSWindow?, title: String, view: V, size: NSSize) -> NSWindow {
+    private func show<V: View>(_ existing: NSWindow?, title: String, view: V, size: NSSize, front: Bool = true) -> NSWindow {
         if let w = existing {
+            if !front { w.orderBack(nil); return w }
             NSApp.activate(ignoringOtherApps: true)
             w.makeKeyAndOrderFront(nil)
             return w
@@ -502,6 +472,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         w.contentViewController = NSHostingController(rootView: view.preferredColorScheme(.dark))
         w.setContentSize(size)
         w.center()
+        if !front { w.orderBack(nil); return w }
         NSApp.activate(ignoringOtherApps: true)
         w.makeKeyAndOrderFront(nil)
         return w

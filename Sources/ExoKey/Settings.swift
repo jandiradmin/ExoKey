@@ -103,6 +103,16 @@ final class Settings: ObservableObject {
     /// The translation line under the text after a pause (ru/uk → en, en → corrected en + meaning)
     @Published var subtitle: Bool { didSet { d.set(subtitle, forKey: "subtitle"); if !subtitle { Subtitle.shared.hide() } } }
     @Published var hkSubtitle: Hotkey { didSet { save(hkSubtitle, "hkSubtitle") } }
+    /// Translation of selected text: an icon after selecting with the mouse, a hotkey, the two languages, who translates
+    @Published var translateOnSelect: Bool { didSet { d.set(translateOnSelect, forKey: "translateOnSelect"); if !translateOnSelect { Translate.shared.hideIcon() } } }
+    @Published var translateNative: String { didSet { d.set(translateNative, forKey: "translateNative") } }
+    @Published var translateSecond: String { didSet { d.set(translateSecond, forKey: "translateSecond") } }
+    @Published var translateGoogle: Bool { didSet { d.set(translateGoogle, forKey: "translateGoogle") } }
+    /// The translation window: the text translated back is shown, the size of the letters
+    @Published var translateBack: Bool { didSet { d.set(translateBack, forKey: "translateBack") } }
+    @Published var translateFont: Double { didSet { d.set(translateFont, forKey: "translateFont") } }
+    static let translateFonts = 11.0...28.0
+    @Published var hkTranslate: Hotkey { didSet { save(hkTranslate, "hkTranslate") } }
     @Published var hkAcceptWord: Hotkey { didSet { save(hkAcceptWord, "hkAcceptWord") } }
     @Published var hkAcceptAll: Hotkey { didSet { save(hkAcceptAll, "hkAcceptAll") } }
     /// Another variant instead of the suggestion on screen
@@ -209,6 +219,14 @@ final class Settings: ObservableObject {
         hkSubtitle = Self.load(d, "hkSubtitle") ?? Hotkey(keyCode: 17, mods: ctrlOpt) // ⌃⌥T
         hkClipboard = Self.load(d, "hkClipboard") ?? Hotkey(keyCode: 9, mods: ctrlOpt) // ⌃⌥V
         hkSpell = Self.load(d, "hkSpell") ?? Hotkey(keyCode: 8, mods: ctrlOpt)   // ⌃⌥C
+        translateOnSelect = d.object(forKey: "translateOnSelect") as? Bool ?? true
+        let native = d.string(forKey: "translateNative") ?? TranslateLang.systemNative
+        translateNative = native
+        translateSecond = d.string(forKey: "translateSecond") ?? (native == "en" ? "es" : "en")
+        translateGoogle = d.bool(forKey: "translateGoogle")
+        translateBack = d.object(forKey: "translateBack") as? Bool ?? true
+        translateFont = min(28, max(11, d.object(forKey: "translateFont") as? Double ?? 13))
+        hkTranslate = Self.load(d, "hkTranslate") ?? Hotkey(keyCode: 2, mods: CGEventFlags.maskAlternate.rawValue) // ⌥D
         hkAcceptWord = Self.load(d, "hkAcceptWord") ?? Hotkey(keyCode: 48, mods: 0) // Tab
         hkAcceptAll = Self.load(d, "hkAcceptAll") ?? Hotkey(keyCode: 48, mods: CGEventFlags.maskShift.rawValue) // ⇧Tab
         hkNextVariant = Self.load(d, "hkNextVariant") ?? Hotkey(keyCode: 48, mods: CGEventFlags.maskAlternate.rawValue) // ⌥Tab

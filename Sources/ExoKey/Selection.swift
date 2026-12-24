@@ -43,6 +43,27 @@ enum Selection {
         }
     }
 
+    /// Pastes text over the selection; the clipboard is put back afterwards.
+    static func paste(_ text: String) {
+        let pb = NSPasteboard.general
+        let saved: [NSPasteboardItem] = (pb.pasteboardItems ?? []).map { item in
+            let n = NSPasteboardItem()
+            for t in item.types { if let d = item.data(forType: t) { n.setData(d, forType: t) } }
+            return n
+        }
+        ClipboardHistory.shared.suppress()
+        pb.clearContents()
+        pb.setString(text, forType: .string)
+        let mine = pb.changeCount
+        Injector.key(9, flags: .maskCommand)   // ⌘V
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+            guard pb.changeCount == mine else { return }     // something newer was copied
+            ClipboardHistory.shared.suppress()
+            pb.clearContents()
+            if !saved.isEmpty { pb.writeObjects(saved) }
+        }
+    }
+
     // MARK: layout
 
     /// Returns false when nothing could be converted (then the caller converts the last word instead).

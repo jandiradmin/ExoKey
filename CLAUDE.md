@@ -47,7 +47,8 @@ scripts/build_app.sh --install     # swift build (release, arm64) → build/ExoK
 
 - **ExoKey "does nothing" (no full stops, suggestions, layout fixes) and the log has no key lines:** secure input is stuck on
   (2026-12-23). `IsSecureEventInputEnabled()` is true; `kCGSSessionSecureInputPID` only names the app in front, not the culprit.
-  Locking the screen and logging in again did not clear it (culprit still unknown). `AppDelegate.checkSecureInput` warns (log: `secure input: stuck on`).
+  Locking the screen and logging in again did not clear it; **restarting Vivaldi did** (it had
+  kept it on after a password field). `AppDelegate.checkSecureInput` warns (log: `secure input: stuck on`).
 
 ## Architecture (Sources/ExoKey)
 - `KeyTap` — CGEventTap (HID level). Synthetic events are tagged (`Injector.tag`) and ignored by the tap.
@@ -62,6 +63,10 @@ scripts/build_app.sh --install     # swift build (release, arm64) → build/ExoK
 - `Subtitle` — translation line under the text after a 1 s pause: ru/uk → en, en → corrected en + meaning in the user's
   Cyrillic language (ChatML prompt via `AIModel.chat`, 2nd server slot). Tab (no ghost on screen) or a click replaces the paragraph;
   the paragraph is re-read before erasing. iTerm2 reports empty cells as NUL — replaced with spaces in `readContext`.
+- `Translate` — window for the selected text (icon after a mouse selection, ⌥D, menu): original, translation, translated back;
+  Apple Translation (macOS 15+) or Google (unofficial endpoint, off by default); ⌘↩ replaces the selection (`Selection.paste`).
+  Scripted check: distributed notification `app.exokey.translate` (object = text).
+- `SettingsView` — pages in a list on the left (`SettingsPage`); `app.exokey.settingsPage` (object = page) opens one behind the other windows.
 - `AIModel` — llama.cpp `llama-server` (b11840) on port 8737, streaming `/completion` with `n_probs`; watchdog restart.
   Models in `~/Library/Application Support/ExoKey/`: `model-fast.gguf` (Qwen3-4B-Instruct-2507 Q4_K_M, default), `model-base.gguf` (experimental).
 - `WindowContext` — conversation text around the field (AX tree, pruned; per-pid cache), `ScreenText` — OCR fallback (ScreenCaptureKit + Vision).

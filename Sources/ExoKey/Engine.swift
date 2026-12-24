@@ -324,6 +324,12 @@ final class Engine {
             if settings.enabled { Selection.changeCase() }
             return .swallow
         }
+        // the translation window: Esc closes it also when the typing goes to another app
+        Translate.shared.hideIcon()
+        if code == 53, Translate.shared.isVisible, !Translate.shared.isKey, flags.intersection(Hotkey.relevant).isEmpty {
+            Translate.shared.close()
+            return .swallow
+        }
         // Autocomplete keys (TZ §13.3)
         let pred = Predictor.shared
         if code == 48, UserDefaults.standard.bool(forKey: "aiDebug") {
@@ -355,6 +361,10 @@ final class Engine {
         if sub.isVisible, !pred.isVisible, flags.intersection(Hotkey.relevant).isEmpty {
             if code == 48, sub.canInsert { sub.accept(); reset(); return .swallow }
             if code == 53 { sub.hide(); return .swallow }
+        }
+        if settings.hkTranslate.matches(code: code, flags: flags) {
+            DispatchQueue.main.async { Translate.shared.hotkey() }
+            return .swallow
         }
         if settings.hkSubtitle.matches(code: code, flags: flags) {
             if settings.enabled, !excludedApp { sub.showNow() }
