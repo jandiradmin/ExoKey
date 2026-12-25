@@ -64,7 +64,7 @@ final class Predictor {
 
     var available: Bool {
         let s = Settings.shared
-        guard s.aiEnabled, !Engine.shared.excludedApp, !Engine.shared.formula, !IsSecureEventInputEnabled(), !FieldGuard.focusedIsSensitive() else { return false }
+        guard s.aiEnabled, !Snippets.shared.isAsking, !Engine.shared.excludedApp, !Engine.shared.formula, !IsSecureEventInputEnabled(), !FieldGuard.focusedIsSensitive() else { return false }
         if let id = NSWorkspace.shared.frontmostApplication?.bundleIdentifier, s.isAIExcluded(id) { return false }
         guard let l = LayoutManager.shared.currentLang, s.aiLangs.contains(l) else { return false }
         return true

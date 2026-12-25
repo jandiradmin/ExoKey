@@ -183,7 +183,7 @@ final class SpellFix {
     /// field, and Tab replaces it there by its position (never by erasing back over the line break).
     func wordFinished(_ typed: String, lang: Lang, boundary: String, others: [Lang: String] = [:], afterReturn: Bool = false) {
         let mode = Settings.shared.spellMode
-        guard mode > 0, !Engine.shared.formula else { return }
+        guard mode > 0, !Engine.shared.formula, !Snippets.shared.isAsking else { return }
         if indexes.isEmpty { warmUp(); return }
         generation += 1
         typedAfter = ""
@@ -288,7 +288,7 @@ final class SpellFix {
             if recent.count > 3 { recent.removeFirst() }
         }
         let table = Settings.shared.abbrevTable
-        guard !table.isEmpty, !Engine.shared.formula, let m = Abbreviations.match(word, previous: recent.map(\.word), in: table) else {
+        guard !table.isEmpty, !Engine.shared.formula, !Snippets.shared.isAsking, let m = Abbreviations.match(word, previous: recent.map(\.word), in: table) else {
             if typedAfter == nil { typedAfter = "" }
             return
         }

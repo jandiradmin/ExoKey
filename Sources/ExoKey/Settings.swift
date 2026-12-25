@@ -86,6 +86,8 @@ final class Settings: ObservableObject {
     @Published var spellMode: Int { didSet { d.set(spellMode, forKey: "spellMode") } }
     /// Shortcuts, one a line: "те = т.е. | то есть" (Abbreviations)
     @Published var abbreviations: String { didSet { d.set(abbreviations, forKey: "abbreviations"); abbrevTable = Abbreviations.parse(abbreviations) } }
+    /// Ready texts called by ";name"
+    @Published var snippets: [Snippet] { didSet { d.set(try? JSONEncoder().encode(snippets), forKey: "snippets") } }
     private(set) var abbrevTable: [String: [Abbreviations.Entry]] = [:]
     @Published var hkSpell: Hotkey { didSet { save(hkSpell, "hkSpell") } }
     @Published var badgeMode: Int { didSet { d.set(badgeMode, forKey: "badgeMode") } }
@@ -186,6 +188,7 @@ final class Settings: ObservableObject {
         let abbr = d.string(forKey: "abbreviations") ?? ""
         abbreviations = abbr
         abbrevTable = Abbreviations.parse(abbr)
+        snippets = d.data(forKey: "snippets").flatMap { try? JSONDecoder().decode([Snippet].self, from: $0) } ?? Snippet.examples
         fixNameCase = d.bool(forKey: "fixNameCase")
         aiLearnStyle = d.bool(forKey: "aiLearnStyle")
         aiConfidence = d.integer(forKey: "aiConfidence")

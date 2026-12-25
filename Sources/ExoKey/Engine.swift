@@ -181,6 +181,8 @@ final class Engine {
     private func code(_ k: KeyStroke) -> UInt16 { k.code }
 
     func reset() {
+        snippetKeys = []
+        Snippets.shared.forget()
         lastBoundary = nil
         typedSentence = ""
         spaceAfterWordAt = nil
@@ -209,6 +211,34 @@ final class Engine {
     /// The word started right after backspaces: a short piece ("ть", "ие") is not judged as a word of its own.
     private var startedAfterErase = false
     private var shortPieceAfterErase: Bool { startedAfterErase && keys.count < 4 }
+
+    /// Keys since the last space, for ";name" of a ready text (kept apart from the word: ";" may end or begin one)
+    private var snippetKeys: [KeyStroke] = []
+    private var snippetTexts: [String] { snippetKeys.isEmpty ? [] : active.map { $0.text(snippetKeys) } }
+    /// ";na…" of a ready text is being typed: its layout is not judged and nothing is suggested
+    private var typingSnippet: Bool { !settings.snippets.isEmpty && SnippetText.isBeginning(snippetTexts, in: settings.snippets) }
+
+    /// ";name" and a space: the ready text takes its place, the space is not typed.
+    private func expandSnippet(_ cur: KeyLayout) -> Bool {
+        guard !settings.snippets.isEmpty, !Snippets.shared.isAsking, !formula,
+              let s = SnippetText.match(snippetTexts, in: settings.snippets) else { return false }
+        let typed = cur.text(snippetKeys)
+        // the same keys are a real word in the layout on screen ("жми"): the word wins
+        if !typed.hasPrefix(";"), wordScore(core(snippetKeys, cur.lang), cur.lang) > 0 { return false }
+        if FieldGuard.focusedIsSensitive() { return false }
+        reset()
+        Snippets.shared.expand(s, typed: typed)
+        return true
+    }
+
+    /// Text put in by ExoKey itself: what is before the caret now is known.
+    func inserted(_ text: String) {
+        reset()
+        Predictor.shared.noteInserted(text)
+        lastBoundary = text.last.flatMap { $0.isWhitespace ? $0 : nil }
+        continuesWord = text.last?.isLetter == true
+        tailKnown = true
+    }
 
     private func resetWord() {
         switchAt = nil
@@ -398,13 +428,23 @@ final class Engine {
             }
             reset(); return .pass
         }
-        if code == 51 { backspace(); return .pass }
+        Snippets.shared.forget()
+        if code == 51 { _ = snippetKeys.popLast(); backspace(); return .pass }
         if Self.navKeys.contains(code) || code >= 96 && code <= 122 && KeyNames.special[code] != nil {
             reset(); return .pass
         }
         guard let cur = layouts.current, settings.activeLangs.contains(cur.lang) else { reset(); return .pass }
 
         let ks = KeyStroke(code: code, shift: flags.contains(.maskShift), caps: flags.contains(.maskAlphaShift))
+
+        // ";name" + space: a ready text
+        if Self.boundaryKeys.contains(code) {
+            if code == 49, expandSnippet(cur) { return .swallow }
+            snippetKeys = []
+        } else {
+            if cur.char(ks) == ";" { snippetKeys = [] }
+            if snippetKeys.count < 60 { snippetKeys.append(ks) }
+        }
 
         // Inline calculator
         if settings.calculator, let ch = cur.char(ks), ch.count == 1, let c = ch.first {
@@ -536,7 +576,7 @@ final class Engine {
         // After backspaces into existing text the letters are usually the rest of a word still on screen: what ExoKey
         // remembers typing no longer matches the screen (its own fixes, Electron/WeChat carets), so the piece can't be
         // judged while typing ("прив" + "ет" flipped to EN). The finished word is still checked at the space.
-        guard !disabled, !holdUntilSpace, corrections < 2, keys.count >= settings.minLetters, !startedAfterErase else { return .pass }
+        guard !disabled, !holdUntilSpace, corrections < 2, keys.count >= settings.minLetters, !startedAfterErase, !typingSnippet else { return .pass }
         if let d = decideMidWord() {
             let was = screenLang.flatMap { layouts.layouts[$0]?.text(keys) } ?? ""
             apply(to: d, typedSoFarExcludingLast: true, manual: false)
@@ -693,6 +733,7 @@ final class Engine {
 
     /// The word typed so far is not valid in the current layout and not decided yet — don't suggest.
     var wordUncertain: Bool {
+        if typingSnippet { return true }
         guard !keys.isEmpty, !disabled, let o = screenLang else { return false }
         let t = core(keys, o)
         return !t.isEmpty && prefixScore(t, o) == 0
@@ -923,7 +964,7 @@ final class Engine {
     }
 
     func undo() {
-        if SpellFix.shared.undoLast() { reset(); return }
+        if Snippets.shared.undoLast() || SpellFix.shared.undoLast() { reset(); return }
         if !keys.isEmpty, let c = correction, let cur = screenLang,
            let curL = layouts.layouts[cur], let fromL = layouts.layouts[c.from] {
             layouts.select(c.from)

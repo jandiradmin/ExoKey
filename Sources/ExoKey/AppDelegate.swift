@@ -51,6 +51,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 self.settingsWindow = self.show(self.settingsWindow, title: L.t("set.title"), view: SettingsView(), size: NSSize(width: 900, height: 620), front: false)
             }
         }
+        // scripted look at the window with the fields of a ready text (object = the text; nothing is inserted)
+        DistributedNotificationCenter.default().addObserver(forName: Notification.Name("app.exokey.snippetForm"),
+                                                            object: nil, queue: .main) { n in
+            let s = Snippet(name: "test", text: n.object as? String ?? "")
+            Snippets.shared.ask(s, SnippetText.fields(s.text), typed: "", focus: false)
+        }
         // scripted check of the translation window: the object is the text
         DistributedNotificationCenter.default().addObserver(forName: Notification.Name("app.exokey.translate"),
                                                             object: nil, queue: .main) { n in Translate.shared.show(n.object as? String ?? "", focus: false) }

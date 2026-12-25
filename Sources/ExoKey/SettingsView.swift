@@ -402,11 +402,18 @@ struct SettingsView: View {
 
     @ViewBuilder private var shortcutsPage: some View {
         Section {
+            SnippetsEditor()
+        } header: {
+            Text(L.t("snip.title"))
+        } footer: {
+            Text(L.t("snip.hint")).font(.caption).foregroundStyle(.secondary).footer()
+        }
+        Section {
             TextEditor(text: $s.abbreviations)
                 .font(.system(size: 13, design: .monospaced))
-                .frame(minHeight: 340)
+                .frame(height: 150)
         } header: {
-            Text(L.t("set.abbrev"))
+            Text(L.t("set.abbrevTab"))
         } footer: {
             Text(L.t("set.abbrevHint")).font(.caption).foregroundStyle(.secondary).footer()
         }

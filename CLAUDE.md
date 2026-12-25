@@ -66,6 +66,9 @@ scripts/build_app.sh --install     # swift build (release, arm64) → build/ExoK
 - `Translate` — window for the selected text (icon after a mouse selection, ⌥D, menu): original, translation, translated back;
   Apple Translation (macOS 15+) or Google (unofficial endpoint, off by default); ⌘↩ replaces the selection (`Selection.paste`).
   Scripted check: distributed notification `app.exokey.translate` (object = text).
+- `Snippets` + `SnippetForm` — ready texts: ";name" + space (same keys in any layout) → the text; fields `{name}`, `{name:default}` asked in a small window,
+  `{date}`, `{date+7}`, `{time}`; texts with line breaks or over 200 characters are pasted. Short forms with Tab are `Abbreviations` (shared with iOS).
+  Test: `xcrun swiftc -o /tmp/sn tools/test/snippets/main.swift Sources/ExoKey/Snippets.swift && /tmp/sn`. Window without inserting: `app.exokey.snippetForm` (object = text).
 - `SettingsView` — pages in a list on the left (`SettingsPage`); `app.exokey.settingsPage` (object = page) opens one behind the other windows.
 - `AIModel` — llama.cpp `llama-server` (b11840) on port 8737, streaming `/completion` with `n_probs`; watchdog restart.
   Models in `~/Library/Application Support/ExoKey/`: `model-fast.gguf` (Qwen3-4B-Instruct-2507 Q4_K_M, default), `model-base.gguf` (experimental).
