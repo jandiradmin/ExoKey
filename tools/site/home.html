@@ -133,6 +133,8 @@ section { padding-block: 84px; }
 .checks li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; align-items: start; }
 .checks li svg { width: 22px; height: 22px; margin-top: 3px; color: var(--accent); }
 .checks b { display: block; font-weight: 600; }
+.privacy .more { margin-top: 18px; }
+.privacy .more a { color: var(--accent); font-weight: 600; }
 .checks span { color: var(--muted); font-size: 15.5px; }
 
 /* install steps */
@@ -184,6 +186,13 @@ section { padding-block: 84px; }
 .dl-note { margin-top: 14px; color: var(--muted); font-size: 14px; display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .dl-note a { color: var(--fg); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
 .dl-note a:hover { text-decoration-color: var(--accent); }
+.trust { margin-top: 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); padding: 0 16px; font-size: 15px; }
+.trust summary { cursor: pointer; padding: 13px 0; font-weight: 600; }
+.trust dl { margin: 0 0 14px; }
+.trust dt { font-weight: 600; margin-top: 10px; }
+.trust dd { margin: 2px 0 0; color: var(--muted); }
+.trust dd a { color: var(--accent); }
+.trust code { font: 13px var(--font-mono); overflow-wrap: anywhere; }
 .also { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 26px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg-2); color: var(--muted); font-size: 14px; text-decoration: none; }
 .also:hover { border-color: #3c4250; color: var(--fg); }
 .also i { width: 8px; height: 8px; border-radius: 3px; display: inline-block; }
@@ -267,7 +276,7 @@ footer a:hover { color: var(--fg); }
         <p class="slogan" data-i="slogan"></p>
         <p class="lead" data-i="lead">ExoKey сам виправляє текст, набраний не тією мовою, ловить помилки й підказує наступні слова. Англійська, українська, російська. Усе працює на вашому Mac.</p>
         <div class="cta">
-          <a class="btn btn-primary" href="https://github.com/jandiradmin/ExoKey/releases/download/v0.3.2/ExoKey-0.3.2.zip" data-dl="hero">
+          <a class="btn btn-primary" href="{{zip}}" data-dl="hero">
             <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3a1 1 0 0 1 1 1v9.59l3.3-3.3a1 1 0 1 1 1.4 1.42l-5 5a1 1 0 0 1-1.4 0l-5-5a1 1 0 1 1 1.4-1.42l3.3 3.3V4a1 1 0 0 1 1-1Zm-7 15a1 1 0 0 1 1 1v1h12v-1a1 1 0 1 1 2 0v2a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-2a1 1 0 0 1 1-1Z"/></svg>
             <span data-i="cta_dl">Завантажити для Mac</span>
           </a>
@@ -278,6 +287,7 @@ footer a:hover { color: var(--fg); }
         </div>
         <p class="dl-note"><span data-i="dl_ver">Версія 0.3.2 · ZIP, 12 МБ</span><a href="#install" data-i="dl_how">Як встановити</a><a href="#install" data-i="dl_brew">Homebrew</a><a href="https://github.com/jandiradmin/ExoKey/releases" data-i="dl_all">Усі версії</a></p>
         <div class="meta"><span data-i="m1">macOS 13+, Apple Silicon</span><span data-i="m2">Без хмари</span><span data-i="m3">Ліцензія MIT</span></div>
+        <details class="trust"><summary>{{trust_title}}</summary><dl>{{trust}}</dl></details>
         <a class="also" href="#exo"><span data-i="also">Також від Exo:</span> <b><i style="background:#57d18b"></i>ExoCalc</b> <b><i style="background:#337af2"></i>ExoCommander</b> <b><i style="background:#ffc93d"></i>ExoTools</b> <b><i style="background:#FF5CA8"></i>ExoGenerator</b> <b><i style="background:#9a9aff"></i>ExoMediaGrabber</b> ↓</a>
       </div>
       <div class="demo"><video id="demo" src="/media/exokey-demo-{{demo}}.mp4" poster="/media/exokey-demo-{{demo}}.webp" width="760" height="{{demo_h}}" autoplay muted loop playsinline role="img" aria-label="{{demo_alt}}"></video></div>
@@ -315,7 +325,7 @@ footer a:hover { color: var(--fg); }
         <h2 data-i="p_h2">Ваш текст не залишає ваш Mac</h2>
         <p data-i="p_lead">ExoKey бачить клавіші, щоб виправляти розкладку. Тому ми зробили так, щоб нікуди нічого не надсилалося.</p>
       </div>
-      <ul class="checks" id="checks">{{checks}}</ul>
+      <div><ul class="checks" id="checks">{{checks}}</ul><p class="more"><a href="{{privacy_url}}" data-i="p_more"></a></p></div>
     </div>
   </section>
 
@@ -364,7 +374,7 @@ brew install --cask exokey</pre>
       <h2 data-i="final_h2">Спробуйте ExoKey</h2>
       <p data-i="final_p">Безкоштовно. Якщо ExoKey вам знадобився, розкажіть про нього друзям — це допомагає проєкту рости.</p>
       <div class="cta">
-        <a class="btn btn-primary" href="https://github.com/jandiradmin/ExoKey/releases/download/v0.3.2/ExoKey-0.3.2.zip" data-dl="bottom" data-i="cta_dl2">Завантажити для Mac</a>
+        <a class="btn btn-primary" href="{{zip}}" data-dl="bottom" data-i="cta_dl2">Завантажити для Mac</a>
         <a class="btn btn-ghost" href="https://github.com/jandiradmin/ExoKey" data-i="star">Вихідний код</a>
         <a class="btn btn-ghost" href="https://buymeacoffee.com/exokey" data-dl="donate" data-i="donate">☕ Підтримати</a>
         <a class="btn btn-ghost" href="/feedback/?product=exokey" data-i="fb_btn">💬 Написати відгук</a>
@@ -376,7 +386,7 @@ brew install --cask exokey</pre>
 <footer>
   <div class="wrap">
     <span>© 2026 ExoKey · MIT</span>
-    <span><a href="https://github.com/jandiradmin/ExoKey" data-i="code">Код</a> · <a href="https://github.com/jandiradmin/ExoKey/releases" data-i="releases">Версії</a> · <a href="https://exokey.top/feedback/?product=exokey" data-i="issues">Повідомити про помилку</a> · <a id="docslink2" href="/{{docs}}" data-i="nav_docs">Посібник</a> · <a href="/exocalc/">ExoCalc</a> · <a href="https://exocommander.top">ExoCommander</a> · <a href="/exotools/">ExoTools</a> · <a href="/generator/">ExoGenerator</a> · <a href="/mediagrabber/">ExoMediaGrabber</a> · <a href="/exomailtracker/">ExoMailTracker</a> · <a href="/ios/privacy/" data-i="ios_privacy"></a></span>
+    <span>{{footlinks}} · <a href="https://github.com/jandiradmin/ExoKey" data-i="code">Код</a> · <a href="https://github.com/jandiradmin/ExoKey/releases" data-i="releases">Версії</a> · <a href="https://exokey.top/feedback/?product=exokey" data-i="issues">Повідомити про помилку</a> · <a id="docslink2" href="/{{docs}}" data-i="nav_docs">Посібник</a> · <a href="/exocalc/">ExoCalc</a> · <a href="https://exocommander.top">ExoCommander</a> · <a href="/exotools/">ExoTools</a> · <a href="/generator/">ExoGenerator</a> · <a href="/mediagrabber/">ExoMediaGrabber</a> · <a href="/exomailtracker/">ExoMailTracker</a> · <a href="/ios/privacy/" data-i="ios_privacy"></a></span>
   </div>
 </footer>
 
