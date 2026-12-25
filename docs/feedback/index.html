@@ -1,8 +1,6 @@
 <!doctype html>
 <html lang="uk">
 <head>
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-LW9CL37B92"></script>
-<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-LW9CL37B92');</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Відгуки та помилки — ExoKey, ExoCalc, ExoCommander, ExoTools</title>
@@ -74,23 +72,7 @@ textarea { min-height: 150px; resize: vertical; }
 .item .reply b { display: block; font-size: 13px; color: var(--accent); }
 footer { color: var(--muted); font-size: 14px; padding: 48px 0 32px; }
 </style>
-<!-- Matomo -->
-<script>
-  var _paq = window._paq = window._paq || [];
-  /* tracker methods like "setCustomDimension" should be called before "trackPageView" */
-  _paq.push(['trackPageView']);
-  _paq.push(['enableLinkTracking']);
-  (function() {
-    var u="//dredgers.com.ua/stats/";
-    _paq.push(['setTrackerUrl', u+'matomo.php']);
-    _paq.push(['setSiteId', '2']);
-    var d=document, g=d.createElement('script'), s=d.getElementsByTagName('script')[0];
-    g.async=true; g.src=u+'matomo.js'; s.parentNode.insertBefore(g,s);
-  })();
-</script>
-<!-- End Matomo Code -->
-<!-- Impact (affiliate links) -->
-<script type="text/javascript">(function(i,m,p,a,c,t){c.ire_o=p;c[p]=c[p]||function(){(c[p].a=c[p].a||[]).push(arguments)};t=a.createElement(m);var z=a.getElementsByTagName(m)[0];t.async=1;t.src=i;z.parentNode.insertBefore(t,z)})('https://utt.impactcdn.com/P-A8289194-3668-4e00-9233-d53c865fdfb31.js','script','impactStat',document,window);impactStat('transformLinks');impactStat('trackImpression');</script>
+<script src="/js/site.js" defer></script>
 </head>
 <body>
 <!-- EXO-BAR: links to every Exo project, always on screen. One source: exokey/tools/site/exo-bar.html (copies: exogenerator/site, exocommander/site). -->
@@ -161,6 +143,10 @@ footer { color: var(--muted); font-size: 14px; padding: 48px 0 32px; }
           <option value="exocalc">ExoCalc</option>
           <option value="exocommander">ExoCommander</option>
           <option value="exotools">ExoTools</option>
+          <option value="exogenerator">ExoGenerator</option>
+          <option value="exomediagrabber">ExoMediaGrabber</option>
+          <option value="exomailtracker">ExoMailTracker</option>
+          <option value="exocinema">ExoCinema</option>
           <option value="other" data-i="p_other">Інше</option>
         </select>
       </label>
@@ -196,6 +182,10 @@ footer { color: var(--muted); font-size: 14px; padding: 48px 0 32px; }
     <button data-p="exocalc" aria-pressed="false">ExoCalc</button>
     <button data-p="exocommander" aria-pressed="false">ExoCommander</button>
     <button data-p="exotools" aria-pressed="false">ExoTools</button>
+    <button data-p="exogenerator" aria-pressed="false">ExoGenerator</button>
+    <button data-p="exomediagrabber" aria-pressed="false">ExoMediaGrabber</button>
+    <button data-p="exomailtracker" aria-pressed="false">ExoMailTracker</button>
+    <button data-p="exocinema" aria-pressed="false">ExoCinema</button>
   </div>
   <div id="list"><p class="muted" data-i="loading">Завантаження…</p></div>
 </main>
@@ -235,7 +225,7 @@ const T = {
     anon: "Аноним", bug: "ошибка", idea: "идея", other: "другое", reply: "Ответ", title: "Отзывы и ошибки — ExoKey, ExoCalc, ExoCommander, ExoTools"
   }
 };
-const NAMES = { exokey: "ExoKey", exocalc: "ExoCalc", exocommander: "ExoCommander", exotools: "ExoTools", other: "" };
+const NAMES = { exokey: "ExoKey", exocalc: "ExoCalc", exocommander: "ExoCommander", exotools: "ExoTools", exogenerator: "ExoGenerator", exomediagrabber: "ExoMediaGrabber", exomailtracker: "ExoMailTracker", exocinema: "ExoCinema", other: "" };
 let lang = "uk", items = [], filterP = "";
 const $ = s => document.querySelector(s);
 
@@ -292,7 +282,7 @@ $("#f").addEventListener("submit", async ev => {
     powPromise = null;  // each challenge works once
     if (r.ok) {
       status("sent", "ok"); f.text.value = "";
-      if (typeof gtag === "function") gtag("event", "feedback_sent", { product: f.product.value });
+      if (typeof exoEvent === "function") exoEvent("feedback_sent", f.product.value);
     } else status(r.status === 429 ? "e_rate" : "e_fail", "err");
   } catch (e) { powPromise = null; status("e_fail", "err"); }
   btn.disabled = false;

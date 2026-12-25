@@ -18,7 +18,8 @@ ADMIN_PW = os.environ["FEEDBACK_ADMIN_PASSWORD"]
 PORT = int(os.environ.get("FEEDBACK_PORT", "8740"))
 ORIGIN = os.environ.get("FEEDBACK_ORIGIN", "https://exokey.top")
 
-PRODUCTS = ("exokey", "exocalc", "exocommander", "exotools", "other")
+PRODUCTS = ("exokey", "exocalc", "exocommander", "exotools",
+            "exogenerator", "exomediagrabber", "exomailtracker", "exocinema", "other")
 KINDS = ("bug", "idea", "other")
 MAX_NUMBER = 60000          # PoW difficulty: ~1–3 s in a browser
 CHALLENGE_TTL = 20 * 60     # seconds
