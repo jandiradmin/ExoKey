@@ -91,6 +91,8 @@ ${net(["Навіщо", "Куди", "Коли"], [
 <p>У Налаштуваннях є кнопки «Очистити персоналізацію», «Скинути навчання» та «Очистити історію буфера». Щоб стерти все, закрийте ExoKey і видаліть теку <code>~/Library/Application Support/ExoKey</code> і файл налаштувань.</p>
 <h2>Цей сайт</h2>
 <p>Відвідування й натискання кнопок рахує Matomo на нашому сервері, без cookie. Він отримує адресу сторінки, мову, звідки ви прийшли, дані браузера та IP-адресу. Якщо браузер надсилає Do Not Track, відвідування не рахується. Шрифти завантажуються з Google Fonts, тож Google теж бачить вашу IP-адресу.</p>
+<h2 id="cookies">Cookies на сторінках інших програм Exo</h2>
+<p>Сторінки ExoKey не ставлять cookies. На сторінках ExoCalc, ExoTools, ExoMediaGrabber та ExoMailTracker ми питаємо дозвіл на Google Analytics, а на сторінці ExoTools ще й на Impact (облік партнерських переходів). Доки ви не натиснете «Прийняти», вони не завантажуються. Після згоди вони ставлять cookies і отримують адресу сторінки, дані браузера та IP-адресу. Ваш вибір зберігається у браузері на рік. Змінити його можна за посиланням Cookies унизу тих сторінок.</p>
 <p>Політика для iPhone: <a href="/ios/privacy/">ExoKey для iPhone та iPad</a>. Запитання: <a href="/feedback/?product=exokey">напишіть нам</a>.</p>`,
   },
   en: {
@@ -140,6 +142,8 @@ ${net(["What for", "Where", "When"], [
 <p>Settings has the buttons “Clear personalization”, “Reset learning” and “Clear clipboard history”. To erase everything, quit ExoKey and delete the folder <code>~/Library/Application Support/ExoKey</code> and the settings file.</p>
 <h2>This website</h2>
 <p>Visits and button clicks are counted by Matomo on our own server, without cookies. It receives the page address, the language, the site you came from, browser details and your IP address. If your browser sends Do Not Track, the visit isn't counted. Fonts load from Google Fonts, so Google sees your IP address too.</p>
+<h2 id="cookies">Cookies on the pages of other Exo apps</h2>
+<p>The ExoKey pages set no cookies. On the pages of ExoCalc, ExoTools, ExoMediaGrabber and ExoMailTracker we ask for permission to use Google Analytics, and on the ExoTools page also Impact, which counts partner links. They aren't loaded until you press “Accept”. After that they set cookies and receive the page address, browser details and your IP address. Your choice is kept in the browser for a year. To change it, use the Cookies link at the bottom of those pages.</p>
 <p>iPhone policy: <a href="/ios/privacy/">ExoKey for iPhone and iPad</a>. Questions: <a href="/feedback/?product=exokey">write to us</a>.</p>`,
   },
   ru: {
@@ -189,6 +193,8 @@ ${net(["Зачем", "Куда", "Когда"], [
 <p>В Настройках есть кнопки «Очистить персонализацию», «Сбросить обучение» и «Очистить историю буфера». Чтобы стереть всё, закройте ExoKey и удалите папку <code>~/Library/Application Support/ExoKey</code> и файл настроек.</p>
 <h2>Этот сайт</h2>
 <p>Посещения и нажатия кнопок считает Matomo на нашем сервере, без cookie. Он получает адрес страницы, язык, откуда вы пришли, данные браузера и IP-адрес. Если браузер отправляет Do Not Track, посещение не считается. Шрифты загружаются с Google Fonts, поэтому Google тоже видит ваш IP-адрес.</p>
+<h2 id="cookies">Cookies на страницах других программ Exo</h2>
+<p>Страницы ExoKey не ставят cookies. На страницах ExoCalc, ExoTools, ExoMediaGrabber и ExoMailTracker мы спрашиваем разрешение на Google Analytics, а на странице ExoTools ещё и на Impact (учёт партнёрских переходов). Пока вы не нажмёте «Принять», они не загружаются. После согласия они ставят cookies и получают адрес страницы, данные браузера и IP-адрес. Ваш выбор хранится в браузере год. Изменить его можно по ссылке Cookies внизу тех страниц.</p>
 <p>Политика для iPhone: <a href="/ios/privacy/">ExoKey для iPhone и iPad</a>. Вопросы: <a href="/feedback/?product=exokey">напишите нам</a>.</p>`,
   },
 };
