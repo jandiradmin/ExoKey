@@ -2,6 +2,7 @@
 const DESC = {"uk": "Набрали ghbdsn — отримали «привіт». ExoKey сам перемикає розкладку на Mac, виправляє помилки й підказує слова. Працює без хмари, відкритий код, macOS 13+.", "en": "Typed руддщ and meant hello? ExoKey fixes the wrong keyboard layout on your Mac, corrects typos and suggests words. No cloud, open source, macOS 13+.", "ru": "Набрали ghbdtn — получили «привет». ExoKey сам переключает раскладку на Mac, исправляет опечатки и подсказывает слова. Без облака, открытый код, macOS 13+."};
 const T = {
   uk: {
+    copy: "Копіювати",
     title: "Перемикач розкладки для Mac з ШІ, безкоштовно | ExoKey",
     nav_dl: "Завантажити", eyebrow: "Для macOS · безкоштовно · відкритий код",
     h1: "Перемикач розкладки для Mac, який сам виправляє текст", slogan: "Пишіть, не дивлячись на розкладку",
@@ -52,6 +53,7 @@ const T = {
     strip: [["ghbdsn", "привіт"], ["руддщ", "hello"], ["хорактестики", "характеристики"], ["yf", "на"], ["db;e", "вижу"], ["teh", "the"], ["2+2=", "4"], ["мар", "Марині"], ["'nj", "это"], ["recieve", "receive"]],
   },
   en: {
+    copy: "Copy",
     title: "Free Keyboard Layout Switcher for Mac with AI | ExoKey",
     nav_dl: "Download", eyebrow: "For macOS · free · open source",
     h1: "The keyboard layout switcher for Mac that fixes your text", slogan: "Type without looking at the layout",
@@ -102,6 +104,7 @@ const T = {
     strip: [["руддщ", "hello"], ["ghbdtn", "привет"], ["teh", "the"], ["recieve", "receive"], ["tommorow", "tomorrow"], ["yf", "на"], ["2+2=", "4"], ["mar", "Marina"], ["хорактестики", "характеристики"]],
   },
   ru: {
+    copy: "Скопировать",
     title: "Переключатель раскладки для Mac с ИИ, бесплатно | ExoKey",
     nav_dl: "Скачать", eyebrow: "Для macOS · бесплатно · открытый код",
     h1: "Переключатель раскладки для Mac, который сам исправляет текст", slogan: "Пишите, не глядя на раскладку",
