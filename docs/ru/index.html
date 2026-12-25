@@ -202,13 +202,13 @@ section { padding-block: 84px; }
 .also b { color: var(--fg); font-weight: 500; display: inline-flex; align-items: center; gap: 6px; }
 .family { padding-block: 56px 24px; }
 .family .section-head { margin-bottom: 24px; }
-.fam-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
-@media (max-width: 1000px) { .fam-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 560px) { .fam-grid { grid-template-columns: minmax(0, 1fr); } }
+/* as many cards in a row as fit with the longest name on one line */
+.fam-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 14px; }
 .fam { display: flex; flex-direction: column; gap: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px; box-shadow: 0 4px 0 #0a0b0d; min-width: 0; }
 .fam-head { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 12px; align-items: center; }
 .fam-head svg, .fam-head img { width: 48px; height: 48px; display: block; }
 .fam h3 { font: 700 17px/1.2 var(--font-display); }
+@media (max-width: 360px) { .fam h3 { font-size: 15px; } }
 .fam .plat { color: var(--muted); font-size: 13px; margin-top: 4px; }
 .fam p { color: var(--muted); font-size: 15px; line-height: 1.5; }
 .fam-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 4px; }
@@ -253,12 +253,19 @@ footer a:hover { color: var(--fg); }
     <a href="https://exokey.top/generator/" data-exo="generator"><i style="background:#FF5CA8"></i>ExoGenerator</a>
     <a href="https://exokey.top/mediagrabber/" data-exo="grabber"><i style="background:#9a9aff"></i>ExoMediaGrabber</a>
     <a href="https://exokey.top/exomailtracker/" data-exo="mail"><i style="background:#0b57d0"></i>ExoMailTracker</a>
-    <a href="https://cine.exokey.top/" data-exo="cinema"><i style="background:#e5484d"></i>ExoCinema</a>
+    <a href="https://cine.exokey.top/" data-exo="cinema" data-uk="https://cine.exokey.top/uk/" data-en="https://cine.exokey.top/en/" data-ru="https://cine.exokey.top/"><i style="background:#e5484d"></i>ExoCinema</a>
   </div>
 </nav>
 <script>
-  // a narrow screen: the current project is scrolled into view inside the bar
   (function () {
+    // projects with a page for every language: the link follows the language of this page, also when a script changes it
+    var root = document.documentElement;
+    function links() {
+      document.querySelectorAll(".exo-bar a[data-en]").forEach(function (a) { a.href = a.getAttribute("data-" + root.lang.slice(0, 2)) || a.getAttribute("data-en"); });
+    }
+    links();
+    new MutationObserver(links).observe(root, { attributes: true, attributeFilter: ["lang"] });
+    // a narrow screen: the current project is scrolled into view inside the bar
     var box = document.querySelector(".exo-bar-in"), a = box && box.querySelector('[aria-current="page"]');
     if (a) box.scrollLeft = a.offsetLeft - (box.clientWidth - a.offsetWidth) / 2;
   })();

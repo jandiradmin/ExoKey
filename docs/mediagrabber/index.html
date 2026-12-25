@@ -126,12 +126,19 @@ pre { background: var(--bg-2); border: 1px solid var(--line); border-radius: 10p
     <a href="https://exokey.top/generator/" data-exo="generator"><i style="background:#FF5CA8"></i>ExoGenerator</a>
     <a href="https://exokey.top/mediagrabber/" data-exo="grabber" aria-current="page"><i style="background:#9a9aff"></i>ExoMediaGrabber</a>
     <a href="https://exokey.top/exomailtracker/" data-exo="mail"><i style="background:#0b57d0"></i>ExoMailTracker</a>
-    <a href="https://cine.exokey.top/" data-exo="cinema"><i style="background:#e5484d"></i>ExoCinema</a>
+    <a href="https://cine.exokey.top/" data-exo="cinema" data-uk="https://cine.exokey.top/uk/" data-en="https://cine.exokey.top/en/" data-ru="https://cine.exokey.top/"><i style="background:#e5484d"></i>ExoCinema</a>
   </div>
 </nav>
 <script>
-  // a narrow screen: the current project is scrolled into view inside the bar
   (function () {
+    // projects with a page for every language: the link follows the language of this page, also when a script changes it
+    var root = document.documentElement;
+    function links() {
+      document.querySelectorAll(".exo-bar a[data-en]").forEach(function (a) { a.href = a.getAttribute("data-" + root.lang.slice(0, 2)) || a.getAttribute("data-en"); });
+    }
+    links();
+    new MutationObserver(links).observe(root, { attributes: true, attributeFilter: ["lang"] });
+    // a narrow screen: the current project is scrolled into view inside the bar
     var box = document.querySelector(".exo-bar-in"), a = box && box.querySelector('[aria-current="page"]');
     if (a) box.scrollLeft = a.offsetLeft - (box.clientWidth - a.offsetWidth) / 2;
   })();
