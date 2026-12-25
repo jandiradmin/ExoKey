@@ -20,7 +20,6 @@ const PAGES = [
 const root = new URL("../../docs/", import.meta.url), site = "https://exokey.top";
 const PATH = { uk: "/", en: "/en/", ru: "/ru/" }, LOCALE = { uk: "uk_UA", en: "en_US", ru: "ru_RU" }, LABEL = { uk: "UA", en: "EN", ru: "RU" };
 const DEMO = new Function(readFileSync(new URL("../../docs/demo/texts.js", import.meta.url), "utf8") + ";return { T, IDS }")();   // the clips and their texts
-const GK_H = { uk: 1000, en: 1000, ru: 1042 };       // heights of the media files
 const HINT = { en: "This page is also in English", ru: "Эта страница есть на русском" };
 const template = readFileSync(new URL("home.html", import.meta.url), "utf8");
 const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -51,7 +50,7 @@ for (const lang of langs) {
     jsonld: JSON.stringify({ ...JSONLD, url, image: `${site}/media/og-home-${lang}.png`, softwareVersion: REL.version, downloadUrl: ZIP, fileSize: `${REL.mb} MB`, description: DESC[lang], screenshot: `${site}/media/exokey-demo-${lang}.webp` }).replace(/</g, "\\u003c"),
     langs: langLinks(l => PATH[l], lang),
     hint: lang !== "uk" ? "" : Object.entries(HINT).map(([l, t]) => `<div class="lang-hint" lang="${l}" hidden><a href="${PATH[l]}">${t} →</a></div>\n`).join(""),
-    wrong: esc(L.strip[0][0]), demo_alt: esc(L.demo_alt), gk_alt: esc(L.gk_alt), gk_h: GK_H[lang], docs: L.docs,
+    wrong: esc(L.strip[0][0]), demo_alt: esc(L.demo_alt), docs: L.docs,
     strip: strip + strip,
     groups: L.groups.map(([h, ids]) => `<h3 class="gr">${esc(h)}</h3>\n<div class="grid">${ids.map(id => {
       const c = DEMO.T[lang].scenes[DEMO.IDS.indexOf(id)];

@@ -138,7 +138,6 @@ section { padding-block: 84px; }
 .checks span { color: var(--muted); font-size: 15.5px; }
 
 /* install steps */
-.gk { display: block; width: 100%; height: auto; margin-top: 20px; border-radius: 14px; border: 1px solid rgba(255,255,255,.08); }
 .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; counter-reset: s; }
 @media (max-width: 860px) { .steps { grid-template-columns: minmax(0, 1fr); } }
 .step { border: 1px solid var(--line); border-radius: 16px; padding: 22px; background: var(--card); counter-increment: s; min-width: 0; }
@@ -336,7 +335,6 @@ footer a:hover { color: var(--fg); }
         <h2 data-i="i_h2">Дві хвилини — і готово</h2>
       </div>
       <div class="steps" id="steps">{{steps}}</div>
-      <img class="gk" src="/media/exokey-install-not-opened-{{lang}}.webp" srcset="/media/exokey-install-not-opened-{{lang}}-1240.webp 1240w, /media/exokey-install-not-opened-{{lang}}.webp 2480w" sizes="(max-width: 1160px) 100vw, 1080px" width="2480" height="{{gk_h}}" alt="{{gk_alt}}" loading="lazy">
       <div class="brew">
         <h3 data-i="i_brew">Або через Homebrew</h3>
         <pre id="brewcmd">brew tap jandiradmin/tap

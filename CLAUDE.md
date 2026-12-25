@@ -27,7 +27,8 @@ github.com/jandiradmin/ExoKey. Site: https://exokey.top (served from `docs/`).
 scripts/build_app.sh --install     # swift build (release, arm64) → build/ExoKey.app → signs → mv to /Applications → opens
 ```
 - Built with Command Line Tools (no Xcode project). SwiftPM: `Package.swift`, sources in `Sources/ExoKey/`.
-- Signed with the self-signed identity **"ExoKey Dev"** (keeps macOS permissions between builds), hardened runtime,
+- **Releases** (from 1.0.0): Developer ID (team RU5B5M38AJ) + Apple's notary, done by `release.sh`; keychain profile `exokey`, key file in `private/` (not in git).
+- Local builds are signed with the self-signed identity **"ExoKey Dev"** (keeps macOS permissions between builds), hardened runtime,
   `Resources/ExoKey.entitlements` (addressbook). Build number = git commit count; `VERSION_OVERRIDE=0.0.9` to test the updater.
 - Dictionaries `data/dict/*.exd` are not in git: `scripts/fetch_dicts.sh` / `tools/build_dicts.py`.
 - Only one instance runs (single-instance guard). Restart: `pkill -x ExoKey; open /Applications/ExoKey.app`.

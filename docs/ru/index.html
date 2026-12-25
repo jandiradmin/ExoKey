@@ -142,7 +142,6 @@ section { padding-block: 84px; }
 .checks span { color: var(--muted); font-size: 15.5px; }
 
 /* install steps */
-.gk { display: block; width: 100%; height: auto; margin-top: 20px; border-radius: 14px; border: 1px solid rgba(255,255,255,.08); }
 .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; counter-reset: s; }
 @media (max-width: 860px) { .steps { grid-template-columns: minmax(0, 1fr); } }
 .step { border: 1px solid var(--line); border-radius: 16px; padding: 22px; background: var(--card); counter-increment: s; min-width: 0; }
@@ -370,16 +369,15 @@ footer a:hover { color: var(--fg); }
         <h2 data-i="i_h2">Две минуты — и готово</h2>
       </div>
       <div class="steps" id="steps"><div class="step"><h3>Скачайте</h3><p>Архив с последней версией на GitHub. Распакуйте и перенесите ExoKey.app в «Программы».</p></div>
-<div class="step"><h3>Разрешите запуск</h3><p>Если macOS пишет «Not Opened», нажмите Done, затем Системные настройки → Конфиденциальность и безопасность → «Всё равно открыть». Картинка ниже.</p></div>
+<div class="step"><h3>Откройте</h3><p>macOS один раз спросит, открыть ли программу из интернета. Нажмите «Открыть». ExoKey проверен и нотаризован Apple.</p></div>
 <div class="step"><h3>Дайте доступ</h3><p>Включите ExoKey в разделах «Универсальный доступ» и «Мониторинг ввода». Значок появится в строке меню.</p></div></div>
-      <img class="gk" src="/media/exokey-install-not-opened-ru.webp" srcset="/media/exokey-install-not-opened-ru-1240.webp 1240w, /media/exokey-install-not-opened-ru.webp 2480w" sizes="(max-width: 1160px) 100vw, 1080px" width="2480" height="1042" alt="Три шага, если macOS не открывает ExoKey: Done, Конфиденциальность и безопасность, Open Anyway" loading="lazy">
       <div class="brew">
         <h3 data-i="i_brew">Или через Homebrew</h3>
         <pre id="brewcmd">brew tap jandiradmin/tap
 brew trust jandiradmin/tap
 brew install --cask exokey</pre>
         <button class="btn btn-sm" type="button" data-copy="brewcmd" data-event="brew_copy" data-done="✓" data-i="copy">Скопировать</button>
-        <p data-i="i_brew_note">Обновление — brew upgrade --cask exokey. Шаги 2 и 3 нужны и здесь.</p>
+        <p data-i="i_brew_note">Обновление — brew upgrade --cask exokey. Шаг 3 нужен и здесь.</p>
       </div>
     </div>
   </section>
@@ -411,7 +409,7 @@ brew install --cask exokey</pre>
 <details><summary>Работает ли ExoKey на Mac с Intel?</summary><p>Нет, нужен Mac с Apple Silicon (M1 или новее) и macOS 13+.</p></details>
 <details><summary>Это бесплатно?</summary><p>Да. ExoKey бесплатный и с открытым кодом. Если он вам полезен, расскажите о нём друзьям.</p></details>
 <details><summary>Какие языки поддерживаются?</summary><p>Английский, украинский и русский. Работают любые установленные раскладки этих языков: ABC, US, Украинская, Русская — ПК и другие.</p></details>
-<details><summary>Почему macOS предупреждает при первом запуске?</summary><p>Пока ExoKey не нотаризован Apple. Это временно: нотаризация появится в следующих версиях.</p></details>
+<details><summary>Проверена ли программа Apple?</summary><p>Да. Начиная с версии 1.0.0 ExoKey подписан сертификатом разработчика и нотаризован: Apple автоматически проверила его на вредоносный код. Это не то же самое, что ревью в App Store.</p></details>
 <details><summary>Нужна ли модель ИИ?</summary><p>Нет. Исправление раскладки и опечаток работают без неё. Модель для подсказок (2,5 ГБ) скачивается по желанию в Настройках.</p></details>
 <details><summary>Почему не в App Store?</summary><p>Песочница App Store запрещает программам видеть нажатия клавиш, а без этого исправлять раскладку невозможно.</p></details>
 <details><summary>Будет ли версия для Windows?</summary><p>Планируем после стабильной версии для Mac.</p></details>

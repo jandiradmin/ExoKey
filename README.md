@@ -76,9 +76,7 @@ All hotkeys can be changed in Settings.
 ## Install
 
 1. Download `ExoKey-x.y.z.zip` from [Releases](https://github.com/jandiradmin/ExoKey/releases), unzip it and move `ExoKey.app` to **Applications**. Or with Homebrew: `brew tap jandiradmin/tap && brew trust jandiradmin/tap && brew install --cask exokey`.
-2. Preview builds are not notarized yet. If macOS says **“ExoKey.app” Not Opened**, click **Done** (not “Move to Trash”), then go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. Or run `xattr -dr com.apple.quarantine /Applications/ExoKey.app` in Terminal.
-
-   ![How to allow ExoKey to open](docs/media/install-en.png)
+2. First launch: macOS asks once whether to open an app downloaded from the internet. Click **Open**. ExoKey is notarized by Apple.
 3. Allow ExoKey in **Accessibility** and **Input Monitoring**.
 4. ExoKey lives in the menu bar (`EN` / `RU` / `UK`). Settings and the dictionary editor are in its menu. Launching ExoKey again also opens Settings.
 5. Chrome, Vivaldi and other Chromium browsers: if gray suggestions don't appear on web pages (Gmail), open `chrome://accessibility` (`vivaldi://accessibility`) and turn on the global accessibility modes, including **Inline text boxes**.
@@ -189,9 +187,7 @@ ExoKey виправляє текст, набраний не в тій розкл
 ### Встановлення
 
 1. Завантажте `ExoKey-x.y.z.zip` з [Releases](https://github.com/jandiradmin/ExoKey/releases), розпакуйте й перенесіть `ExoKey.app` до **Програм**. Або через Homebrew: `brew tap jandiradmin/tap && brew trust jandiradmin/tap && brew install --cask exokey`.
-2. Попередні версії ще не нотаризовані. Якщо macOS пише **«ExoKey.app» Not Opened**, натисніть **Done** (не «Move to Trash»), потім відкрийте **Системні параметри → Приватність і безпека**, прокрутіть униз і натисніть **Усе одно відкрити** (Open Anyway). Або виконайте в Терміналі `xattr -dr com.apple.quarantine /Applications/ExoKey.app`.
-
-   ![Як дозволити запуск ExoKey](docs/media/install-uk.png)
+2. Перший запуск: macOS один раз спитає, чи відкрити програму, завантажену з інтернету. Натисніть **Відкрити**. ExoKey нотаризований Apple.
 3. Дозвольте ExoKey доступ у розділах **Доступність** і **Моніторинг введення**.
 4. ExoKey живе в рядку меню (`EN` / `RU` / `UK`). Налаштування й словник відкриваються з його меню, а також при повторному запуску програми.
 5. Chrome, Vivaldi та інші браузери на Chromium: якщо на сторінках (Gmail) немає сірих підказок, відкрийте `chrome://accessibility` (`vivaldi://accessibility`) і ввімкніть глобальні режими доступності, зокрема **Inline text boxes**.
@@ -288,9 +284,7 @@ ExoKey исправляет текст, набранный не в той рас
 ### Установка
 
 1. Скачайте `ExoKey-x.y.z.zip` из [Releases](https://github.com/jandiradmin/ExoKey/releases), распакуйте и перенесите `ExoKey.app` в **Программы**. Или через Homebrew: `brew tap jandiradmin/tap && brew trust jandiradmin/tap && brew install --cask exokey`.
-2. Предварительные версии ещё не нотаризованы. Если macOS пишет **«ExoKey.app» Not Opened**, нажмите **Done** (не «Move to Trash»), затем откройте **Системные настройки → Конфиденциальность и безопасность**, прокрутите вниз и нажмите **Всё равно открыть** (Open Anyway). Или выполните в Терминале `xattr -dr com.apple.quarantine /Applications/ExoKey.app`.
-
-   ![Как разрешить запуск ExoKey](docs/media/install-ru.png)
+2. Первый запуск: macOS один раз спросит, открыть ли программу, скачанную из интернета. Нажмите **Открыть**. ExoKey нотаризован Apple.
 3. Разрешите ExoKey доступ в разделах **Универсальный доступ** и **Мониторинг ввода**.
 4. ExoKey живёт в строке меню (`EN` / `RU` / `UK`). Настройки и словарь открываются из его меню, а также при повторном запуске программы.
 5. Chrome, Vivaldi и другие браузеры на Chromium: если на страницах (Gmail) нет серых подсказок, откройте `chrome://accessibility` (`vivaldi://accessibility`) и включите глобальные режимы доступности, в том числе **Inline text boxes**.
