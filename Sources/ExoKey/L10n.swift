@@ -173,6 +173,8 @@ enum L {
         "tr.replace.hint": ("Вставить перевод вместо выделенного текста", "Вставити переклад замість виділеного тексту", "Put the translation in place of the selected text"),
         "tr.changed": ("Выделение изменилось. Перевод скопирован, вставьте его через ⌘V", "Виділення змінилося. Переклад скопійовано, вставте його через ⌘V", "The selection has changed. The translation is copied, paste it with ⌘V"),
         "tr.back": ("Обратный перевод", "Зворотний переклад", "Translated back"),
+        "tr.note.refused": ("Google временно не принимает запросы, перевёл Apple на этом Mac", "Google тимчасово не приймає запити, переклав Apple на цьому Mac", "Google is refusing requests for now, Apple translated on this Mac"),
+        "tr.note.net": ("Google не ответил, перевёл Apple на этом Mac", "Google не відповів, переклав Apple на цьому Mac", "Google didn't answer, Apple translated on this Mac"),
         "tr.refused": ("Google временно не принимает запросы. Попробуйте позже или выберите Apple.", "Google тимчасово не приймає запити. Спробуйте пізніше або виберіть Apple.", "Google is refusing requests for now. Try again later or choose Apple."),
         "tr.netError": ("Google не ответил. Проверьте интернет или выберите Apple.", "Google не відповів. Перевірте інтернет або виберіть Apple.", "Google didn't answer. Check the internet or choose Apple."),
         "tr.needs15": ("Перевод Apple работает с macOS 15. Можно выбрать Google.", "Переклад Apple працює з macOS 15. Можна вибрати Google.", "Apple's translation needs macOS 15. You can choose Google."),

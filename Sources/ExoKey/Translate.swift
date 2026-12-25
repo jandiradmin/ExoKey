@@ -24,6 +24,12 @@ enum TranslateLang {
         }
     }
 
+    /// Apple can take over this pair from Google.
+    static func appleKnows(_ a: String, _ b: String) -> Bool {
+        if #available(macOS 15.0, *) { return apple.contains(a) && apple.contains(b) }
+        return false
+    }
+
     static var list: [String] {
         let all = Settings.shared.translateGoogle ? Set(basic + googleOnly) : Set(apple)
         return all.sorted { name($0).localizedCompare(name($1)) == .orderedAscending }
@@ -73,6 +79,9 @@ final class TranslateModel: ObservableObject {
 
     /// The language to translate into was chosen by hand; otherwise it follows the language of the text.
     @Published private(set) var toPicked = false
+    /// Google failed and Apple translated instead: said in the window
+    @Published private(set) var note = ""
+    private var googleError = ""             // why Google failed: shown when Apple can't help either
     private var gen = 0
     private var bag: Set<AnyCancellable> = []
     private var translated = ""
@@ -115,7 +124,7 @@ final class TranslateModel: ObservableObject {
         gen += 1
         let s = Settings.shared, text = source.trimmingCharacters(in: .whitespacesAndNewlines)
         translated = source
-        result = ""; back = ""; message = ""; forward = nil; backward = nil
+        result = ""; back = ""; message = ""; note = ""; googleError = ""; forward = nil; backward = nil
         guard text.contains(where: \.isLetter) else { busy = false; if to.isEmpty { to = s.translateSecond }; return }
         let src = from != "auto" ? from : TranslateLang.detect(text, native: s.translateNative, second: s.translateSecond) ?? "en"
         detected = src
@@ -132,7 +141,13 @@ final class TranslateModel: ObservableObject {
 
     private func start(_ job: Job, back: Bool) {
         if Settings.shared.translateGoogle {
-            GoogleTranslate.run(job.text, from: job.from, to: job.to) { [weak self] t in self?.finished(job, back: back, t, error: L.t(GoogleTranslate.refused ? "tr.refused" : "tr.netError")) }
+            // refused a moment ago: more requests would only keep the limit on
+            if GoogleTranslate.resting, TranslateLang.appleKnows(job.from, job.to) { return appleInstead(job, back: back) }
+            GoogleTranslate.run(job.text, from: job.from, to: job.to) { [weak self] t in
+                guard let self, job.id == self.gen else { return }
+                if t == nil, TranslateLang.appleKnows(job.from, job.to) { return self.appleInstead(job, back: back) }
+                self.finished(job, back: back, t, error: L.t(GoogleTranslate.resting ? "tr.refused" : "tr.netError"))
+            }
         } else if #available(macOS 15.0, *) {
             if back { backward = job } else { forward = job }
         } else {
@@ -140,11 +155,17 @@ final class TranslateModel: ObservableObject {
         }
     }
 
+    private func appleInstead(_ job: Job, back: Bool) {
+        googleError = L.t(GoogleTranslate.resting ? "tr.refused" : "tr.netError")
+        note = L.t(GoogleTranslate.resting ? "tr.note.refused" : "tr.note.net")
+        if back { backward = job } else { forward = job }
+    }
+
     func finished(_ job: Job, back isBack: Bool, _ text: String?, error: String) {
         guard job.id == gen else { return }
         busy = false
-        Log.write("translate: \(isBack ? "back " : "")\(job.from) → \(job.to) \(text == nil ? "failed" : "ok") len=\(job.text.count) \(Settings.shared.translateGoogle ? "google" : "apple")")
-        guard let text else { message = error; return }
+        Log.write("translate: \(isBack ? "back " : "")\(job.from) → \(job.to) \(text == nil ? "failed" : "ok") len=\(job.text.count) \(!Settings.shared.translateGoogle ? "apple" : googleError.isEmpty ? "google" : "apple instead of google")")
+        guard let text else { message = googleError.isEmpty ? error : googleError; note = ""; return }
         if isBack { back = text } else { result = text; if showBack { runBack() } }
     }
 }
@@ -153,11 +174,12 @@ final class TranslateModel: ObservableObject {
 enum GoogleTranslate {
     private static func code(_ l: String) -> String { ["zh-Hans": "zh-CN", "zh-Hant": "zh-TW", "he": "iw"][l] ?? l }
 
-    /// Its own session: no cookies, nothing kept on disk. 2026-12-24: the app got only 429 ("too many requests") while
-    /// the same request from a small program on this Mac went through; whether the shared session was the reason is not proven.
+    /// Its own session: no cookies, nothing kept on disk. Google answers 429 ("too many requests") from time
+    /// to time, to any program on the same Mac (checked 2026-12-24 with a separate one): Apple translates then.
     private static let session = URLSession(configuration: .ephemeral)
-    /// The last failure was a refusal (429), not the internet connection.
-    private(set) static var refused = false
+    /// After a refusal (429) Google is left alone for five minutes; choosing it again in the window asks at once.
+    static var restUntil = Date.distantPast
+    static var resting: Bool { Date() < restUntil }
 
     static func run(_ text: String, from: String, to: String, again: Bool = true, done: @escaping (String?) -> Void) {
         var c = URLComponents(string: "https://translate.googleapis.com/translate_a/single")!
@@ -177,9 +199,9 @@ enum GoogleTranslate {
             if t?.isEmpty == false { DispatchQueue.main.async { done(t) }; return }
             // the reason only, never the text
             let e = error as NSError?
-            Log.write("translate: google http=\(status) error=\(e.map { "\($0.domain) \($0.code)" } ?? "none") bytes=\(data?.count ?? 0)\(again ? ", once more" : "")")
+            Log.write("translate: google http=\(status) error=\(e.map { "\($0.domain) \($0.code)" } ?? "none") bytes=\(data?.count ?? 0)\(again && status != 429 ? ", once more" : "")")
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                refused = status == 429
+                if status == 429 { restUntil = Date().addingTimeInterval(300) }
                 if again && status != 429 { run(text, from: from, to: to, again: false, done: done) } else { done(nil) }
             }
         }.resume()
@@ -257,6 +279,7 @@ struct TranslateView: View {
                 .onAppear { writing = true }
                 .onChange(of: m.opened) { _ in writing = true }
             pane(m.message.isEmpty ? m.result : m.message, dim: !m.message.isEmpty, copy: m.result)
+            if !m.note.isEmpty { Text(m.note).font(.caption).foregroundStyle(.secondary) }
             HStack {
                 Button { m.toggleBack() } label: {
                     Label(L.t("tr.back"), systemImage: m.showBack ? "chevron.down" : "chevron.right").font(.caption)
@@ -267,7 +290,7 @@ struct TranslateView: View {
                     .controlSize(.small).disabled(m.result.isEmpty)
                     .help(L.t("tr.replace.hint"))
                 // the same text by the other translator at once
-                Picker("", selection: Binding(get: { s.translateGoogle }, set: { s.translateGoogle = $0; m.run() })) {
+                Picker("", selection: Binding(get: { s.translateGoogle }, set: { s.translateGoogle = $0; GoogleTranslate.restUntil = .distantPast; m.run() })) {
                     Text("Apple").tag(false)
                     Text("Google").tag(true)
                 }
