@@ -95,8 +95,9 @@ final class Subtitle {
     }
 
     private func run(force: Bool) {
-        guard Settings.shared.subtitle || force, Predictor.shared.available, AIModel.shared.state == .ready,
-              let ctx = Predictor.shared.caretContext() else { return }
+        guard Settings.shared.subtitle || force else { return }
+        guard Predictor.shared.available, AIModel.shared.state == .ready else { return skip("model not ready") }
+        guard let ctx = Predictor.shared.caretContext() else { return skip("no text at the caret") }
         // the paragraph being typed (in a terminal: the prompt)
         let para = ctx.text.split(separator: "\n", omittingEmptySubsequences: false).last.map(String.init) ?? ""
         var body = String(para.drop { $0.isWhitespace })
@@ -108,11 +109,10 @@ final class Subtitle {
         }
         let src = body.trimmingCharacters(in: .whitespaces)
         let words = src.split { !$0.isLetter }.count
-        guard words >= (force ? 1 : 3), !ctx.inexact else {
-            if force { Log.write("subtitle: nothing to translate (words=\(words) inexact=\(ctx.inexact))") }
-            return
+        guard words >= (force ? 1 : 2), !ctx.inexact else {
+            return skip("nothing to translate, words=\(words) inexact=\(ctx.inexact)")
         }
-        guard let from = Self.detect(src, layout: LayoutManager.shared.currentLang) else { return }
+        guard let from = Self.detect(src, layout: LayoutManager.shared.currentLang) else { return skip("no language") }
         // (readContext already made sure the caret is at the end of the line: nothing but spaces after it)
         let before = String(ctx.text.dropLast(para.count).suffix(800)).trimmingCharacters(in: .whitespacesAndNewlines)
         replaceCount = body.count
@@ -127,6 +127,7 @@ final class Subtitle {
             guard let self = self, gen == self.generation else { return }
             self.cache[src] = (main, extra)
             if self.cache.count > 50 { self.cache.removeAll() }
+            if main == nil && extra == nil { self.skip("the model gave nothing") }
             Log.write(String(format: "subtitle: %@ → %d chars in %.1f s", from.rawValue, (main ?? extra ?? "").count, Date().timeIntervalSince(started)))
             self.show(main, extra, from: from, anchor: anchor)
         }
@@ -143,6 +144,9 @@ final class Subtitle {
             ask(Self.translatePrompt(src, from: from, to: .en, before: before), src) { en in done(en, nil) }
         }
     }
+
+    /// Why no line was shown (never the text itself).
+    private func skip(_ why: String) { Log.write("subtitle: skip, \(why)") }
 
     private func ask(_ p: (system: String, user: String), _ src: String, done: @escaping (String?) -> Void) {
         task = AIModel.shared.chat(system: p.system, user: p.user, maxTokens: min(500, src.count / 2 + 60)) { out in

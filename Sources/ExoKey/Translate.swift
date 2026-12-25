@@ -132,7 +132,7 @@ final class TranslateModel: ObservableObject {
 
     private func start(_ job: Job, back: Bool) {
         if Settings.shared.translateGoogle {
-            GoogleTranslate.run(job.text, from: job.from, to: job.to) { [weak self] t in self?.finished(job, back: back, t, error: L.t("tr.netError")) }
+            GoogleTranslate.run(job.text, from: job.from, to: job.to) { [weak self] t in self?.finished(job, back: back, t, error: L.t(GoogleTranslate.refused ? "tr.refused" : "tr.netError")) }
         } else if #available(macOS 15.0, *) {
             if back { backward = job } else { forward = job }
         } else {
@@ -153,6 +153,12 @@ final class TranslateModel: ObservableObject {
 enum GoogleTranslate {
     private static func code(_ l: String) -> String { ["zh-Hans": "zh-CN", "zh-Hant": "zh-TW", "he": "iw"][l] ?? l }
 
+    /// Its own session: no cookies, nothing kept on disk. 2026-12-24: the app got only 429 ("too many requests") while
+    /// the same request from a small program on this Mac went through; whether the shared session was the reason is not proven.
+    private static let session = URLSession(configuration: .ephemeral)
+    /// The last failure was a refusal (429), not the internet connection.
+    private(set) static var refused = false
+
     static func run(_ text: String, from: String, to: String, again: Bool = true, done: @escaping (String?) -> Void) {
         var c = URLComponents(string: "https://translate.googleapis.com/translate_a/single")!
         c.queryItems = [.init(name: "client", value: "gtx"), .init(name: "sl", value: code(from)),
@@ -163,15 +169,18 @@ enum GoogleTranslate {
         r.setValue("application/x-www-form-urlencoded; charset=utf-8", forHTTPHeaderField: "Content-Type")
         let safe = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
         r.httpBody = ("q=" + (text.addingPercentEncoding(withAllowedCharacters: safe) ?? "")).data(using: .utf8)
-        URLSession.shared.dataTask(with: r) { data, answer, error in
+        r.httpShouldHandleCookies = false
+        session.dataTask(with: r) { data, answer, error in
+            let status = (answer as? HTTPURLResponse)?.statusCode ?? 0
             let j = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [Any]
             let t = (j?.first as? [[Any]])?.compactMap { $0.first as? String }.joined()
             if t?.isEmpty == false { DispatchQueue.main.async { done(t) }; return }
             // the reason only, never the text
             let e = error as NSError?
-            Log.write("translate: google http=\((answer as? HTTPURLResponse)?.statusCode ?? 0) error=\(e.map { "\($0.domain) \($0.code)" } ?? "none") bytes=\(data?.count ?? 0)\(again ? ", once more" : "")")
+            Log.write("translate: google http=\(status) error=\(e.map { "\($0.domain) \($0.code)" } ?? "none") bytes=\(data?.count ?? 0)\(again ? ", once more" : "")")
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                if again { run(text, from: from, to: to, again: false, done: done) } else { done(nil) }
+                refused = status == 429
+                if again && status != 429 { run(text, from: from, to: to, again: false, done: done) } else { done(nil) }
             }
         }.resume()
     }
