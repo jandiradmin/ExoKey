@@ -36,7 +36,7 @@ for (const lang of langs) {
   const strip = L.strip.map(([a, b]) => `<span>${esc(a)}<i>→</i><b>${esc(b)}</b></span>`).join("");
   const values = {
     lang, url, locale: LOCALE[lang], title: esc(L.title), desc: esc(DESC[lang]),
-    alternates: alternates(l => PATH[l]), zip: ZIP, footlinks: footlinks(lang), privacy_url: PRIVACY[lang].path,
+    alternates: alternates(l => PATH[l]), zip: ZIP, zip_site: `/download/ExoKey-${REL.version}.zip`, footlinks: footlinks(lang), privacy_url: PRIVACY[lang].path,
     trust_title: esc(TRUST[lang].title), trust: TRUST[lang].rows.map(([a, b]) => `<dt>${fill(a)}</dt><dd>${fill(b)}</dd>`).join(""),
     jsonld: JSON.stringify({ ...JSONLD, url, softwareVersion: REL.version, downloadUrl: ZIP, fileSize: `${REL.mb} MB`, description: DESC[lang], screenshot: `${site}/media/exokey-demo-${L.demo}.webp` }).replace(/</g, "\\u003c"),
     langs: langLinks(l => PATH[l], lang),
