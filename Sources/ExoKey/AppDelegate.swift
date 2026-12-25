@@ -160,10 +160,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         Log.write("launch: AX=\(AXIsProcessTrusted()) listen=\(CGPreflightListenEventAccess()) post=\(CGPreflightPostEventAccess())")
         if hasPermissions, KeyTap.shared.start() {
             Log.write("tap started")
+            Permissions.remember()
             updateStatus()
             return
         }
         Log.write("tap not started, asking permissions")
+        if !hasPermissions { Permissions.forgetOldRecords() }
         let opts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
         _ = AXIsProcessTrustedWithOptions(opts)
         if !CGPreflightListenEventAccess() { _ = CGRequestListenEventAccess() }
@@ -173,6 +175,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             guard let self = self else { return }
             if self.hasPermissions, KeyTap.shared.start() {
                 Log.write("tap started after permission")
+                Permissions.remember()
                 t.invalidate()
                 self.updateStatus()
             }
@@ -182,7 +185,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func showPermissionAlert() {
         let a = NSAlert()
         a.messageText = L.t("perm.title")
-        a.informativeText = L.t("perm.text")
+        let names = Permissions.pageNames()
+        a.informativeText = L.t("perm.text", names?.accessibility ?? L.t("perm.accessibility"), names?.input ?? L.t("perm.input"))
         a.addButton(withTitle: L.t("perm.open"))
         a.addButton(withTitle: L.t("perm.later"))
         NSApp.activate(ignoringOtherApps: true)

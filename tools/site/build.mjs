@@ -26,7 +26,8 @@ const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&
 const check = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M5 12.5l4.2 4.2L19 7"/></svg>';
 const langs = Object.keys(PATH);
 
-const footlinks = lang => PAGES.map(p => `<a href="${p.texts[lang].path}">${esc(p.texts[lang].crumb)}</a>`).join(" · ");
+const APPSTORE = "https://apps.apple.com/app/exokey-en-uk-ru-keyboard/id6840514600", IPHONE = { uk: "ExoKey для iPhone", en: "ExoKey for iPhone", ru: "ExoKey для iPhone" };
+const footlinks = lang => PAGES.map(p => `<a href="${p.texts[lang].path}">${esc(p.texts[lang].crumb)}</a>`).join(" · ") + ` · <a href="${APPSTORE}">${IPHONE[lang]}</a>`;
 const alternates = path => [...langs.map(l => [l, path(l)]), ["x-default", path("en")]]
   .map(([l, p]) => `<link rel="alternate" hreflang="${l}" href="${site}${p}">`).join("\n");
 const langLinks = (path, lang) => langs.map(l => `<a href="${path(l)}" lang="${l}" hreflang="${l}"${l === lang ? ' aria-current="page"' : ""}>${LABEL[l]}</a>`).join("");

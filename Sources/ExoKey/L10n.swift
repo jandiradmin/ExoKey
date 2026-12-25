@@ -49,9 +49,11 @@ enum L {
         "menu.spell": ("Исправить опечатку", "Виправити помилку", "Fix typo"),
 
         "perm.title": ("ExoKey нужны разрешения", "ExoKey потрібні дозволи", "ExoKey needs permissions"),
-        "perm.text": ("Чтобы видеть нажатия клавиш и исправлять раскладку, включите ExoKey в Системные настройки → Конфиденциальность и безопасность → «Универсальный доступ» и «Мониторинг ввода». Текст никуда не отправляется и не сохраняется.",
-                      "Щоб бачити натискання клавіш і виправляти розкладку, увімкніть ExoKey у Системні параметри → Приватність і безпека → «Доступність» та «Моніторинг введення». Текст нікуди не надсилається і не зберігається.",
-                      "To see key presses and fix the layout, enable ExoKey in System Settings → Privacy & Security → Accessibility and Input Monitoring. Text is never sent anywhere or stored."),
+        "perm.text": ("Чтобы видеть нажатия клавиш и исправлять раскладку, включите ExoKey на двух страницах: Системные настройки → Конфиденциальность и безопасность → «%@» и «%@». Если ExoKey в списке нет, добавьте его из «Программ» кнопкой «+». Журнала набранного ExoKey не ведёт.",
+                      "Щоб бачити натискання клавіш і виправляти розкладку, увімкніть ExoKey на двох сторінках: Системні параметри → Приватність і безпека → «%@» та «%@». Якщо ExoKey у списку немає, додайте його з «Програм» кнопкою «+». Журналу набраного ExoKey не веде.",
+                      "To see key presses and fix the layout, turn ExoKey on in two places: System Settings → Privacy & Security → “%@” and “%@”. If ExoKey is not in the list, add it from Applications with “+”. ExoKey keeps no log of what you type."),
+        "perm.accessibility": ("Универсальный доступ", "Доступність", "Accessibility"),
+        "perm.input": ("Мониторинг ввода", "Моніторинг введення", "Input Monitoring"),
         "perm.open": ("Открыть настройки", "Відкрити параметри", "Open Settings"),
         "perm.later": ("Позже", "Пізніше", "Later"),
 

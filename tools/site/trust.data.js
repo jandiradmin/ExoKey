@@ -7,7 +7,7 @@ export const TRUST = {
     title: "Перед завантаженням: вимоги, дозволи, контрольна сума",
     rows: [
       ["Вимоги", "macOS 13 або новіша, Apple Silicon (M1 і новіші). Mac з Intel не підтримуються."],
-      ["Потрібні дозволи", "«Доступність» — щоб прочитати слово біля курсора й виправити його. «Моніторинг введення» — щоб бачити натискання клавіш."],
+      ["Потрібні дозволи", "«Доступність» (macOS 27.3+: «Обхід захисту системи та програм») — щоб прочитати слово біля курсора й виправити його. «Моніторинг введення» — щоб бачити натискання клавіш."],
       ["За бажанням", "«Контакти» — для вставки через @ім’я. «Запис екрана» — щоб підказки ШІ враховували текст програм, які не віддають його інакше. «Сповіщення» — щоб повідомити про нову версію."],
       ["Це не кейлогер?", "Ні. ExoKey бачить клавіші, але не веде журналу набраного й нікуди його не надсилає (єдиний виняток — переклад через Google, якщо ви самі його оберете). На Mac лишаються лічильники слів та історія буфера обміну. <a href=\"/privacy/\">Що саме зберігається і коли потрібна мережа</a>"],
       ["Автор", "Yan Hordashevskyy, <a href=\"https://github.com/jandiradmin/ExoKey\">код на GitHub</a>, ліцензія MIT"],
@@ -19,7 +19,7 @@ export const TRUST = {
     title: "Before you download: requirements, permissions, checksum",
     rows: [
       ["Requirements", "macOS 13 or later on Apple Silicon (M1 and newer). Intel Macs are not supported."],
-      ["Required permissions", "Accessibility, to read the word at the cursor and rewrite it. Input Monitoring, to see key presses."],
+      ["Required permissions", "Accessibility (macOS 27.3+: System &amp; App Protection Override), to read the word at the cursor and rewrite it. Input Monitoring, to see key presses."],
       ["Optional", "Contacts, for inserting one with @name. Screen Recording, so AI suggestions can take in text from apps that don't share it any other way. Notifications, to tell you about a new version."],
       ["Is it a keylogger?", "No. ExoKey sees key presses, but it keeps no record of what you type and sends it nowhere (the one exception: translation by Google, if you choose it yourself). Word counts and the clipboard history stay on your Mac. <a href=\"/en/privacy/\">Exactly what is stored and when it goes online</a>"],
       ["Author", "Yan Hordashevskyy, <a href=\"https://github.com/jandiradmin/ExoKey\">code on GitHub</a>, MIT license"],
@@ -31,7 +31,7 @@ export const TRUST = {
     title: "Перед скачиванием: требования, разрешения, контрольная сумма",
     rows: [
       ["Требования", "macOS 13 или новее, Apple Silicon (M1 и новее). Mac с Intel не поддерживаются."],
-      ["Нужные разрешения", "«Универсальный доступ» — чтобы прочитать слово у курсора и исправить его. «Мониторинг ввода» — чтобы видеть нажатия клавиш."],
+      ["Нужные разрешения", "«Универсальный доступ» (macOS 27.3+: «Обход защиты системы и приложений») — чтобы прочитать слово у курсора и исправить его. «Мониторинг ввода» — чтобы видеть нажатия клавиш."],
       ["По желанию", "«Контакты» — для вставки через @имя. «Запись экрана» — чтобы подсказки ИИ учитывали текст программ, которые не отдают его иначе. «Уведомления» — чтобы сообщить о новой версии."],
       ["Это не кейлоггер?", "Нет. ExoKey видит клавиши, но не ведёт журнала набранного и никуда его не отправляет (единственное исключение — перевод через Google, если вы сами его выберете). На Mac остаются счётчики слов и история буфера обмена. <a href=\"/ru/privacy/\">Что именно хранится и когда нужна сеть</a>"],
       ["Автор", "Yan Hordashevskyy, <a href=\"https://github.com/jandiradmin/ExoKey\">код на GitHub</a>, лицензия MIT"],
