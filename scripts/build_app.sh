@@ -29,7 +29,8 @@ cp data/dict/*.names data/dict/*.unverified "$APP/Contents/Resources/" 2>/dev/nu
 # Stable signing identity keeps macOS permissions between rebuilds (see scripts/make_dev_cert.sh)
 IDENTITY="${SIGN_IDENTITY:-ExoKey Dev}"
 if security find-identity -p codesigning | grep -q "$IDENTITY"; then
-  codesign --force --deep --options runtime --entitlements Resources/ExoKey.entitlements -s "$IDENTITY" "$APP"
+  STAMP=""; [[ "$IDENTITY" == "Developer ID"* ]] && STAMP="--timestamp"     # Apple's notary needs a secure timestamp
+  codesign --force --deep --options runtime $STAMP --entitlements Resources/ExoKey.entitlements -s "$IDENTITY" "$APP"
 else
   echo "warning: '$IDENTITY' not found, ad-hoc signing (permissions reset after each build)"
   codesign --force --deep -s - "$APP"

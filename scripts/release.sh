@@ -8,8 +8,15 @@ cd "$(dirname "$0")/.."
 export PATH="/opt/homebrew/bin:$PATH"
 VER="${1:?version, e.g. 0.1.0}"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VER" Resources/Info.plist
-scripts/build_app.sh
+SIGN_IDENTITY="Developer ID Application" scripts/build_app.sh
 ZIP="build/ExoKey-$VER.zip"
+rm -f "$ZIP"
+ditto -c -k --keepParent build/ExoKey.app "$ZIP"
+# Apple's notary (login saved once: xcrun notarytool store-credentials exokey --team-id RU5B5M38AJ). Nothing is published if it refuses:
+# the ticket can be stapled only to an accepted app. Then the archive is made again, with the ticket inside.
+xcrun notarytool submit "$ZIP" --keychain-profile exokey --wait
+xcrun stapler staple build/ExoKey.app
+spctl --assess --type execute -v build/ExoKey.app
 rm -f "$ZIP"
 ditto -c -k --keepParent build/ExoKey.app "$ZIP"
 shasum -a 256 "$ZIP" | tee "$ZIP.sha256"
