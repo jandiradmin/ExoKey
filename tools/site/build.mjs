@@ -3,6 +3,8 @@
 // Every language has its own address and all its text in the HTML, so search engines can index each one.
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { DESC, T, EXO_ICON, JSONLD } from "./home.data.js";
+import { CONVERTER, CONVERTER_CSS, CONVERTER_SCRIPT } from "./converter.data.js";
+import { COMPARE, COMPARE_CSS } from "./compare.data.js";
 import { TRUST, PRIVACY, NETCHECK } from "./trust.data.js";
 
 const REL = JSON.parse(readFileSync(new URL("release.json", import.meta.url), "utf8"));
@@ -10,6 +12,8 @@ const ZIP = `https://github.com/jandiradmin/ExoKey/releases/download/v${REL.vers
 const fill = s => s.replaceAll("{v}", REL.version).replaceAll("{sha}", REL.sha256).replaceAll("{netcheck}", NETCHECK).replaceAll("{zip}", ZIP);
 /** Generated pages except the landing: texts by language (path, crumb, title, desc, h1, lead, body), css, script */
 const PAGES = [
+  { texts: CONVERTER, css: CONVERTER_CSS, script: CONVERTER_SCRIPT, og: "converter" },
+  { texts: COMPARE, css: COMPARE_CSS, cls: "wide", og: "compare" },
   { texts: PRIVACY, og: "home" },
 ];
 
