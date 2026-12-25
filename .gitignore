@@ -14,3 +14,7 @@ xcuserdata/
 __pycache__/
 *.pyc
 marketing/
+
+# Apple keys: never in git (the repository is public)
+/private/
+*.p8
