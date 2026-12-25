@@ -2,6 +2,7 @@
 # Usage: scripts/release.sh 0.1.0
 # Builds the app, packs build/ExoKey-<ver>.zip, tags v<ver>, publishes the GitHub release (main, needs `gh auth login` once)
 # and a backup release on git.exokey.top (needs a Gitea token, see below). Keeps only the latest release in both.
+# Then copies the archive to exokey.top/download/ and updates the version on the site.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PATH="/opt/homebrew/bin:$PATH"
@@ -52,4 +53,18 @@ if [ -f "$GT" ]; then
   echo "Backup: https://git.exokey.top/yan/ExoKey/releases/tag/v$VER"
 else
   echo "No $GT: the backup release on git.exokey.top was skipped (code and tag are there)."
+fi
+
+# exokey.top: the copy of the archive on our server, then the version and the SHA-256 on the pages
+SHA="$(cut -d' ' -f1 "$ZIP.sha256")"
+SITE_HOST="${EXOKEY_SITE_HOST:-root@2.31.6.223}"
+if ssh -o ConnectTimeout=10 "$SITE_HOST" 'bash -s' -- "$VER" "$SHA" < server/site/fetch-release.sh; then
+  printf '{\n  "version": "%s",\n  "sha256": "%s",\n  "mb": %s\n}\n' "$VER" "$SHA" "$(( $(stat -f %z "$ZIP") / 1000000 ))" > tools/site/release.json
+  node tools/site/build.mjs
+  git add tools/site/release.json docs
+  git commit -m "Site: version $VER" || true
+  git push origin HEAD
+  git push github HEAD
+else
+  echo "The copy on exokey.top was not made: the site still offers the previous version. Run this part again."
 fi

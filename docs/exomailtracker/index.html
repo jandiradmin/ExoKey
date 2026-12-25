@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-LW9CL37B92"></script>
+<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-LW9CL37B92');</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ExoMailTracker — сповіщення про прочитання для Gmail на власному сервері</title>
+<meta name="description" content="Розширення для Gmail і невеликий сервер. Показує, коли й звідки відкрили ваш лист, і попереджає, якщо вхідний лист стежить за вами. Дані зберігаються на власному сервері, без сторонніх сервісів відстеження.">
+<link rel="canonical" href="https://exokey.top/exomailtracker/">
+<meta property="og:title" content="ExoMailTracker — read receipts for Gmail">
+<meta property="og:description" content="See when and where your email was opened, and who is tracking you. A Gmail extension with your own server.">
+<meta property="og:image" content="https://exokey.top/media/exomailtracker/list.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Exo">
+<meta property="og:url" content="https://exokey.top/exomailtracker/">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "ExoMailTracker", "url": "https://exokey.top/exomailtracker/", "operatingSystem": "macOS, Windows, Linux", "applicationCategory": "BrowserApplication", "softwareVersion": "2.0.0", "description": "See when and where your email was opened, and who is tracking you. A Gmail extension with your own server."}</script>
+<link rel="icon" href="/media/exomailtracker/icon-128.png" type="image/png">
+<meta name="theme-color" content="#0e1013">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root {
+  --bg: #0e1013; --bg-2: #14171c; --card: #191d23; --line: #2a2f38;
+  --fg: #eef0f3; --muted: #98a0ae; --accent: #9a9aff; --accent-ink: #0d0d26;
+  --res: #9fd65a; --kw: #c79bf2; --unit: #7fb5f0; --com: #7d8594;
+  --font-display: "Unbounded", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { background: var(--bg); color: var(--fg); margin: 0; }
+body { font: 400 17px/1.6 var(--font-body); -webkit-font-smoothing: antialiased; }
+a { color: inherit; }
+img, video { max-width: 100%; height: auto; display: block; }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 0 max(16px, env(safe-area-inset-left, 0px)); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+.nav .wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 64px; }
+.logo { display: flex; align-items: center; gap: 10px; text-decoration: none; font: 700 20px/1 var(--font-display); }
+.logo svg { width: 30px; height: 30px; }
+.langs { display: inline-flex; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+.langs button { border: 0; background: transparent; color: var(--muted); font: 600 12px/1 var(--font-body); letter-spacing: .06em; padding: 8px 11px; border-radius: 999px; cursor: pointer; }
+.langs button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+.brand-row { display: flex; align-items: center; gap: 14px; margin-top: 36px; }
+.app-mark { width: 64px; height: 64px; border-radius: 15px; }
+.eyebrow { color: var(--accent); font: 500 13px/1 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; }
+h1 { font: 700 clamp(28px, 5.5vw, 48px)/1.12 var(--font-display); margin: 14px 0 14px; text-wrap: balance; }
+h2 { font: 700 clamp(22px, 3.4vw, 28px)/1.25 var(--font-display); margin: 72px 0 8px; text-wrap: balance; }
+h3 { font: 600 18px/1.3 var(--font-body); margin: 0 0 4px; }
+.lead { color: var(--muted); font-size: 19px; max-width: 740px; }
+.muted { color: var(--muted); }
+.cta { display: flex; flex-wrap: wrap; gap: 12px; margin: 26px 0 8px; }
+.btn { display: inline-flex; align-items: center; gap: 8px; border-radius: 12px; padding: 13px 22px; font: 600 16px/1 var(--font-body); text-decoration: none; border: 1px solid var(--line); background: var(--card); cursor: pointer; color: var(--fg); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn.soon { cursor: default; color: var(--muted); }
+.note { font-size: 14px; color: var(--muted); margin: 6px 0; }
+.note code { font-size: 13px; user-select: all; }
+.features { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; margin-top: 22px; }
+.feat { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; }
+.feat p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.5; }
+.feat code { display: block; margin-top: 10px; font-size: 13px; color: var(--fg); background: var(--bg-2); white-space: pre-wrap; }
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 22px; margin-top: 22px; align-items: start; }
+.gallery.phones { grid-template-columns: repeat(auto-fill, minmax(min(46%, 220px), 1fr)); }
+figure { margin: 0; }
+figure a { display: block; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: #111318; }
+figure a:hover { border-color: var(--accent); }
+figcaption { margin-top: 10px; font-size: 15px; color: var(--muted); }
+figcaption b { color: var(--fg); font-weight: 600; }
+h3.sub { margin: 34px 0 0; color: var(--muted); font: 500 13px/1 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; }
+.steps { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 6px 22px 6px 40px; margin-top: 18px; }
+.steps li { margin: 12px 0; }
+code { font: 400 14px/1.5 var(--font-mono); background: var(--bg-2); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; }
+footer { color: var(--muted); font-size: 14px; padding: 64px 0 32px; }
+dialog { padding: 0; border: 0; background: transparent; max-width: 96vw; max-height: 96vh; }
+dialog::backdrop { background: rgba(0,0,0,.82); }
+dialog img { max-width: 96vw; max-height: 92vh; border-radius: 10px; }
+.shot { margin-top: 30px; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 30px 80px rgba(0,0,0,.45); }
+.shot img { width: 100%; }
+.tbl { overflow-x: auto; margin-top: 22px; }
+table { border-collapse: collapse; width: 100%; min-width: 520px; font-size: 15px; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+th { color: var(--muted); font-weight: 600; }
+pre { background: var(--bg-2); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; overflow-x: auto; font: 400 14px/1.6 var(--font-mono); user-select: all; }
+</style>
+<!-- Matomo -->
+<script>
+  var _paq = window._paq = window._paq || [];
+  _paq.push(['trackPageView']);
+  _paq.push(['enableLinkTracking']);
+  (function() {
+    var u="//dredgers.com.ua/stats/";
+    _paq.push(['setTrackerUrl', u+'matomo.php']);
+    _paq.push(['setSiteId', '2']);
+    var d=document, g=d.createElement('script'), s=d.getElementsByTagName('script')[0];
+    g.async=true; g.src=u+'matomo.js'; s.parentNode.insertBefore(g,s);
+  })();
+</script>
+<!-- End Matomo Code -->
+</head>
+<body>
+<header class="nav"><div class="wrap">
+    <a class="logo" href="/" aria-label="Exo">
+      <svg viewBox="0 0 120 120" aria-hidden="true"><path d="M86 10 H38 A28 28 0 0 0 10 38 V82 A28 28 0 0 0 38 110 H82 A28 28 0 0 0 110 82 V34" fill="none" stroke="#F2F4F8" stroke-width="12" stroke-linecap="round"/><circle cx="101" cy="19" r="8" fill="#3DD68C"/><path d="M40 49 H78 M69 40 L78 49 L69 58 M80 71 H42 M51 62 L42 71 L51 80" fill="none" stroke="#3DD68C" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Exo
+    </a>
+    <div class="langs" role="group" aria-label="Language">
+      <button data-lang="uk" aria-pressed="true">UA</button>
+      <button data-lang="en" aria-pressed="false">EN</button>
+      <button data-lang="ru" aria-pressed="false">RU</button>
+    </div>
+</div></header>
+<main class="wrap">
+  <div class="brand-row"><img class="app-mark" src="/media/exomailtracker/icon-128.png" width="64" height="64" alt="ExoMailTracker"><div class="eyebrow">ExoMailTracker · Gmail extension + server</div></div>
+  <h1 data-i="h1">Видно, коли ваш лист відкрили, і хто стежить за вами</h1>
+  <p class="lead" data-i="lead">Розширення для Gmail і невеликий сервер. Показує, коли й звідки відкрили ваш лист, і попереджає, якщо вхідний лист стежить за вами. Дані зберігаються на власному сервері, без сторонніх сервісів відстеження.</p>
+  <div class="cta">
+    <a class="btn primary" href="/feedback/?product=other" data-i="cta">Написати про проєкт</a>
+    <a class="btn" href="https://buymeacoffee.com/exokey" target="_blank" rel="noopener" data-donate data-i="coffee">☕ Підтримати</a>
+  </div>
+  <p class="note" data-i="req">Chrome, Edge, Brave, Vivaldi · v2.0.0 · українська, англійська, російська · закритий проєкт, публічного завантаження немає</p>
+  <figure class="shot"><img src="/media/exomailtracker/list.png" width="1400" height="784" alt="ExoMailTracker"></figure>
+  <p class="note" data-i="demo">Знімки зроблено на тестовій поштовій сторінці з вигаданими даними.</p>
+  <h2 data-i="f_h2">Що вміє</h2><div class="features" id="features"></div>
+  <h2 data-i="h_h2">Як це працює</h2><ol class="steps" id="how"></ol>
+  <h2 data-i="s_h2">Скріншоти</h2>
+  <div class="gallery">
+    <figure><a href="/media/exomailtracker/incoming.png"><img loading="lazy" src="/media/exomailtracker/incoming.png" width="1400" height="588" alt=""></a><figcaption data-i="c1">Вхідний лист зі стеженням</figcaption></figure>
+    <figure><a href="/media/exomailtracker/compose.png"><img loading="lazy" src="/media/exomailtracker/compose.png" width="1120" height="552" alt=""></a><figcaption data-i="c2">Кнопка «Трекінг» у вікні листа</figcaption></figure>
+    <figure><a href="/media/exomailtracker/admin.png"><img loading="lazy" src="/media/exomailtracker/admin.png" width="1400" height="588" alt=""></a><figcaption data-i="c3">Усі листи на сервері</figcaption></figure>
+  </div>
+  <h2 data-i="t_h2">Технології</h2><div class="tbl"><table id="tech"></table></div>
+  <h2 data-i="l_h2">Чого цифри не скажуть</h2><ul class="steps" id="limits"></ul>
+  <h2 data-i="pr_h2">Приватність</h2><p data-i="pr">Дані зберігаються на сервері власника. Місто визначається за IP через ip-api.com, це можна вимкнути. Відстеження відкриттів — це обробка персональних даних, і в деяких країнах на неї потрібна згода.</p>
+  <p class="note" data-i="credit">ExoMailTracker не пов’язаний із Google. Gmail — торговельна марка Google LLC.</p>
+</main>
+<footer class="wrap"><a href="/">ExoKey</a> · <a href="/exocalc/">ExoCalc</a> · <a href="https://exocommander.top">ExoCommander</a> · <a href="/exotools/">ExoIPtools</a> · <a href="/generator/">ExoGenerator</a> · <a href="/mediagrabber/">ExoMediaGrabber</a></footer>
+<script>
+const T = {"uk": {"title": "ExoMailTracker — сповіщення про прочитання для Gmail на власному сервері", "h1": "Видно, коли ваш лист відкрили, і хто стежить за вами", "lead": "Розширення для Gmail і невеликий сервер. Показує, коли й звідки відкрили ваш лист, і попереджає, якщо вхідний лист стежить за вами. Дані зберігаються на власному сервері, без сторонніх сервісів відстеження.", "cta": "Написати про проєкт", "req": "Chrome, Edge, Brave, Vivaldi · v2.0.0 · українська, англійська, російська · закритий проєкт, публічного завантаження немає", "demo": "Знімки зроблено на тестовій поштовій сторінці з вигаданими даними.", "f_h2": "Що вміє", "f": [["Галочки в Gmail", "Блакитні: надіслано, зелені: відкрито. Видно в кожному списку й усередині переписки."], ["Подробиці відкриття", "Ваш час і місцевий час одержувача, місто, провайдер, браузер і система або проксі поштового сервісу."], ["Кожен лист окремо", "Пересилання й відповіді мають власні відкриття. Стара картинка в цитаті не псує лічильник."], ["Без зайвих відкриттів", "Власні перегляди, чернетки й перші секунди після надсилання не рахуються. Причина записується."], ["🕵 Захист від стеження", "Показує пікселі відстеження й лічильники кліків у вхідних листах. Знає близько 40 сервісів, працює без сервера."], ["Вимикається для листа", "Кнопка «Трекінг» поруч із «Надіслати»."]], "h_h2": "Як це працює", "h": ["Коли ви пишете лист, розширення додає в кінець невидиму картинку 1×1 з унікальною адресою.", "Після «Надіслати» сервер отримує тему й адресатів. Текст листа нікуди не передається.", "Одержувач відкриває лист, його поштова програма завантажує картинку, і сервер записує відкриття.", "Gmail показує зелені галочки, а картка при наведенні — усі відкриття."], "s_h2": "Скріншоти", "c1": "Вхідний лист зі стеженням", "c2": "Кнопка «Трекінг» у вікні листа", "c3": "Усі листи на сервері", "t_h2": "Технології", "tech": [["Розширення", "Manifest V3, чистий JavaScript без залежностей і збірки"], ["Сервер", "Python, FastAPI, SQLite"], ["Розгортання", "Docker Compose, Caddy з автоматичним HTTPS"], ["Перевірка", "Автотести сервера, прогін розширення у справжньому Chrome"]], "l_h2": "Чого цифри не скажуть", "l": ["Якщо поштова програма блокує картинки, лист залишиться «не відкритим».", "Gmail і Yahoo завантажують картинки через свої сервери: час видно, а місце буде місцем проксі.", "Apple Mail із захистом приватності може завантажити картинку заздалегідь."], "pr_h2": "Приватність", "pr": "Дані зберігаються на сервері власника. Місто визначається за IP через ip-api.com, це можна вимкнути. Відстеження відкриттів — це обробка персональних даних, і в деяких країнах на неї потрібна згода.", "credit": "ExoMailTracker не пов’язаний із Google. Gmail — торговельна марка Google LLC.", "coffee": "☕ Підтримати"}, "en": {"title": "ExoMailTracker — read receipts for Gmail on your own server", "h1": "See when your email was opened, and who is tracking you", "lead": "A Gmail extension and a small server. It shows when and where your email was opened, and warns you when incoming mail tracks you. The data stays on your own server, with no third-party tracking service.", "cta": "Ask about the project", "req": "Chrome, Edge, Brave, Vivaldi · v2.0.0 · English, Ukrainian, Russian · private project, no public download", "demo": "Screenshots use a demo mail page and made-up data.", "f_h2": "What it does", "f": [["Ticks in Gmail", "Light blue: sent, green: opened. In every list and inside conversations."], ["Details of each open", "Your time and the recipient's local time, city, provider, browser and system, or the mail service's proxy."], ["Every email on its own", "Forwards and replies have their own opens. An old image inside a quote does not spoil the count."], ["No false opens from you", "Your own views, drafts and the first seconds after sending are not counted. The reason is recorded."], ["🕵 Tracker detection", "Shows tracking pixels and click counters in incoming mail. Knows about 40 services, works without the server."], ["Off for one email", "A Tracking button next to Send."]], "h_h2": "How it works", "h": ["While you write, the extension adds an invisible 1×1 image with a unique address to the end of the email.", "On Send, the server gets the subject and recipients. The text of the email is not sent to it.", "The recipient opens the email, their mail program loads the image, and the server records the open.", "Gmail shows green ticks, and a card on hover lists every open."], "s_h2": "Screenshots", "c1": "An incoming email with a tracker", "c2": "Tracking button in the compose window", "c3": "All emails on the server", "t_h2": "Technology", "tech": [["Extension", "Manifest V3, plain JavaScript, no dependencies or build step"], ["Server", "Python, FastAPI, SQLite"], ["Deployment", "Docker Compose, Caddy with automatic HTTPS"], ["Testing", "Automated server tests, the extension exercised in real Chrome"]], "l_h2": "What the numbers can't tell", "l": ["If the mail program blocks images, the email stays “not opened”.", "Gmail and Yahoo load images through their own servers: the time is visible, but the place is the proxy's.", "Apple Mail with privacy protection may load the image in advance."], "pr_h2": "Privacy", "pr": "Data is stored on the owner's server. The city is found by IP through ip-api.com, which can be switched off. Tracking opens means processing personal data, and in some countries it needs consent.", "credit": "ExoMailTracker is not affiliated with Google. Gmail is a trademark of Google LLC.", "coffee": "☕ Support"}, "ru": {"title": "ExoMailTracker — уведомления о прочтении для Gmail на своём сервере", "h1": "Видно, когда ваше письмо открыли и кто следит за вами", "lead": "Расширение для Gmail и небольшой сервер. Показывает, когда и откуда открыли ваше письмо, и предупреждает, если входящее письмо следит за вами. Данные хранятся на собственном сервере, без сторонних сервисов слежения.", "cta": "Написать о проекте", "req": "Chrome, Edge, Brave, Vivaldi · v2.0.0 · русский, английский, украинский · закрытый проект, публичной загрузки нет", "demo": "Скриншоты сделаны на тестовой почтовой странице с вымышленными данными.", "f_h2": "Что умеет", "f": [["Галочки в Gmail", "Голубые: отправлено, зелёные: открыто. Видны в каждом списке и внутри переписки."], ["Подробности открытия", "Ваше время и местное время получателя, город, провайдер, браузер и система либо прокси почтового сервиса."], ["Каждое письмо отдельно", "У пересылок и ответов свои открытия. Старая картинка в цитате не портит счёт."], ["Без лишних открытий", "Собственные просмотры, черновики и первые секунды после отправки не считаются. Причина записывается."], ["🕵 Защита от слежки", "Показывает пиксели слежения и счётчики кликов во входящих письмах. Знает около 40 сервисов, работает без сервера."], ["Выключается для письма", "Кнопка «Трекинг» рядом с «Отправить»."]], "h_h2": "Как это работает", "h": ["Когда вы пишете письмо, расширение добавляет в конец невидимую картинку 1×1 с уникальным адресом.", "После «Отправить» сервер получает тему и адресатов. Текст письма никуда не передаётся.", "Получатель открывает письмо, его почтовая программа загружает картинку, и сервер записывает открытие.", "Gmail показывает зелёные галочки, а карточка при наведении — все открытия."], "s_h2": "Скриншоты", "c1": "Входящее письмо со слежкой", "c2": "Кнопка «Трекинг» в окне письма", "c3": "Все письма на сервере", "t_h2": "Технологии", "tech": [["Расширение", "Manifest V3, чистый JavaScript без зависимостей и сборки"], ["Сервер", "Python, FastAPI, SQLite"], ["Развёртывание", "Docker Compose, Caddy с автоматическим HTTPS"], ["Проверка", "Автотесты сервера, прогон расширения в настоящем Chrome"]], "l_h2": "Чего цифры не скажут", "l": ["Если почтовая программа блокирует картинки, письмо останется «не открытым».", "Gmail и Yahoo загружают картинки через свои серверы: время видно, а место будет местом прокси.", "Apple Mail с защитой конфиденциальности может загрузить картинку заранее."], "pr_h2": "Приватность", "pr": "Данные хранятся на сервере владельца. Город определяется по IP через ip-api.com, это можно выключить. Отслеживание открытий — это обработка персональных данных, и в некоторых странах на неё нужно согласие.", "credit": "ExoMailTracker не связан с Google. Gmail — товарный знак Google LLC.", "coffee": "☕ Поддержать"}};
+const $ = s => document.querySelector(s);
+const el = (tag, text, ...kids) => { const n = document.createElement(tag); if (text) n.textContent = text; n.append(...kids); return n; };
+function setLang(l) {
+  const L = T[l];
+  document.documentElement.lang = l; document.title = L.title;
+  document.querySelectorAll("[data-i]").forEach(n => { n.textContent = L[n.dataset.i]; });
+  document.querySelectorAll(".langs button").forEach(b => b.setAttribute("aria-pressed", b.dataset.lang === l));
+  $("#features").replaceChildren(...L.f.map(([h, p]) => { const d = el("div", "", el("h3", h), el("p", p)); d.className = "feat"; return d; }));
+  $("#how").replaceChildren(...L.h.map(t => el("li", t)));
+  $("#limits").replaceChildren(...L.l.map(t => el("li", t)));
+  $("#tech").replaceChildren(...L.tech.map(([k, v]) => el("tr", "", el("th", k), el("td", v))));
+  try { localStorage.setItem("exokey-lang", l); } catch (e) {}
+}
+function pickLang() {
+  try { const s = localStorage.getItem("exokey-lang"); if (T[s]) return s; } catch (e) {}
+  const n = (navigator.language || "en").slice(0, 2);
+  return T[n] ? n : "en";
+}
+document.querySelectorAll(".langs button").forEach(b => b.onclick = () => setLang(b.dataset.lang));
+document.querySelector("[data-donate]").addEventListener("click", () => { try { gtag("event", "donate_click", { product: "exomailtracker" }); } catch (e) {} });
+setLang(pickLang());
+</script>
+</body>
+</html>

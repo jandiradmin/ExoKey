@@ -40,7 +40,7 @@ export const UNIT_DEFS = [
   ["fl oz", "volume", 2.95735295625e-5, ["floz", "fluid ounce", "fluid ounces"], 0],
   ["tbsp", "volume", 1.478676478125e-5, ["tablespoon", "tablespoons"], 0],
   ["tsp", "volume", 4.92892159375e-6, ["teaspoon", "teaspoons"], 0],
-  ["bbl", "volume", 0.158987294928, ["barrel", "barrels", "баррель", "баррелей", "барреля"], 0],
+  ["bbl", "volume", 0.158987294928, ["barrel", "barrels", "баррель", "баррелей", "барреля", "баррелях", "барель", "барелі", "барелів", "барелях", "barril", "barriles", "baril", "barils"], 0],
   ["mg", "mass", 1e-6, ["milligram", "milligrams", "мг", "миллиграмм"], 0],
   ["g", "mass", 1e-3, ["gram", "grams", "gramme", "gr", "г", "гр", "грамм", "граммов", "грамма", "грам", "грамів", "gramo", "gramos", "grammes"], 0],
   ["kg", "mass", 1, ["kilogram", "kilograms", "kilo", "kilos", "кг", "килограмм", "килограммов", "килограмма", "кило", "кілограм", "кілограмів", "kilogramo", "kilogramos", "kilogramme", "kilogrammes"], 0],
@@ -1265,46 +1265,32 @@ export const STRINGS = {
   "Commencer"
  ],
  "demo1": [
-  "Пишите выражение как в заметке — ответ сразу появляется справа.",
-  "Type an expression like a note — the answer appears on the right.",
-  "Пишіть вираз як у нотатці — відповідь одразу з'являється праворуч.",
-  "Escribe una expresión como en una nota — la respuesta aparece a la derecha.",
-  "Tapez une expression comme une note — la réponse apparaît à droite."
+  "Три простых примера: пишите как в заметке — ответ сразу появляется справа.",
+  "Three simple examples: type like a note — the answer appears on the right.",
+  "Три прості приклади: пишіть як у нотатці — відповідь одразу з'являється праворуч.",
+  "Tres ejemplos sencillos: escribe como en una nota — la respuesta aparece a la derecha.",
+  "Trois exemples simples : tapez comme une note — la réponse apparaît à droite."
  ],
  "demo2": [
-  "Проценты пишутся как говорятся.",
-  "Percentages are written the way you say them.",
-  "Відсотки пишуться так, як кажуться.",
-  "Los porcentajes se escriben como se dicen.",
-  "Les pourcentages s’écrivent comme on les dit."
+  "Перевод единиц и валют — словом «в»: баррели в литры, дюймы в миллиметры. Курсы валют обновляются сами.",
+  "Convert units and currencies with the word “in”: barrels to liters, inches to millimeters. Exchange rates update by themselves.",
+  "Переведення одиниць і валют — словом «у»: барелі в літри, дюйми в міліметри. Курси валют оновлюються самі.",
+  "Convierte unidades y divisas con la palabra «en»: barriles a litros, pulgadas a milímetros. Los tipos de cambio se actualizan solos.",
+  "Convertissez unités et devises avec le mot « en » : barils en litres, pouces en millimètres. Les taux de change se mettent à jour tout seuls."
  ],
  "demo3": [
-  "Валюты и крипта: курсы обновляются сами.",
-  "Currencies and crypto: rates update by themselves.",
-  "Валюти й крипта: курси оновлюються самі.",
-  "Divisas y cripto: los tipos se actualizan solos.",
-  "Devises et crypto : les taux se mettent à jour tout seuls."
+  "Футы и дюймы с дробями: 5′ 10½″, 3¾″. «в ″ ⅛» отвечает как рулетка — с точностью до ⅛ дюйма, «в ft in ⅛» — в футах и дюймах.",
+  "Feet and inches with fractions: 5′ 10½″, 3¾″. “in ″ ⅛” answers like a tape measure, to the nearest ⅛ inch; “in ft in ⅛” gives feet and inches.",
+  "Фути й дюйми з дробами: 5′ 10½″, 3¾″. «у ″ ⅛» відповідає як рулетка — з точністю до ⅛ дюйма, «у ft in ⅛» — у футах і дюймах.",
+  "Pies y pulgadas con fracciones: 5′ 10½″, 3¾″. «en ″ ⅛» responde como una cinta métrica, al ⅛ de pulgada; «en ft in ⅛» da pies y pulgadas.",
+  "Pieds et pouces avec fractions : 5′ 10½″, 3¾″. « en ″ ⅛ » répond comme un mètre ruban, au ⅛ de pouce près ; « en ft in ⅛ » donne pieds et pouces."
  ],
  "demo4": [
-  "Единицы измерения переводятся словом «в».",
-  "Units convert with the word “in”.",
-  "Одиниці вимірювання переводяться словом «у».",
-  "Las unidades se convierten con la palabra «en».",
-  "Les unités se convertissent avec le mot « en »."
- ],
- "demo5": [
-  "Время и даты: разница, сложение, дни до даты.",
-  "Time and dates: differences, additions, days until a date.",
-  "Час і дати: різниця, додавання, дні до дати.",
-  "Hora y fechas: diferencias, sumas, días hasta una fecha.",
-  "Heures et dates : écarts, additions, jours jusqu’à une date."
- ],
- "demo6": [
-  "Переменные: дайте числу имя и считайте с ним.",
-  "Variables: give a number a name and calculate with it.",
-  "Змінні: дайте числу ім'я і рахуйте з ним.",
-  "Variables: dale un nombre a un número y calcula con él.",
-  "Variables : donnez un nom à un nombre et calculez avec."
+  "Строка подсказок над клавиатурой предлагает единицы после числа и после «в». Она запоминает, что вы пишете чаще, и ставит это первым.",
+  "The hint bar above the keypad offers units after a number and after “in”. It learns what you write most and puts that first.",
+  "Рядок підказок над клавіатурою пропонує одиниці після числа й після «у». Він запам'ятовує, що ви пишете найчастіше, і ставить це першим.",
+  "La barra de sugerencias sobre el teclado ofrece unidades tras un número y tras «en». Aprende lo que más escribes y lo pone primero.",
+  "La barre de suggestions au-dessus du clavier propose des unités après un nombre et après « en ». Elle retient ce que vous écrivez le plus et le met en premier."
  ],
  "demoKeys": [
   "Клавиатура: удерживайте клавишу — там спрятаны ещё значки. Смахните клавиатуру вбок — вторая страница: валюты, единицы, степени.",

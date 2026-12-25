@@ -78,9 +78,10 @@ ExoKey is free and open source. If it saves you time, you can support developmen
 
 ## Privacy
 
-- Typed text is never stored or sent anywhere.
+- ExoKey keeps no log of what you type and never sends it anywhere.
 - Window text used as context for suggestions is processed in memory only.
-- Only the words, phrases and rules you add, or ExoKey learns, are saved, locally in `~/Library/Application Support/ExoKey/`.
+- Saved on this Mac only, in `~/Library/Application Support/ExoKey/`: the words, phrases and rules you add or ExoKey learns, counts of words and word pairs, and the clipboard history (7 days).
+- The network is used for update checks, currency rates and downloading the AI model. Details: [exokey.top/en/privacy](https://exokey.top/en/privacy/).
 - The diagnostic log (`~/Library/Logs/ExoKey.log`) contains no typed text.
 
 ## Build from source
@@ -182,9 +183,10 @@ ExoKey безкоштовний і з відкритим кодом. Якщо в
 
 ### Приватність
 
-- Набраний текст не зберігається й нікуди не надсилається.
+- ExoKey не веде журналу набраного тексту й нікуди його не надсилає.
 - Текст вікна для підказок обробляється лише в пам’яті.
-- Зберігаються тільки слова, фрази й правила, які ви додали або яких ExoKey навчився. Вони лежать локально в `~/Library/Application Support/ExoKey/`.
+- Лише на цьому Mac, у `~/Library/Application Support/ExoKey/`, зберігаються слова, фрази й правила, які ви додали або яких ExoKey навчився, лічильники слів і пар слів та історія буфера обміну (7 днів).
+- Мережа потрібна для перевірки оновлень, курсів валют і завантаження моделі ШІ. Докладніше: [exokey.top/privacy](https://exokey.top/privacy/).
 
 ### Збирання з коду
 
@@ -272,9 +274,10 @@ ExoKey бесплатный и с открытым кодом. Если он э�
 
 ### Конфиденциальность
 
-- Набранный текст не сохраняется и никуда не отправляется.
+- ExoKey не ведёт журнала набранного текста и никуда его не отправляет.
 - Текст окна для подсказок обрабатывается только в памяти.
-- Сохраняются только слова, фразы и правила, которые вы добавили или которым ExoKey научился. Они хранятся локально в `~/Library/Application Support/ExoKey/`.
+- Только на этом Mac, в `~/Library/Application Support/ExoKey/`, хранятся слова, фразы и правила, которые вы добавили или которым ExoKey научился, счётчики слов и пар слов и история буфера обмена (7 дней).
+- Сеть нужна для проверки обновлений, курсов валют и загрузки модели ИИ. Подробнее: [exokey.top/ru/privacy](https://exokey.top/ru/privacy/).
 
 ### Сборка из исходников
 

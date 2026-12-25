@@ -2,7 +2,27 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://exokey.top/</loc>
-    <lastmod>2026-12-04</lastmod>
+    <lastmod>2026-12-25</lastmod>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://exokey.top/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://exokey.top/en/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://exokey.top/ru/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://exokey.top/en/"/>
+  </url>
+  <url>
+    <loc>https://exokey.top/en/</loc>
+    <lastmod>2026-12-25</lastmod>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://exokey.top/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://exokey.top/en/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://exokey.top/ru/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://exokey.top/en/"/>
+  </url>
+  <url>
+    <loc>https://exokey.top/ru/</loc>
+    <lastmod>2026-12-25</lastmod>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://exokey.top/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://exokey.top/en/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://exokey.top/ru/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://exokey.top/en/"/>
   </url>
   <url>
     <loc>https://exokey.top/guide/</loc>
@@ -52,6 +72,82 @@
   <url><loc>https://exokey.top/ios/privacy/</loc></url>
   <url>
     <loc>https://exokey.top/mediagrabber/</loc>
-    <lastmod>2026-12-10</lastmod>
+    <lastmod>2026-12-23</lastmod>
+  </url>
+  <url>
+    <loc>https://exokey.top/exomailtracker/</loc>
+    <lastmod>2026-12-23</lastmod>
+  </url>
+  <url>
+    <loc>https://exokey.top/privacy/</loc>
+    <lastmod>2026-12-25</lastmod>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://exokey.top/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://exokey.top/en/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://exokey.top/ru/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://exokey.top/en/privacy/"/>
+  </url>
+  <url>
+    <loc>https://exokey.top/en/privacy/</loc>
+    <lastmod>2026-12-25</lastmod>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://exokey.top/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://exokey.top/en/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://exokey.top/ru/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://exokey.top/en/privacy/"/>
+  </url>
+  <url>
+    <loc>https://exokey.top/ru/privacy/</loc>
+    <lastmod>2026-12-25</lastmod>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://exokey.top/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://exokey.top/en/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://exokey.top/ru/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://exokey.top/en/privacy/"/>
+  </url>
+  <url>
+    <loc>https://exokey.top/konverter-rozkladky/</loc>
+    <lastmod>2026-12-25</lastmod>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://exokey.top/konverter-rozkladky/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://exokey.top/en/wrong-keyboard-layout/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://exokey.top/ru/konverter-raskladki/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://exokey.top/en/wrong-keyboard-layout/"/>
+  </url>
+  <url>
+    <loc>https://exokey.top/en/wrong-keyboard-layout/</loc>
+    <lastmod>2026-12-25</lastmod>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://exokey.top/konverter-rozkladky/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://exokey.top/en/wrong-keyboard-layout/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://exokey.top/ru/konverter-raskladki/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://exokey.top/en/wrong-keyboard-layout/"/>
+  </url>
+  <url>
+    <loc>https://exokey.top/ru/konverter-raskladki/</loc>
+    <lastmod>2026-12-25</lastmod>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://exokey.top/konverter-rozkladky/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://exokey.top/en/wrong-keyboard-layout/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://exokey.top/ru/konverter-raskladki/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://exokey.top/en/wrong-keyboard-layout/"/>
+  </url>
+  <url>
+    <loc>https://exokey.top/porivniannia/</loc>
+    <lastmod>2026-12-25</lastmod>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://exokey.top/porivniannia/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://exokey.top/en/compare/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://exokey.top/ru/sravnenie/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://exokey.top/en/compare/"/>
+  </url>
+  <url>
+    <loc>https://exokey.top/en/compare/</loc>
+    <lastmod>2026-12-25</lastmod>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://exokey.top/porivniannia/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://exokey.top/en/compare/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://exokey.top/ru/sravnenie/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://exokey.top/en/compare/"/>
+  </url>
+  <url>
+    <loc>https://exokey.top/ru/sravnenie/</loc>
+    <lastmod>2026-12-25</lastmod>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://exokey.top/porivniannia/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://exokey.top/en/compare/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://exokey.top/ru/sravnenie/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://exokey.top/en/compare/"/>
   </url>
 </urlset>

@@ -13,7 +13,7 @@ github.com/jandiradmin/ExoKey. Site: https://exokey.top (served from `docs/`).
   Current release: v0.3.2 (2026-12-04); older releases deleted (tags kept). Release = `scripts/release.sh <ver>`: pushes
   origin (git.exokey.top) and `github`, GitHub release marked latest (GitHub = main download place), deletes older
   releases, backup release on git.exokey.top if `~/.config/exokey-gitea-token` exists. Before it: notes
-  `docs/release-notes/<ver>.md` (EN/UK/RU), version in `docs/index.html`. After it: Homebrew cask (both taps).
+  `docs/release-notes/<ver>.md` (EN/UK/RU), the site's version is updated by `release.sh` itself (`tools/site/release.json`). After it: Homebrew cask (both taps).
 - No Russian services/products anywhere (code, site, docs, keywords).
 - Yan tests by typing; Claude writes all the code. After a change: build, install, tell him what to test.
 
@@ -91,9 +91,16 @@ scripts/build_app.sh --install     # swift build (release, arm64) → build/ExoK
 - LoRA fine-tuning (MLX) was tried and made suggestions worse; removed 2026-12-04 (see git history).
 
 ## Site (docs/)
-- `docs/index.html` landing (UA/EN/RU switched in JS, GA `G-LW9CL37B92`, events `download_click`, `donate_click`, `promo_click`),
-  `docs/guide/{,uk/,ru/}index.html` user guide (generated; keep all 3 languages in sync, mark unreleased features "0.2"),
-  `docs/sitemap.xml`, `docs/robots.txt`, `docs/release-notes/<ver>.md`.
+- **Generated pages** (never edit them in `docs/`): landing `/`, `/en/`, `/ru/`; converter `/konverter-rozkladky/`, `/en/wrong-keyboard-layout/`, `/ru/konverter-raskladki/`;
+  comparison `/porivniannia/`, `/en/compare/`, `/ru/sravnenie/`; `/privacy/`, `/en/privacy/`, `/ru/privacy/`. Sources in `tools/site/`: `home.html` + `home.data.js`, `page.html` +
+  `{converter,compare,trust}.data.js`, version and SHA-256 in `release.json`. Then `node tools/site/build.mjs` (also the sitemap); social pictures: `tools/site/og.py`.
+  No redirect by browser language on `/` (it would hide the page from Google), only a hint line.
+- Checks: `tools/.venv/bin/python tools/test/site/check.py [folder]` (all pages in Chrome, statistics blocked), `node tools/test/site/layouts.mjs` (converter).
+- Statistics on the ExoKey pages: only our Matomo without cookies, `docs/js/site.js` (events `download_github`, `download_site`, `brew_copy`, `github_open`, `converter_use`,
+  `donate_open`, `other_app_open`). No Google Analytics, no Impact there. Other projects' pages still have their own scripts.
+- `/privacy/` and the trust block describe what the code does: recheck them on every release (0.3.2 has no Google translator, the next one does).
+- `exokey.top/download/`: copies of releases, outside git, `server/site/fetch-release.sh` (called by `release.sh`); nginx rules: `server/site/nginx.conf`.
+- `docs/guide/{,uk/,ru/}index.html` user guide.
 - `docs/exocalc/` ExoCalc page (UA/EN/RU in JS, live calculator on `docs/exocalc/js/*.js` = copies of ExoCalc `windows/src/{engine,data,datetime}.js`),
   media in `docs/media/exocalc/`. On an ExoCalc release: recopy the engine, update version and the Windows .exe link.
 - Server `root@2.31.6.223` (nginx, `/var/www/exokey`, cron `git pull` from main) — a push to main deploys the site in ~1 min.
