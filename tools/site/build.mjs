@@ -18,6 +18,9 @@ const PAGES = [
 ];
 
 const root = new URL("../../docs/", import.meta.url), site = "https://exokey.top";
+/** The bar with links to all Exo projects, `current` marked (none on the pages about ExoKey other than the landing) */
+const BAR = readFileSync(new URL("exo-bar.html", import.meta.url), "utf8").trim();
+const exobar = current => current ? BAR.replace(`data-exo="${current}"`, `data-exo="${current}" aria-current="page"`) : BAR;
 const PATH = { uk: "/", en: "/en/", ru: "/ru/" }, LOCALE = { uk: "uk_UA", en: "en_US", ru: "ru_RU" }, LABEL = { uk: "UA", en: "EN", ru: "RU" };
 const DEMO_H = { uk: 704, en: 702 }, GK_H = { uk: 1000, en: 1000, ru: 1042 };       // heights of the media files
 const HINT = { en: "This page is also in English", ru: "Эта страница есть на русском" };
@@ -55,6 +58,7 @@ for (const lang of langs) {
     steps: L.steps.map(([h, p]) => `<div class="step"><h3>${esc(h)}</h3><p>${esc(p)}</p></div>`).join("\n"),
     keyrows: L.keys.map(([a, k]) => `<tr><td>${esc(a)}</td><td>${k.split(" / ").map(g => g.split(" ").map(x => `<span class="k">${esc(x)}</span>`).join(" ")).join(" / ")}</td></tr>`).join("\n"),
     faqlist: L.faq.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join("\n"),
+    exobar: exobar("key"),
     exolist: L.exo.map(([n, plat, d, ic, acts]) =>
       `<article class="fam"><div class="fam-head">${EXO_ICON[ic]}<div><h3>${n}</h3><div class="plat">${esc(plat)}</div></div></div><p>${esc(d)}</p>` +
       `<div class="fam-acts">${acts.map(([t, u, main]) => `<a class="btn btn-sm${main ? " main" : ""}" href="${u}" data-promo="${n}">${esc(t)}</a>`).join("")}</div></article>`).join("\n"),
@@ -72,7 +76,6 @@ for (const lang of langs) {
 // the other pages: styles, project bar and logo come from the landing template
 const cut = (a, b) => template.slice(template.indexOf(a), template.indexOf(b, template.indexOf(a)) + b.length);
 const style = cut("<style>", "</style>"), logo = cut('<svg viewBox="0 0 120 120"', "</svg>");
-const exobar = cut("<!-- EXO-BAR", "<!-- /EXO-BAR -->").replace(' aria-current="page"', "");
 const page = readFileSync(new URL("page.html", import.meta.url), "utf8");
 for (const p of PAGES) for (const lang of langs) {
   const D = p.texts[lang], url = site + D.path;
@@ -83,10 +86,18 @@ for (const p of PAGES) for (const lang of langs) {
     og: `${site}/media/${p.og ? `og-${p.og}-${lang}.png` : "og-exokey.png"}`, og_alt: esc(p.og ? D.h1 : "ExoKey"),
     crumbs_ld: JSON.stringify({ "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [
       { "@type": "ListItem", position: 1, name: "ExoKey", item: site + PATH[lang] }, { "@type": "ListItem", position: 2, name: D.crumb, item: url }] }),
-    style, exobar, logo, css: p.css ?? "", cls: p.cls ?? "", script: p.script ?? "",
+    style, exobar: exobar(), logo, css: p.css ?? "", cls: p.cls ?? "", script: p.script ?? "",
   };
   put(D.path, page.replace(/\{\{(\w+)\}\}/g, (m, k) => { if (values[k] == null) throw new Error(`no value for ${m}`); return values[k]; })
     .replace("<!doctype html>", MARK));
+}
+
+// pages of the other projects, written by hand: only the bar in them is replaced
+for (const [dir, key] of [["exocalc", "calc"], ["exotools", "tools"], ["mediagrabber", "grabber"], ["exomailtracker", "mail"]]) {
+  const file = new URL(`${dir}/index.html`, root);
+  const html = readFileSync(file, "utf8").replace(/\n?<!-- EXO-BAR[\s\S]*?<!-- \/EXO-BAR -->/, "");
+  if (!/<body>/.test(html)) throw new Error(`no <body> in ${dir}`);
+  writeFileSync(file, html.replace("<body>", () => `<body>\n${exobar(key)}`));
 }
 
 // sitemap: the generated pages are replaced, everything else in it stays
