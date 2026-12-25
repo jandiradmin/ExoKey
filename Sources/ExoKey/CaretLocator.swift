@@ -130,6 +130,20 @@ enum CaretLocator {
         return CGRect(origin: p, size: s)
     }
 
+    /// Right edge of the place where text can stand on the caret's line: the field, or the window when the field's
+    /// own frame can't be right (some editors focus a tiny hidden field away from the text).
+    static func rightEdge(at caret: CGRect) -> CGFloat? {
+        guard let e = AXFocus.element(timeout: 0.1) else { return nil }
+        var edge: CGFloat?
+        var w: CFTypeRef?
+        if AXUIElementCopyAttributeValue(e, kAXWindowAttribute as CFString, &w) == .success, let v = w,
+           CFGetTypeID(v) == AXUIElementGetTypeID(), let f = frame(v as! AXUIElement), f.maxX > caret.maxX { edge = f.maxX }
+        if let f = frame(e), f.width >= 60, f.insetBy(dx: -4, dy: -4).contains(CGPoint(x: caret.midX, y: caret.midY)) {
+            edge = min(edge ?? f.maxX, f.maxX)
+        }
+        return edge
+    }
+
     /// Frame of the focused input field (fallback when the caret can't be located).
     static func fieldRect() -> CGRect? {
         guard let e = AXFocus.element(timeout: 0.15) else { return nil }

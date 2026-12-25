@@ -19,6 +19,7 @@ final class Predictor {
     private let bg: NSVisualEffectView
     private var anchor: CGRect = .zero          // AX coordinates (top-left origin)
     private var anchorKind: AnchorKind = .char
+    private var rightEdge: CGFloat?             // the suggestion must not go past it (buttons beside the field)
     private var lastReason = ""
     private var enabledPids: Set<pid_t> = []
     private var lastFieldText = ""       // field text from the latest read (for style learning on Return)
@@ -798,8 +799,9 @@ final class Predictor {
 
     private func present(_ s: String, _ ctx: Ctx, _ lang: Lang) {
         if !isVisible { Stats.add(.aiShown) }
+        rightEdge = CaretLocator.rightEdge(at: ctx.anchor)
         if UserDefaults.standard.bool(forKey: "aiDebug"), !isVisible {
-            Log.write("ai: shown \(s.split(separator: " ").count) words at \(ctx.kind) x=\(Int(ctx.anchor.minX)) y=\(Int(ctx.anchor.minY)) h=\(Int(ctx.anchor.height)) app=\(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "-")")
+            Log.write("ai: shown \(s.split(separator: " ").count) words at \(ctx.kind) x=\(Int(ctx.anchor.minX)) y=\(Int(ctx.anchor.minY)) h=\(Int(ctx.anchor.height)) right=\(rightEdge.map { String(Int($0)) } ?? "-") app=\(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "-")")
         }
         if Settings.shared.aiLearnStyle {
             let app = NSWorkspace.shared.frontmostApplication
@@ -1152,7 +1154,40 @@ final class Predictor {
         guard let ctx = readContext() else { hide(); return }
         anchor = ctx.anchor
         anchorKind = ctx.kind
+        rightEdge = CaretLocator.rightEdge(at: anchor)
         layout()
+    }
+
+    /// The beginning of `s` in whole words that is not wider than `width` in the label's font; "" if no word fits.
+    private func fitting(_ s: String, _ width: CGFloat) -> String {
+        var out = s
+        while true {
+            label.stringValue = out
+            if label.fittingSize.width <= width { return out }
+            guard let sp = out.lastIndex(of: " ") else { return "" }
+            out = String(out[..<sp])
+            while let l = out.last, l == " " { out.removeLast() }
+            if out.isEmpty { return "" }
+        }
+    }
+
+    /// Not even one word fits before the edge of the field (the app will move it to the next line):
+    /// a small panel over the line, inside the field's right edge.
+    private func layoutAbove(edge: CGFloat, primaryH: CGFloat) {
+        label.font = NSFont.systemFont(ofSize: 13)
+        label.textColor = NSColor(white: 0.85, alpha: 1)
+        label.stringValue = suggestion + "  ⇥"
+        let size = label.fittingSize
+        let w = size.width + 16, h = size.height + 8
+        let screen = NSScreen.screens.first { $0.frame.contains(NSPoint(x: anchor.midX, y: primaryH - anchor.midY)) }?.visibleFrame
+        let x = max(screen?.minX ?? 0, edge - w)
+        var y = primaryH - anchor.minY + 4
+        if let s = screen, y + h > s.maxY { y = primaryH - anchor.maxY - h - 4 }
+        panel.setFrame(NSRect(x: x.rounded(), y: y.rounded(), width: w, height: h), display: false)
+        bg.isHidden = false
+        bg.frame = NSRect(x: 0, y: 0, width: w, height: h)
+        label.frame = NSRect(x: 8, y: 4, width: size.width, height: size.height)
+        panel.display()
     }
 
     private func layout() {
@@ -1176,13 +1211,19 @@ final class Predictor {
         let h = max(10, anchor.height)
         label.font = NSFont.systemFont(ofSize: max(9, min(40, (h * 0.78).rounded())))
         label.textColor = NSColor(white: 0.55, alpha: 0.85)
-        label.stringValue = suggestion
-        let size = label.fittingSize
         // NSTextField draws its text ~2pt inside its frame; fine-tune with hidden defaults aiGhostDX / aiGhostDY
         let d = UserDefaults.standard
         let dx = d.object(forKey: "aiGhostDX") as? Double ?? -2
         let dy = d.object(forKey: "aiGhostDY") as? Double ?? -2
         let x = (anchorKind == .char ? anchor.maxX : anchor.minX) + CGFloat(dx)
+        if let edge = rightEdge {
+            // what is shown is what Tab inserts: the words that don't fit are left for the next suggestion
+            let fit = fitting(suggestion, edge - x)
+            if fit.isEmpty { layoutAbove(edge: edge, primaryH: primaryH); return }
+            suggestion = fit
+        }
+        label.stringValue = suggestion
+        let size = label.fittingSize
         let midY = primaryH - anchor.midY
         let frame = NSRect(x: x.rounded(), y: (midY - size.height / 2 + CGFloat(dy)).rounded(), width: size.width + 4, height: size.height)
         panel.setFrame(frame, display: false)
