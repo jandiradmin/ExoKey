@@ -98,8 +98,9 @@ for (const p of PAGES) for (const lang of langs) {
     .replace("<!doctype html>", MARK));
 }
 
-// pages of the other projects, written by hand: only the bar in them is replaced
-for (const [dir, key] of [["exocalc", "calc"], ["exotools", "tools"], ["mediagrabber", "grabber"], ["exomailtracker", "mail"]]) {
+// pages written by hand (other projects, the guide, feedback): only the bar in them is replaced
+for (const [dir, key] of [["exocalc", "calc"], ["exotools", "tools"], ["mediagrabber", "grabber"], ["exomailtracker", "mail"],
+  ["guide"], ["guide/uk"], ["guide/ru"], ["feedback"]]) {
   const file = new URL(`${dir}/index.html`, root);
   const html = readFileSync(file, "utf8").replace(/\n?<!-- EXO-BAR[\s\S]*?<!-- \/EXO-BAR -->/, "");
   if (!/<body>/.test(html)) throw new Error(`no <body> in ${dir}`);

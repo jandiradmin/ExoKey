@@ -35,7 +35,7 @@
 body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 var(--body)}
 a{color:var(--accent)}
 .wrap{max-width:1080px;margin:0 auto;padding:0 16px}
-header{border-bottom:1px solid var(--line);position:sticky;top:0;background:rgba(14,16,19,.92);backdrop-filter:blur(10px);z-index:5}
+header{border-bottom:1px solid var(--line);position:sticky;top:var(--exo-bar,0px);background:rgba(14,16,19,.92);backdrop-filter:blur(10px);z-index:5}
 header .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;height:60px}
 .logo{display:flex;align-items:center;gap:10px;color:var(--fg);text-decoration:none;font:700 17px var(--display)}
 .logo svg{width:28px;height:28px}
@@ -43,7 +43,7 @@ header .wrap{display:flex;align-items:center;justify-content:space-between;gap:1
 .langs a{color:var(--muted);text-decoration:none;padding:6px 9px;border:1px solid var(--line);border-radius:999px}
 .langs a[aria-current]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .intro{padding-top:40px}.layout{display:grid;grid-template-columns:240px minmax(0,1fr);gap:48px;padding-block:8px 80px}
-nav.toc{position:sticky;top:84px;align-self:start;font-size:14px}
+nav.toc{position:sticky;top:calc(84px + var(--exo-bar,0px));align-self:start;font-size:14px}
 nav.toc b{display:block;color:var(--muted);font:600 12px var(--mono);text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px}
 nav.toc a{display:block;color:var(--fg);text-decoration:none;padding:4px 0;opacity:.8}
 nav.toc a:hover{opacity:1;color:var(--accent)}
@@ -75,6 +75,41 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px}
 <script src="/js/site.js" defer></script>
 </head>
 <body>
+<!-- EXO-BAR: links to every Exo project, always on screen. One source: exokey/tools/site/exo-bar.html (copies: exogenerator/site, exocommander/site). -->
+<style>
+  :root { --exo-bar: calc(39px + env(safe-area-inset-top, 0px)); }
+  html { scroll-padding-top: var(--exo-bar); }
+  .exo-bar { box-sizing: border-box; height: var(--exo-bar); padding-top: env(safe-area-inset-top, 0px); background: #08090b; border-bottom: 1px solid #1f232a; font: 500 13px/1 "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif; position: sticky; top: 0; z-index: 30; }
+  header.nav, header.top { top: var(--exo-bar); }
+  .exo-bar .exo-bar-in { box-sizing: border-box; max-width: 1120px; margin: 0 auto; padding: 0 max(20px, env(safe-area-inset-right, 0px)) 0 max(20px, env(safe-area-inset-left, 0px)); display: flex; align-items: center; gap: 4px; height: 38px; overflow-x: auto; scrollbar-width: none; white-space: nowrap; position: relative; }
+  .exo-bar .exo-bar-in::-webkit-scrollbar { display: none; }
+  .exo-bar .exo-bar-label { color: #6b7280; letter-spacing: .08em; text-transform: uppercase; font-size: 11px; margin-right: 8px; }
+  .exo-bar a { color: #98a0ae; text-decoration: none; padding: 6px 10px; border-radius: 8px; display: inline-flex; align-items: center; gap: 7px; }
+  .exo-bar a:hover { color: #eef0f3; background: #14171c; }
+  .exo-bar a[aria-current="page"] { color: #eef0f3; background: #191d23; }
+  .exo-bar i { width: 8px; height: 8px; border-radius: 3px; display: inline-block; }
+</style>
+<nav class="exo-bar" aria-label="Exo projects">
+  <div class="exo-bar-in">
+    <span class="exo-bar-label">Exo</span>
+    <a href="https://exokey.top/" data-exo="key"><i style="background:#ffb547"></i>ExoKey</a>
+    <a href="https://exokey.top/exocalc/" data-exo="calc"><i style="background:#57d18b"></i>ExoCalc</a>
+    <a href="https://exocommander.top/" data-exo="commander"><i style="background:#337af2"></i>ExoCommander</a>
+    <a href="https://exokey.top/exotools/" data-exo="tools"><i style="background:#ffc93d"></i>ExoTools</a>
+    <a href="https://exokey.top/generator/" data-exo="generator"><i style="background:#FF5CA8"></i>ExoGenerator</a>
+    <a href="https://exokey.top/mediagrabber/" data-exo="grabber"><i style="background:#9a9aff"></i>ExoMediaGrabber</a>
+    <a href="https://exokey.top/exomailtracker/" data-exo="mail"><i style="background:#0b57d0"></i>ExoMailTracker</a>
+    <a href="https://cine.exokey.top/" data-exo="cinema"><i style="background:#e5484d"></i>ExoCinema</a>
+  </div>
+</nav>
+<script>
+  // a narrow screen: the current project is scrolled into view inside the bar
+  (function () {
+    var box = document.querySelector(".exo-bar-in"), a = box && box.querySelector('[aria-current="page"]');
+    if (a) box.scrollLeft = a.offsetLeft - (box.clientWidth - a.offsetWidth) / 2;
+  })();
+</script>
+<!-- /EXO-BAR -->
 <header><div class="wrap"><a class="logo" href="/ru/"><svg viewBox="0 0 120 120" aria-hidden="true"><path d="M86 10 H38 A28 28 0 0 0 10 38 V82 A28 28 0 0 0 38 110 H82 A28 28 0 0 0 110 82 V34" fill="none" stroke="#F2F4F8" stroke-width="12" stroke-linecap="round"/><circle cx="101" cy="19" r="8" fill="#3DD68C"/><path d="M40 49 H78 M69 40 L78 49 L69 58 M80 71 H42 M51 62 L42 71 L51 80" fill="none" stroke="#3DD68C" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>ExoKey</a><nav class="langs" aria-label="Другие языки"><a href="/guide/uk/" hreflang="uk">UA</a><a href="/guide/" hreflang="en">EN</a><a href="/guide/ru/" hreflang="ru" aria-current=page>RU</a></nav></div></header>
 <div class="wrap intro">
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/ru/">ExoKey</a> → <span aria-current="page">Руководство</span></nav>
