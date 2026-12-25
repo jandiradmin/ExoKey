@@ -2,7 +2,27 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://exokey.top/</loc>
-    <lastmod>2026-12-04</lastmod>
+    <lastmod>2026-12-24</lastmod>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://exokey.top/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://exokey.top/en/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://exokey.top/ru/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://exokey.top/en/"/>
+  </url>
+  <url>
+    <loc>https://exokey.top/en/</loc>
+    <lastmod>2026-12-24</lastmod>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://exokey.top/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://exokey.top/en/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://exokey.top/ru/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://exokey.top/en/"/>
+  </url>
+  <url>
+    <loc>https://exokey.top/ru/</loc>
+    <lastmod>2026-12-24</lastmod>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://exokey.top/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://exokey.top/en/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://exokey.top/ru/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://exokey.top/en/"/>
   </url>
   <url>
     <loc>https://exokey.top/guide/</loc>

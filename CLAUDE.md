@@ -13,7 +13,7 @@ github.com/jandiradmin/ExoKey. Site: https://exokey.top (served from `docs/`).
   Current release: v0.3.2 (2026-12-04); older releases deleted (tags kept). Release = `scripts/release.sh <ver>`: pushes
   origin (git.exokey.top) and `github`, GitHub release marked latest (GitHub = main download place), deletes older
   releases, backup release on git.exokey.top if `~/.config/exokey-gitea-token` exists. Before it: notes
-  `docs/release-notes/<ver>.md` (EN/UK/RU), version in `docs/index.html`. After it: Homebrew cask (both taps).
+  `docs/release-notes/<ver>.md` (EN/UK/RU), version in `tools/site/home.html` + `home.data.js`, then `node tools/site/build.mjs`. After it: Homebrew cask (both taps).
 - No Russian services/products anywhere (code, site, docs, keywords).
 - Yan tests by typing; Claude writes all the code. After a change: build, install, tell him what to test.
 
@@ -79,7 +79,8 @@ scripts/build_app.sh --install     # swift build (release, arm64) → build/ExoK
 - LoRA fine-tuning (MLX) was tried and made suggestions worse; removed 2026-12-04 (see git history).
 
 ## Site (docs/)
-- `docs/index.html` landing (UA/EN/RU switched in JS, GA `G-LW9CL37B92`, events `download_click`, `donate_click`, `promo_click`),
+- Landing: `docs/index.html` (uk), `docs/en/`, `docs/ru/` are **generated**: edit `tools/site/home.html` (template) and `home.data.js` (texts),
+  then `node tools/site/build.mjs`. No redirect by browser language on `/` (it would hide the page from Google), only a hint line. ( GA `G-LW9CL37B92`, events `download_click`, `donate_click`, `promo_click`),
   `docs/guide/{,uk/,ru/}index.html` user guide (generated; keep all 3 languages in sync, mark unreleased features "0.2"),
   `docs/sitemap.xml`, `docs/robots.txt`, `docs/release-notes/<ver>.md`.
 - `docs/exocalc/` ExoCalc page (UA/EN/RU in JS, live calculator on `docs/exocalc/js/*.js` = copies of ExoCalc `windows/src/{engine,data,datetime}.js`),
