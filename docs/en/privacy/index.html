@@ -116,12 +116,12 @@ section { padding-block: 84px; }
 @media (max-width: 900px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .grid { grid-template-columns: minmax(0, 1fr); } }
 .cap { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 22px; display: grid; gap: 12px; align-content: start; box-shadow: 0 4px 0 #0a0b0d; min-width: 0; }
-.cap h3 { font: 600 19px/1.25 var(--font-body); }
+.gr { font: 600 22px/1.25 var(--font-body); margin: 40px 0 16px; }
+.section-head + .gr { margin-top: 0; }
+.cap h4 { font: 600 19px/1.25 var(--font-body); margin: 0; }
+.cap .eyebrow { margin: 0; }
+.clip { display: block; width: calc(100% + 44px); height: auto; aspect-ratio: 4 / 3; margin: -22px -22px 4px; border-radius: 15px 15px 0 0; background: #181b21; }
 .cap p { color: var(--muted); font-size: 15.5px; }
-.cap .ex { font: 500 14.5px/1.4 var(--font-mono); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; overflow-x: auto; white-space: nowrap; }
-.cap .ex .from { color: var(--muted); }
-.cap .ex .arr { color: var(--accent); padding-inline: 6px; }
-.cap .ex .gh { color: #697182; }
 .k { display: inline-block; font: 700 12px/1 var(--font-mono); padding: 5px 7px; border-radius: 6px; background: #262b34; border: 1px solid #353b46; box-shadow: 0 2px 0 #0a0b0d; color: var(--fg); }
 .chip { display: inline-block; font: 700 11px/1 var(--font-mono); padding: 4px 6px; border-radius: 5px; }
 .chip.en { background: var(--en); color: #fff; } .chip.uk { background: var(--uk); color: #111; } .chip.ru { background: var(--ru); color: #fff; }
@@ -281,7 +281,7 @@ footer a:hover { color: var(--fg); }
 <h1>Privacy: what ExoKey sees, stores and sends</h1>
 <p class="lead">The text you type never leaves your Mac. Here is everything the app does with data, written from the code of version 0.3.2.</p>
 <h2>Is it a keylogger?</h2>
-<p>No. To fix a word typed in the wrong layout, ExoKey has to see key presses, which is why macOS asks for your permission. The keys of the current word are held in memory while you type it. There is no log of what you type, and none of it goes online.</p>
+<p>No. To fix a word typed in the wrong layout, ExoKey has to see key presses, which is why macOS asks for your permission. The keys of the current word are held in memory while you type it. There is no log of what you type, and none of it goes online. The one exception is text you translate with Google, if you chose Google yourself.</p>
 <h2>What the app sees</h2>
 <ul>
 <li>Key presses and the text around the cursor.</li>
@@ -297,11 +297,12 @@ footer a:hover { color: var(--fg); }
 <li><b>Clipboard history:</b> up to 50 recent copies for 7 days. On by default. Copies from password managers and strings that look like a password, a key or a card number are left out, but the app can't recognize every secret.</li>
 <li><b>Your sentences,</b> only if you turn on learning your writing style. Off by default.</li>
 <li><b>Currency rates and the AI model,</b> if you use them.</li>
+<li><b>Ready texts, shortcuts and settings,</b> separately, in <code>~/Library/Preferences/app.exokey.ExoKey.plist</code>.</li>
 </ul>
 <p>The log <code>~/Library/Logs/ExoKey.log</code> has no typed text unless you switch on a hidden debug mode.</p>
 <h2>When ExoKey goes online</h2>
-<table><thead><tr><th>What for</th><th>Where</th><th>When</th></tr></thead><tbody><tr><td>Update check</td><td>api.github.com, downloads from GitHub</td><td>Once a day; can be turned off in Settings. A new version installs only when you click</td></tr><tr><td>Currency and crypto rates</td><td>open.er-api.com, bank.gov.ua, api.coingecko.com, api.coinbase.com</td><td>When you type “=” after an expression with letters or a currency sign, at most every 4 hours</td></tr><tr><td>AI engine and model</td><td>github.com, huggingface.co</td><td>Only when you choose to download the model</td></tr></tbody></table>
-<p>None of these requests contain what you typed. Like any website, these services see your IP address. The AI model runs on your Mac and answers only at 127.0.0.1.</p>
+<table><thead><tr><th>What for</th><th>Where</th><th>When</th></tr></thead><tbody><tr><td>Update check</td><td>api.github.com, downloads from GitHub</td><td>Once a day; can be turned off in Settings. A new version installs only when you click</td></tr><tr><td>Currency and crypto rates</td><td>open.er-api.com, bank.gov.ua, api.coingecko.com, api.coinbase.com</td><td>When you type “=” after an expression with letters or a currency sign, at most every 4 hours</td></tr><tr><td>AI engine and model</td><td>github.com, huggingface.co</td><td>Only when you choose to download the model</td></tr><tr><td>Translating a selection with Google</td><td>translate.googleapis.com</td><td>Only if you chose Google yourself. By default Apple translates on your Mac, and macOS downloads the languages</td></tr></tbody></table>
+<p>Google receives the text you translate, and its translation for the back check. The other requests contain nothing you typed. Like any website, these services see your IP address. The AI model runs on your Mac and answers only at 127.0.0.1.</p>
 <h2>How to check it yourself</h2>
 <ol>
 <li>Open Terminal and run this command. It lists the network connections ExoKey has right now; an empty answer means there are none.<pre>lsof -nP -i -a -p $(pgrep -x ExoKey)</pre></li>
@@ -311,7 +312,7 @@ footer a:hover { color: var(--fg); }
 <li>Read the <a href="https://github.com/jandiradmin/ExoKey">code on GitHub</a>.</li>
 </ol>
 <h2>How to delete your data</h2>
-<p>Settings has the buttons “Clear personalization”, “Reset learning” and “Clear clipboard history”. To erase everything, quit ExoKey and delete the folder <code>~/Library/Application Support/ExoKey</code>.</p>
+<p>Settings has the buttons “Clear personalization”, “Reset learning” and “Clear clipboard history”. To erase everything, quit ExoKey and delete the folder <code>~/Library/Application Support/ExoKey</code> and the settings file.</p>
 <h2>This website</h2>
 <p>Visits and button clicks are counted by Matomo on our own server, without cookies. It receives the page address, the language, the site you came from, browser details and your IP address. If your browser sends Do Not Track, the visit isn't counted. Fonts load from Google Fonts, so Google sees your IP address too.</p>
 <p>iPhone policy: <a href="/ios/privacy/">ExoKey for iPhone and iPad</a>. Questions: <a href="/feedback/?product=exokey">write to us</a>.</p>

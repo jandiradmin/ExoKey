@@ -115,12 +115,12 @@ section { padding-block: 84px; }
 @media (max-width: 900px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .grid { grid-template-columns: minmax(0, 1fr); } }
 .cap { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 22px; display: grid; gap: 12px; align-content: start; box-shadow: 0 4px 0 #0a0b0d; min-width: 0; }
-.cap h3 { font: 600 19px/1.25 var(--font-body); }
+.gr { font: 600 22px/1.25 var(--font-body); margin: 40px 0 16px; }
+.section-head + .gr { margin-top: 0; }
+.cap h4 { font: 600 19px/1.25 var(--font-body); margin: 0; }
+.cap .eyebrow { margin: 0; }
+.clip { display: block; width: calc(100% + 44px); height: auto; aspect-ratio: 4 / 3; margin: -22px -22px 4px; border-radius: 15px 15px 0 0; background: #181b21; }
 .cap p { color: var(--muted); font-size: 15.5px; }
-.cap .ex { font: 500 14.5px/1.4 var(--font-mono); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; overflow-x: auto; white-space: nowrap; }
-.cap .ex .from { color: var(--muted); }
-.cap .ex .arr { color: var(--accent); padding-inline: 6px; }
-.cap .ex .gh { color: #697182; }
 .k { display: inline-block; font: 700 12px/1 var(--font-mono); padding: 5px 7px; border-radius: 6px; background: #262b34; border: 1px solid #353b46; box-shadow: 0 2px 0 #0a0b0d; color: var(--fg); }
 .chip { display: inline-block; font: 700 11px/1 var(--font-mono); padding: 4px 6px; border-radius: 5px; }
 .chip.en { background: var(--en); color: #fff; } .chip.uk { background: var(--uk); color: #111; } .chip.ru { background: var(--ru); color: #fff; }
@@ -290,7 +290,7 @@ footer a:hover { color: var(--fg); }
         <details class="trust"><summary>{{trust_title}}</summary><dl>{{trust}}</dl></details>
         <a class="also" href="#exo"><span data-i="also">Також від Exo:</span> <b><i style="background:#57d18b"></i>ExoCalc</b> <b><i style="background:#337af2"></i>ExoCommander</b> <b><i style="background:#ffc93d"></i>ExoTools</b> <b><i style="background:#FF5CA8"></i>ExoGenerator</b> <b><i style="background:#9a9aff"></i>ExoMediaGrabber</b> ↓</a>
       </div>
-      <div class="demo"><video id="demo" src="/media/exokey-demo-{{demo}}.mp4" poster="/media/exokey-demo-{{demo}}.webp" width="760" height="{{demo_h}}" autoplay muted loop playsinline role="img" aria-label="{{demo_alt}}"></video></div>
+      <div class="demo"><video id="demo" src="/media/exokey-demo-{{lang}}.mp4" poster="/media/exokey-demo-{{lang}}.webp" width="840" height="886" autoplay muted loop playsinline role="img" aria-label="{{demo_alt}}"></video></div>
     </div>
   </section>
 
@@ -314,7 +314,7 @@ footer a:hover { color: var(--fg); }
         <div class="eyebrow" data-i="f_eyebrow">Можливості</div>
         <h2 data-i="f_h2">Дев’ять дрібниць, які економлять хвилини щодня</h2>
       </div>
-      <div class="grid" id="grid">{{grid}}</div>
+      {{groups}}
     </div>
   </section>
 
@@ -409,6 +409,11 @@ if (LANG === "uk") {
   }
 }
 if (matchMedia("(prefers-reduced-motion: reduce)").matches) { const v = document.getElementById("demo"); v.autoplay = false; v.pause(); }
+// clips of the features: loaded when they come near, played only while on screen
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const near = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { near.unobserve(e.target); e.target.poster = e.target.dataset.poster; e.target.src = e.target.dataset.src; } }), { rootMargin: "300px" });
+const seen = new IntersectionObserver(es => es.forEach(e => { e.isIntersecting ? e.target.play().catch(() => {}) : e.target.pause(); }), { threshold: 0.6 });
+document.querySelectorAll("video.clip").forEach(v => { near.observe(v); if (still) v.controls = true; else seen.observe(v); });
 const nav = document.querySelector(".nav");
 addEventListener("scroll", () => nav.classList.toggle("scrolled", scrollY > 8), { passive: true });
 </script>

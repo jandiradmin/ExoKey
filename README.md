@@ -2,13 +2,20 @@
 
 **English** · [Українська](#українська) · [Русский](#русский)
 
-ExoKey fixes text typed in the wrong keyboard layout on macOS (English, Russian, Ukrainian) and suggests the next words with a local AI model. Everything runs on your Mac; no text leaves your computer.
+ExoKey fixes text typed in the wrong keyboard layout on macOS (English, Russian, Ukrainian) and suggests the next words with a local AI model. Everything runs on your Mac; nothing you type leaves your computer unless you choose Google for translation.
 
 **[⬇ Download the latest release](https://github.com/jandiradmin/ExoKey/releases/latest)** · **[🌐 exokey.top](https://exokey.top)** · macOS 13+ · Apple Silicon
 
 <p align="center"><a href="https://buymeacoffee.com/exokey"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-exokey-FFDD00?logo=buymeacoffee&logoColor=black" alt="Buy Me a Coffee"></a></p>
 
-![ExoKey demo: layout fix, typos, AI autocomplete, translation line, double space, clipboard history, per-app layouts, calculator](docs/media/demo-en.gif)
+![ExoKey demo: layout fix, typos, AI autocomplete, translation, ready texts, calculator](docs/media/demo-en.gif)
+
+| ![Ready texts: ;thx and a space](docs/media/clips/snippets-en.gif)<br>Ready texts: `;thx` and a space | ![Translate a selection: ⌥D](docs/media/clips/translate-en.gif)<br>Translate a selection: ⌥D | ![Calculator in any text](docs/media/clips/calc-en.gif)<br>Calculator in any text |
+|---|---|---|
+| ![AI autocomplete](docs/media/clips/ai-en.gif)<br>AI autocomplete | ![Another suggestion: ⌥Tab](docs/media/clips/variant-en.gif)<br>Another suggestion: ⌥Tab | ![Typos: Tab](docs/media/clips/typos-en.gif)<br>Typos: Tab |
+| ![Shortcuts](docs/media/clips/short-en.gif)<br>Shortcuts | ![Translation line](docs/media/clips/line-en.gif)<br>Translation line | ![Clipboard history: ⌃⌥V](docs/media/clips/clipboard-en.gif)<br>Clipboard history: ⌃⌥V |
+
+All 19 features in short clips: [exokey.top](https://exokey.top/en/#features).
 
 ## Features
 
@@ -28,13 +35,17 @@ ExoKey fixes text typed in the wrong keyboard layout on macOS (English, Russian,
   - Runs a local Qwen3-4B model through llama.cpp. You download it from Settings: 2.5 GB fast or 4.3 GB accurate.
   - A light mode completes words from the dictionaries only, without the model.
 - **Translation line:** pause for a second, and a line under the text shows your paragraph in English (from Ukrainian or Russian), or your English corrected, with its meaning in your language. Tab or a click replaces the text, Esc hides the line, ⌃⌥T shows it at once. Runs on the local model.
+- **Translate a selection:** click the icon by the selected text or press ⌥D. The window shows the original, the translation and the text translated back; ⌘↩ replaces the selection. Apple translates on your Mac (macOS 15+), Google is an option.
+- **Ready texts:** `;thx` and a space puts in a whole letter. Fields such as `{name}` are asked in a small window; `{date}`, `{date+7}` and `{time}` are filled in.
+- **Shortcuts:** your own short forms, `btw` + Tab → `by the way`, with several variants.
+- **Another suggestion:** ⌥Tab replaces the gray text with a different one.
 - **Double space ends the sentence:** `. `, or `? ` after a question, or `! ` after a greeting or thanks.
 - **Clipboard history:** ⌃⌥V opens recent copies; arrows and Return, a digit or a click paste one. Kept only on this Mac for 7 days; passwords are never saved.
 - **Phrases:** saved phrases and banned suggestions. ExoKey also learns from suggestions you accept or reject.
 - **Per-app layouts:** pick an app, and ExoKey switches to its layout when you switch to the app. You can set it quickly from the menu bar. ⌃⌥E turns ExoKey off or on in the current app.
 - **Calculator** (the [ExoCalc](https://github.com/jandiradmin/ExoCalc) engine): type `2+2=` and ExoKey appends `4`. Percentages, parentheses, functions, units (`5 miles in km =`), times (`18:45-9:30=`), currencies with National Bank of Ukraine rates and crypto (`1 btc in usd =`), also at the end of ordinary text.
 - **Contacts:** type `@` and a name to insert a contact's phone, e-mail or address (optional).
-- **Case change:** select text and press ⌃⌥R: lower → UPPER → Title.
+- **Case change:** select text and press ⌃⌥R: lower case → UPPER CASE → Sentence case.
 - **Dictionary editor:** words, exceptions, rules, candidates, phrases and banned suggestions, with import, export and backup.
 - **Passwords are never touched:** ExoKey skips password fields, both the protected ones and fields labeled password, PIN or code. Words with digits are never corrected, so `ghbdtn123` stays as typed. For a one-off case, pause ExoKey with ⌃⌥P.
 - **Exclusions:** per-app exclusions, separately for layout correction and for autocomplete. Terminals and code editors are excluded by default.
@@ -56,6 +67,8 @@ All hotkeys can be changed in Settings.
 | Clipboard history | ⌃⌥V |
 | Accept next word of a suggestion | Tab |
 | Accept whole suggestion | ⇧Tab |
+| Another suggestion | ⌥Tab |
+| Translate the selection | ⌥D |
 | Hide suggestion | Esc |
 | Undo inserted suggestion | ⌃⌥⌫ |
 | Autocomplete on / off | ⌃⌥A |
@@ -78,7 +91,7 @@ ExoKey is free and open source. If it saves you time, you can support developmen
 
 ## Privacy
 
-- ExoKey keeps no log of what you type and never sends it anywhere.
+- ExoKey keeps no log of what you type and sends it nowhere. The one exception: text you translate with Google, if you choose Google yourself (Apple on your Mac is the default).
 - Window text used as context for suggestions is processed in memory only.
 - Saved on this Mac only, in `~/Library/Application Support/ExoKey/`: the words, phrases and rules you add or ExoKey learns, counts of words and word pairs, and the clipboard history (7 days).
 - The network is used for update checks, currency rates and downloading the AI model. Details: [exokey.top/en/privacy](https://exokey.top/en/privacy/).
@@ -113,7 +126,9 @@ ExoKey виправляє текст, набраний не в тій розкл
 
 **[⬇ Завантажити останню версію](https://github.com/jandiradmin/ExoKey/releases/latest)** · **[🌐 exokey.top](https://exokey.top)** · macOS 13+ · Apple Silicon
 
-![Демо ExoKey: розкладка, помилки, автодоповнення ШІ, підрядник, два пробіли, буфер обміну, розкладка для програм, калькулятор](docs/media/demo-uk.gif)
+![Демо ExoKey: розкладка, помилки, автодоповнення ШІ, переклад, готові тексти, калькулятор](docs/media/demo-uk.gif)
+
+Усі 19 можливостей у коротких роликах: [exokey.top](https://exokey.top/#features).
 
 ### Можливості
 
@@ -133,13 +148,17 @@ ExoKey виправляє текст, набраний не в тій розкл
   - Працює локальна модель Qwen3-4B через llama.cpp. Її завантажують із Налаштувань: 2,5 ГБ швидка або 4,3 ГБ точна.
   - Полегшений режим доповнює слова лише за словником, без моделі.
 - **Підрядник:** зупиніться на секунду, і під текстом з’явиться рядок з вашим абзацом англійською (з української чи російської), або ваша англійська, виправлена, з перекладом вашою мовою. Tab або клік замінює текст, Esc ховає рядок, ⌃⌥T показує одразу. Працює на локальній моделі.
+- **Переклад виділеного:** клацніть на значок біля виділеного або натисніть ⌥D. У вікні — оригінал, переклад і зворотний переклад, ⌘↩ замінює виділене. Перекладає Apple на вашому Mac (macOS 15+), Google — за вибором.
+- **Готові тексти:** `;thx` і пробіл вставляє цілий лист. Поля на кшталт `{ім’я}` запитуються у віконці, `{дата}`, `{дата+7}` і `{час}` підставляються самі.
+- **Скорочення:** ваші короткі форми, `тб` + Tab → `тобто`, з кількома варіантами.
+- **Інша підказка:** ⌥Tab замінює сірий текст іншим.
 - **Два пробіли завершують речення:** `. `, або `? ` після питання, або `! ` після привітання чи подяки.
 - **Історія буфера обміну:** ⌃⌥V відкриває нещодавно скопійоване; стрілки й Return, цифра або клік вставляють. Зберігається лише на цьому Mac 7 днів, паролі не зберігаються.
 - **Фрази:** збережені фрази та заборонені підказки. ExoKey також навчається на підказках, які ви прийняли або відхилили.
 - **Розкладка для програм:** оберіть програму, і під час переходу в неї ExoKey вмикає її розкладку. Швидко налаштовується з меню. ⌃⌥E вимикає або вмикає ExoKey у поточній програмі.
 - **Калькулятор** (рушій [ExoCalc](https://github.com/jandiradmin/ExoCalc)): наберіть `2+2=`, і ExoKey допише `4`. Відсотки, дужки, функції, одиниці (`5 miles in km =`), час (`18:45-9:30=`), валюти за курсом НБУ і криптовалюти (`1 btc in usd =`), також у кінці звичайного тексту.
 - **Контакти:** наберіть `@` та ім’я, щоб вставити телефон, пошту чи адресу контакту (за бажанням).
-- **Зміна регістру:** виділіть текст і натисніть ⌃⌥R: малі → ВЕЛИКІ → З великої.
+- **Зміна регістру:** виділіть текст і натисніть ⌃⌥R: малі → ВЕЛИКІ → Як у реченні.
 - **Редактор словника:** слова, винятки, правила, кандидати, фрази й заборонені підказки, з імпортом, експортом і резервною копією.
 - **Паролі не чіпаються:** ExoKey пропускає поля паролів, і захищені, і ті, що підписані як пароль, PIN чи код. Слова з цифрами не виправляються, тож `ghbdtn123` лишиться як є. Для разового випадку призупиніть ExoKey через ⌃⌥P.
 - **Винятки:** окремо для виправлення розкладки й для автодоповнення. Термінали й редактори коду вимкнено за замовчуванням.
@@ -161,6 +180,8 @@ ExoKey виправляє текст, набраний не в тій розкл
 | Історія буфера обміну | ⌃⌥V |
 | Прийняти наступне слово підказки | Tab |
 | Прийняти всю підказку | ⇧Tab |
+| Інша підказка | ⌥Tab |
+| Перекласти виділене | ⌥D |
 | Сховати підказку | Esc |
 | Скасувати вставлену підказку | ⌃⌥⌫ |
 | Увімкнути / вимкнути автодоповнення | ⌃⌥A |
@@ -183,7 +204,7 @@ ExoKey безкоштовний і з відкритим кодом. Якщо в
 
 ### Приватність
 
-- ExoKey не веде журналу набраного тексту й нікуди його не надсилає.
+- ExoKey не веде журналу набраного тексту й нікуди його не надсилає. Єдиний виняток — текст, який ви перекладаєте через Google, якщо самі його обрали (типово перекладає Apple на вашому Mac).
 - Текст вікна для підказок обробляється лише в пам’яті.
 - Лише на цьому Mac, у `~/Library/Application Support/ExoKey/`, зберігаються слова, фрази й правила, які ви додали або яких ExoKey навчився, лічильники слів і пар слів та історія буфера обміну (7 днів).
 - Мережа потрібна для перевірки оновлень, курсів валют і завантаження моделі ШІ. Докладніше: [exokey.top/privacy](https://exokey.top/privacy/).
@@ -204,7 +225,9 @@ ExoKey исправляет текст, набранный не в той рас
 
 **[⬇ Скачать последнюю версию](https://github.com/jandiradmin/ExoKey/releases/latest)** · **[🌐 exokey.top](https://exokey.top)** · macOS 13+ · Apple Silicon
 
-![Демо ExoKey: раскладка, опечатки, автодополнение ИИ, подстрочник, два пробела, буфер обмена, раскладка для программ, калькулятор](docs/media/demo-en.gif)
+![Демо ExoKey: раскладка, опечатки, автодополнение ИИ, перевод, готовые тексты, калькулятор](docs/media/demo-ru.gif)
+
+Все 19 возможностей в коротких роликах: [exokey.top](https://exokey.top/ru/#features).
 
 ### Возможности
 
@@ -224,13 +247,17 @@ ExoKey исправляет текст, набранный не в той рас
   - Работает локальная модель Qwen3-4B через llama.cpp. Её скачивают из Настроек: 2,5 ГБ быстрая или 4,3 ГБ точная.
   - Облегчённый режим дополняет слова только по словарю, без модели.
 - **Подстрочник:** остановитесь на секунду, и под текстом появится строка с вашим абзацем на английском (с украинского или русского), или ваш английский, исправленный, с переводом на ваш язык. Tab или клик заменяет текст, Esc скрывает строку, ⌃⌥T показывает сразу. Работает на локальной модели.
+- **Перевод выделенного:** нажмите на значок у выделенного или ⌥D. В окне — оригинал, перевод и обратный перевод, ⌘↩ заменяет выделенное. Переводит Apple на вашем Mac (macOS 15+), Google — по выбору.
+- **Готовые тексты:** `;thx` и пробел вставляет целое письмо. Поля вроде `{имя}` спрашиваются в окошке, `{дата}`, `{дата+7}` и `{время}` подставляются сами.
+- **Сокращения:** ваши короткие формы, `те` + Tab → `т.е.`, с несколькими вариантами.
+- **Другая подсказка:** ⌥Tab заменяет серый текст другим.
 - **Два пробела завершают предложение:** `. `, или `? ` после вопроса, или `! ` после приветствия или благодарности.
 - **История буфера обмена:** ⌃⌥V открывает недавно скопированное; стрелки и Return, цифра или клик вставляют. Хранится только на этом Mac 7 дней, пароли не сохраняются.
 - **Фразы:** сохранённые фразы и запрещённые подсказки. ExoKey также учится на подсказках, которые вы приняли или отклонили.
 - **Раскладка для программ:** выберите программу, и при переходе в неё ExoKey включает её раскладку. Быстро настраивается из меню. ⌃⌥E выключает или включает ExoKey в текущей программе.
 - **Калькулятор** (движок [ExoCalc](https://github.com/jandiradmin/ExoCalc)): наберите `2+2=`, и ExoKey допишет `4`. Проценты, скобки, функции, единицы (`5 miles in km =`), время (`18:45-9:30=`), валюты по курсу НБУ и криптовалюты (`1 btc in usd =`), также в конце обычного текста.
 - **Контакты:** наберите `@` и имя, чтобы вставить телефон, почту или адрес контакта (по желанию).
-- **Смена регистра:** выделите текст и нажмите ⌃⌥R: строчные → ЗАГЛАВНЫЕ → С заглавной.
+- **Смена регистра:** выделите текст и нажмите ⌃⌥R: строчные → ЗАГЛАВНЫЕ → Как в предложении.
 - **Редактор словаря:** слова, исключения, правила, кандидаты, фразы и запрещённые подсказки, с импортом, экспортом и резервной копией.
 - **Пароли не трогаются:** ExoKey пропускает поля паролей, и защищённые, и те, что подписаны как пароль, PIN или код. Слова с цифрами не исправляются, так что `ghbdtn123` останется как есть. Для разового случая приостановите ExoKey через ⌃⌥P.
 - **Исключения:** отдельно для исправления раскладки и для автодополнения. Терминалы и редакторы кода выключены по умолчанию.
@@ -252,6 +279,8 @@ ExoKey исправляет текст, набранный не в той рас
 | История буфера обмена | ⌃⌥V |
 | Принять следующее слово подсказки | Tab |
 | Принять всю подсказку | ⇧Tab |
+| Другая подсказка | ⌥Tab |
+| Перевести выделенное | ⌥D |
 | Скрыть подсказку | Esc |
 | Отменить вставленную подсказку | ⌃⌥⌫ |
 | Включить / выключить автодополнение | ⌃⌥A |
@@ -274,7 +303,7 @@ ExoKey бесплатный и с открытым кодом. Если он э�
 
 ### Конфиденциальность
 
-- ExoKey не ведёт журнала набранного текста и никуда его не отправляет.
+- ExoKey не ведёт журнала набранного текста и никуда его не отправляет. Единственное исключение — текст, который вы переводите через Google, если сами его выбрали (по умолчанию переводит Apple на вашем Mac).
 - Текст окна для подсказок обрабатывается только в памяти.
 - Только на этом Mac, в `~/Library/Application Support/ExoKey/`, хранятся слова, фразы и правила, которые вы добавили или которым ExoKey научился, счётчики слов и пар слов и история буфера обмена (7 дней).
 - Сеть нужна для проверки обновлений, курсов валют и загрузки модели ИИ. Подробнее: [exokey.top/ru/privacy](https://exokey.top/ru/privacy/).

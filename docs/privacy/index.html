@@ -116,12 +116,12 @@ section { padding-block: 84px; }
 @media (max-width: 900px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .grid { grid-template-columns: minmax(0, 1fr); } }
 .cap { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 22px; display: grid; gap: 12px; align-content: start; box-shadow: 0 4px 0 #0a0b0d; min-width: 0; }
-.cap h3 { font: 600 19px/1.25 var(--font-body); }
+.gr { font: 600 22px/1.25 var(--font-body); margin: 40px 0 16px; }
+.section-head + .gr { margin-top: 0; }
+.cap h4 { font: 600 19px/1.25 var(--font-body); margin: 0; }
+.cap .eyebrow { margin: 0; }
+.clip { display: block; width: calc(100% + 44px); height: auto; aspect-ratio: 4 / 3; margin: -22px -22px 4px; border-radius: 15px 15px 0 0; background: #181b21; }
 .cap p { color: var(--muted); font-size: 15.5px; }
-.cap .ex { font: 500 14.5px/1.4 var(--font-mono); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; overflow-x: auto; white-space: nowrap; }
-.cap .ex .from { color: var(--muted); }
-.cap .ex .arr { color: var(--accent); padding-inline: 6px; }
-.cap .ex .gh { color: #697182; }
 .k { display: inline-block; font: 700 12px/1 var(--font-mono); padding: 5px 7px; border-radius: 6px; background: #262b34; border: 1px solid #353b46; box-shadow: 0 2px 0 #0a0b0d; color: var(--fg); }
 .chip { display: inline-block; font: 700 11px/1 var(--font-mono); padding: 4px 6px; border-radius: 5px; }
 .chip.en { background: var(--en); color: #fff; } .chip.uk { background: var(--uk); color: #111; } .chip.ru { background: var(--ru); color: #fff; }
@@ -281,7 +281,7 @@ footer a:hover { color: var(--fg); }
 <h1>Приватність: що ExoKey бачить, зберігає і надсилає</h1>
 <p class="lead">Текст, який ви набираєте, не залишає ваш Mac. Нижче все, що програма робить з даними. Описано за кодом версії 0.3.2.</p>
 <h2>Це не кейлогер?</h2>
-<p>Ні. Щоб виправити слово, набране не в тій розкладці, ExoKey мусить бачити натискання клавіш, тому macOS і просить дозвіл. Клавіші поточного слова тримаються в пам’яті, поки ви його пишете. Журналу набраного тексту немає, і в мережу він не йде.</p>
+<p>Ні. Щоб виправити слово, набране не в тій розкладці, ExoKey мусить бачити натискання клавіш, тому macOS і просить дозвіл. Клавіші поточного слова тримаються в пам’яті, поки ви його пишете. Журналу набраного тексту немає, і в мережу він не йде. Єдиний виняток — текст, який ви перекладаєте через Google, якщо самі обрали Google.</p>
 <h2>Що програма бачить</h2>
 <ul>
 <li>Натискання клавіш і текст біля курсора.</li>
@@ -297,11 +297,12 @@ footer a:hover { color: var(--fg); }
 <li><b>Історія буфера обміну:</b> до 50 останніх копій, 7 днів. Увімкнено за замовчуванням. Копії з менеджерів паролів і рядки, схожі на пароль, ключ чи номер картки, не записуються, але розпізнати кожен секрет програма не може.</li>
 <li><b>Ваші речення</b> — лише якщо ви самі ввімкнули навчання вашому стилю. За замовчуванням вимкнено.</li>
 <li><b>Курси валют і модель ШІ</b>, якщо ви ними користуєтеся.</li>
+<li><b>Готові тексти, скорочення й налаштування</b> — окремо, у файлі <code>~/Library/Preferences/app.exokey.ExoKey.plist</code>.</li>
 </ul>
 <p>Журнал <code>~/Library/Logs/ExoKey.log</code> не містить набраного тексту, якщо не ввімкнути прихований режим налагодження.</p>
 <h2>Коли ExoKey виходить у мережу</h2>
-<table><thead><tr><th>Навіщо</th><th>Куди</th><th>Коли</th></tr></thead><tbody><tr><td>Перевірка оновлень</td><td>api.github.com, завантаження з GitHub</td><td>Раз на день, вимикається в Налаштуваннях. Нова версія ставиться лише за вашим натисканням</td></tr><tr><td>Курси валют і криптовалют</td><td>open.er-api.com, bank.gov.ua, api.coingecko.com, api.coinbase.com</td><td>Коли ви ставите «=» після виразу з літерами чи знаком валюти, не частіше ніж раз на 4 години</td></tr><tr><td>Програма для ШІ та модель</td><td>github.com, huggingface.co</td><td>Лише коли ви самі завантажуєте модель</td></tr></tbody></table>
-<p>У цих запитах немає набраного тексту. Як і будь-який сайт, ці сервіси бачать вашу IP-адресу. Модель ШІ працює на вашому Mac і відповідає лише за адресою 127.0.0.1.</p>
+<table><thead><tr><th>Навіщо</th><th>Куди</th><th>Коли</th></tr></thead><tbody><tr><td>Перевірка оновлень</td><td>api.github.com, завантаження з GitHub</td><td>Раз на день, вимикається в Налаштуваннях. Нова версія ставиться лише за вашим натисканням</td></tr><tr><td>Курси валют і криптовалют</td><td>open.er-api.com, bank.gov.ua, api.coingecko.com, api.coinbase.com</td><td>Коли ви ставите «=» після виразу з літерами чи знаком валюти, не частіше ніж раз на 4 години</td></tr><tr><td>Програма для ШІ та модель</td><td>github.com, huggingface.co</td><td>Лише коли ви самі завантажуєте модель</td></tr><tr><td>Переклад виділеного через Google</td><td>translate.googleapis.com</td><td>Лише якщо ви самі обрали Google. Типово перекладає Apple на вашому Mac, мови завантажує macOS</td></tr></tbody></table>
+<p>Google отримує текст, який ви перекладаєте, і його переклад для зворотної перевірки. В інших запитах набраного тексту немає. Як і будь-який сайт, ці сервіси бачать вашу IP-адресу. Модель ШІ працює на вашому Mac і відповідає лише за адресою 127.0.0.1.</p>
 <h2>Як перевірити самостійно</h2>
 <ol>
 <li>Відкрийте Термінал і виконайте команду. Вона покаже мережеві з’єднання ExoKey саме зараз; порожня відповідь означає, що їх немає.<pre>lsof -nP -i -a -p $(pgrep -x ExoKey)</pre></li>
@@ -311,7 +312,7 @@ footer a:hover { color: var(--fg); }
 <li>Прочитайте <a href="https://github.com/jandiradmin/ExoKey">код на GitHub</a>.</li>
 </ol>
 <h2>Як видалити дані</h2>
-<p>У Налаштуваннях є кнопки «Очистити персоналізацію», «Скинути навчання» та «Очистити історію буфера». Щоб стерти все, закрийте ExoKey і видаліть теку <code>~/Library/Application Support/ExoKey</code>.</p>
+<p>У Налаштуваннях є кнопки «Очистити персоналізацію», «Скинути навчання» та «Очистити історію буфера». Щоб стерти все, закрийте ExoKey і видаліть теку <code>~/Library/Application Support/ExoKey</code> і файл налаштувань.</p>
 <h2>Цей сайт</h2>
 <p>Відвідування й натискання кнопок рахує Matomo на нашому сервері, без cookie. Він отримує адресу сторінки, мову, звідки ви прийшли, дані браузера та IP-адресу. Якщо браузер надсилає Do Not Track, відвідування не рахується. Шрифти завантажуються з Google Fonts, тож Google теж бачить вашу IP-адресу.</p>
 <p>Політика для iPhone: <a href="/ios/privacy/">ExoKey для iPhone та iPad</a>. Запитання: <a href="/feedback/?product=exokey">напишіть нам</a>.</p>

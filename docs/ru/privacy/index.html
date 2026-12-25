@@ -116,12 +116,12 @@ section { padding-block: 84px; }
 @media (max-width: 900px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .grid { grid-template-columns: minmax(0, 1fr); } }
 .cap { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 22px; display: grid; gap: 12px; align-content: start; box-shadow: 0 4px 0 #0a0b0d; min-width: 0; }
-.cap h3 { font: 600 19px/1.25 var(--font-body); }
+.gr { font: 600 22px/1.25 var(--font-body); margin: 40px 0 16px; }
+.section-head + .gr { margin-top: 0; }
+.cap h4 { font: 600 19px/1.25 var(--font-body); margin: 0; }
+.cap .eyebrow { margin: 0; }
+.clip { display: block; width: calc(100% + 44px); height: auto; aspect-ratio: 4 / 3; margin: -22px -22px 4px; border-radius: 15px 15px 0 0; background: #181b21; }
 .cap p { color: var(--muted); font-size: 15.5px; }
-.cap .ex { font: 500 14.5px/1.4 var(--font-mono); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; overflow-x: auto; white-space: nowrap; }
-.cap .ex .from { color: var(--muted); }
-.cap .ex .arr { color: var(--accent); padding-inline: 6px; }
-.cap .ex .gh { color: #697182; }
 .k { display: inline-block; font: 700 12px/1 var(--font-mono); padding: 5px 7px; border-radius: 6px; background: #262b34; border: 1px solid #353b46; box-shadow: 0 2px 0 #0a0b0d; color: var(--fg); }
 .chip { display: inline-block; font: 700 11px/1 var(--font-mono); padding: 4px 6px; border-radius: 5px; }
 .chip.en { background: var(--en); color: #fff; } .chip.uk { background: var(--uk); color: #111; } .chip.ru { background: var(--ru); color: #fff; }
@@ -297,11 +297,12 @@ footer a:hover { color: var(--fg); }
 <li><b>История буфера обмена:</b> до 50 последних копий, 7 дней. Включена по умолчанию. Копии из менеджеров паролей и строки, похожие на пароль, ключ или номер карты, не записываются, но распознать каждый секрет программа не может.</li>
 <li><b>Ваши предложения</b> — только если вы сами включили обучение вашему стилю. По умолчанию выключено.</li>
 <li><b>Курсы валют и модель ИИ</b>, если вы ими пользуетесь.</li>
+<li><b>Готовые тексты, сокращения и настройки</b> — отдельно, в файле <code>~/Library/Preferences/app.exokey.ExoKey.plist</code>.</li>
 </ul>
 <p>В журнале <code>~/Library/Logs/ExoKey.log</code> нет набранного текста, если не включить скрытый режим отладки.</p>
 <h2>Когда ExoKey выходит в сеть</h2>
-<table><thead><tr><th>Зачем</th><th>Куда</th><th>Когда</th></tr></thead><tbody><tr><td>Проверка обновлений</td><td>api.github.com, загрузка с GitHub</td><td>Раз в день, выключается в Настройках. Новая версия ставится только по вашему нажатию</td></tr><tr><td>Курсы валют и криптовалют</td><td>open.er-api.com, bank.gov.ua, api.coingecko.com, api.coinbase.com</td><td>Когда вы ставите «=» после выражения с буквами или знаком валюты, не чаще раза в 4 часа</td></tr><tr><td>Программа для ИИ и модель</td><td>github.com, huggingface.co</td><td>Только когда вы сами скачиваете модель</td></tr></tbody></table>
-<p>Набранного текста в этих запросах нет. Как и любой сайт, эти сервисы видят ваш IP-адрес. Модель ИИ работает на вашем Mac и отвечает только по адресу 127.0.0.1.</p>
+<table><thead><tr><th>Зачем</th><th>Куда</th><th>Когда</th></tr></thead><tbody><tr><td>Проверка обновлений</td><td>api.github.com, загрузка с GitHub</td><td>Раз в день, выключается в Настройках. Новая версия ставится только по вашему нажатию</td></tr><tr><td>Курсы валют и криптовалют</td><td>open.er-api.com, bank.gov.ua, api.coingecko.com, api.coinbase.com</td><td>Когда вы ставите «=» после выражения с буквами или знаком валюты, не чаще раза в 4 часа</td></tr><tr><td>Программа для ИИ и модель</td><td>github.com, huggingface.co</td><td>Только когда вы сами скачиваете модель</td></tr><tr><td>Перевод выделенного через Google</td><td>translate.googleapis.com</td><td>Только если вы сами выбрали Google. По умолчанию переводит Apple на вашем Mac, языки скачивает macOS</td></tr></tbody></table>
+<p>Google получает текст, который вы переводите, и его перевод для обратной проверки. В остальных запросах набранного текста нет. Как и любой сайт, эти сервисы видят ваш IP-адрес. Модель ИИ работает на вашем Mac и отвечает только по адресу 127.0.0.1.</p>
 <h2>Как проверить самому</h2>
 <ol>
 <li>Откройте Терминал и выполните команду. Она покажет сетевые соединения ExoKey прямо сейчас; пустой ответ значит, что их нет.<pre>lsof -nP -i -a -p $(pgrep -x ExoKey)</pre></li>
@@ -311,7 +312,7 @@ footer a:hover { color: var(--fg); }
 <li>Прочитайте <a href="https://github.com/jandiradmin/ExoKey">код на GitHub</a>.</li>
 </ol>
 <h2>Как удалить данные</h2>
-<p>В Настройках есть кнопки «Очистить персонализацию», «Сбросить обучение» и «Очистить историю буфера». Чтобы стереть всё, закройте ExoKey и удалите папку <code>~/Library/Application Support/ExoKey</code>.</p>
+<p>В Настройках есть кнопки «Очистить персонализацию», «Сбросить обучение» и «Очистить историю буфера». Чтобы стереть всё, закройте ExoKey и удалите папку <code>~/Library/Application Support/ExoKey</code> и файл настроек.</p>
 <h2>Этот сайт</h2>
 <p>Посещения и нажатия кнопок считает Matomo на нашем сервере, без cookie. Он получает адрес страницы, язык, откуда вы пришли, данные браузера и IP-адрес. Если браузер отправляет Do Not Track, посещение не считается. Шрифты загружаются с Google Fonts, поэтому Google тоже видит ваш IP-адрес.</p>
 <p>Политика для iPhone: <a href="/ios/privacy/">ExoKey для iPhone и iPad</a>. Вопросы: <a href="/feedback/?product=exokey">напишите нам</a>.</p>

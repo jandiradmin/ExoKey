@@ -116,12 +116,12 @@ section { padding-block: 84px; }
 @media (max-width: 900px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .grid { grid-template-columns: minmax(0, 1fr); } }
 .cap { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 22px; display: grid; gap: 12px; align-content: start; box-shadow: 0 4px 0 #0a0b0d; min-width: 0; }
-.cap h3 { font: 600 19px/1.25 var(--font-body); }
+.gr { font: 600 22px/1.25 var(--font-body); margin: 40px 0 16px; }
+.section-head + .gr { margin-top: 0; }
+.cap h4 { font: 600 19px/1.25 var(--font-body); margin: 0; }
+.cap .eyebrow { margin: 0; }
+.clip { display: block; width: calc(100% + 44px); height: auto; aspect-ratio: 4 / 3; margin: -22px -22px 4px; border-radius: 15px 15px 0 0; background: #181b21; }
 .cap p { color: var(--muted); font-size: 15.5px; }
-.cap .ex { font: 500 14.5px/1.4 var(--font-mono); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; overflow-x: auto; white-space: nowrap; }
-.cap .ex .from { color: var(--muted); }
-.cap .ex .arr { color: var(--accent); padding-inline: 6px; }
-.cap .ex .gh { color: #697182; }
 .k { display: inline-block; font: 700 12px/1 var(--font-mono); padding: 5px 7px; border-radius: 6px; background: #262b34; border: 1px solid #353b46; box-shadow: 0 2px 0 #0a0b0d; color: var(--fg); }
 .chip { display: inline-block; font: 700 11px/1 var(--font-mono); padding: 4px 6px; border-radius: 5px; }
 .chip.en { background: var(--en); color: #fff; } .chip.uk { background: var(--uk); color: #111; } .chip.ru { background: var(--ru); color: #fff; }

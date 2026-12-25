@@ -1,15 +1,7 @@
 <!doctype html>
 <html lang="uk">
 <head>
-<!-- Google tag (gtag.js) -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-LW9CL37B92"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-
-  gtag('config', 'G-LW9CL37B92');
-</script>
+<script src="/js/site.js" defer></script>
 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -135,6 +127,18 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .app.on { border-color: var(--accent); transform: translateY(-2px); }
 .app.on small { color: var(--accent); }
 
+/* windows: fields of a ready text, translation */
+.sel { background: #2f5fb3; border-radius: 3px; }
+.form { position: absolute; top: 112px; left: 48px; width: min(400px, calc(100% - 96px)); display: grid; gap: 7px; justify-items: stretch; background: #23272f; border: 1px solid #3a404c; border-radius: 12px;
+  box-shadow: 0 14px 34px rgb(0 0 0 / .5); padding: 14px; font: 400 15px/1.4 var(--font-body); }
+.form small { color: var(--muted); font-size: 13px; }
+.form .in { min-height: 34px; background: var(--bg); border: 1px solid #3a404c; border-radius: 7px; padding: 5px 9px; }
+.form .in i { display: inline-block; width: 2px; height: 1em; background: var(--accent); vertical-align: -.15em; margin-left: 1px; }
+.form .prev { color: var(--muted); font-size: 13px; }
+.form .out { background: color-mix(in srgb, #337af2 16%, transparent); border-radius: 7px; padding: 6px 9px; }
+.form .btn { justify-self: end; background: #337af2; color: #fff; border-radius: 7px; padding: 5px 12px; font-size: 13px; }
+.clip span { color: #c9d3e6; }
+
 /* captions */
 .caption { display: grid; align-content: start; gap: 6px; padding: 0 4px; min-height: 124px; }
 .caption .eyebrow { font: 600 12px/1 var(--font-body); letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
@@ -164,23 +168,6 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 }
 </style>
 
-<!-- Matomo -->
-<script>
-  var _paq = window._paq = window._paq || [];
-  /* tracker methods like "setCustomDimension" should be called before "trackPageView" */
-  _paq.push(['trackPageView']);
-  _paq.push(['enableLinkTracking']);
-  (function() {
-    var u="//dredgers.com.ua/stats/";
-    _paq.push(['setTrackerUrl', u+'matomo.php']);
-    _paq.push(['setSiteId', '2']);
-    var d=document, g=d.createElement('script'), s=d.getElementsByTagName('script')[0];
-    g.async=true; g.src=u+'matomo.js'; s.parentNode.insertBefore(g,s);
-  })();
-</script>
-<!-- End Matomo Code -->
-<!-- Impact (affiliate links) -->
-<script type="text/javascript">(function(i,m,p,a,c,t){c.ire_o=p;c[p]=c[p]||function(){(c[p].a=c[p].a||[]).push(arguments)};t=a.createElement(m);var z=a.getElementsByTagName(m)[0];t.async=1;t.src=i;z.parentNode.insertBefore(t,z)})('https://utt.impactcdn.com/P-A8289194-3668-4e00-9233-d53c865fdfb31.js','script','impactStat',document,window);impactStat('transformLinks');impactStat('trackImpression');</script>
 </head>
 <body>
 <div class="wrap">
@@ -190,6 +177,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       <div class="seg" role="group" aria-label="Language">
         <button id="lang-uk" aria-pressed="true">UA</button>
         <button id="lang-en" aria-pressed="false">EN</button>
+        <button id="lang-ru" aria-pressed="false">RU</button>
       </div>
       <button class="ctl" id="play" aria-label="Pause">❚❚</button>
     </div>
@@ -220,100 +208,12 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   <div class="nav" id="nav"></div>
 </div>
 
+<script src="texts.js"></script>
 <script>
-const T = {
-  uk: {
-    tagline: "перемикач розкладки з ШІ для macOS",
-    menu: "Файл  Редагування  Формат  Вікно",
-    scenes: [
-      { nav: "Розкладка", eyebrow: "Виправлення розкладки", title: "Набрали не тією мовою — ExoKey виправить сам",
-        text: "З третьої літери ExoKey перевіряє слово за словниками, переписує набране й перемикає розкладку. Кольоровий ярлик біля курсора показує мову." },
-      { nav: "Помилки", eyebrow: "Виправлення помилок", title: "Помилка в слові? Tab — і виправлено",
-        text: "Якщо слова немає в словнику, ExoKey шукає найближче: пропущена, зайва чи переставлена літера. Підказка під словом, Tab замінює, ⌃⌥Z повертає." },
-      { nav: "Розкладка + помилка", eyebrow: "Помилка в чужій розкладці", title: "Не та розкладка і ще й помилка? Теж виправить",
-        text: "ExoKey перемикає розкладку посеред слова, а помилку пропонує виправити після пробілу. Слово, якого немає в жодній розкладці, він шукає там, де воно має сенс; Tab ще й перемикає розкладку." },
-      { nav: "Навчання", eyebrow: "Навчання", title: "Скасували двічі — більше не чіпає",
-        text: "⌃⌥Z повертає набране. Після двох скасувань слово стає винятком. Нові слова, імена й скорочення ExoKey запам’ятовує сам." },
-      { nav: "Автодоповнення ШІ", eyebrow: "Автодоповнення ШІ", title: "Підказує, що ви хочете написати",
-        text: "Сірий текст одразу після курсора. Tab — наступне слово, ⇧Tab — уся підказка. Модель працює на вашому Mac, текст нікуди не надсилається." },
-      { nav: "Підрядник", eyebrow: "Підрядник", title: "Пишете українською — під рядком уже англійською",
-        text: "Зупиніться на секунду, і під текстом з'явиться переклад абзацу англійською. Tab або клік замінює текст. Англійську ExoKey виправляє. Працює на локальній моделі ШІ." },
-      { nav: "Два пробіли", eyebrow: "Два пробіли", title: "Два пробіли — і речення завершене",
-        text: "Після питання ставиться «?», після привітання чи подяки — «!», в інших випадках — крапка." },
-      { nav: "Імена", eyebrow: "Імена", title: "Марина, а не марина",
-        text: "ExoKey знає імена й назви і в підказках пише їх з великої літери. Як саме пишете ви, він теж запам’ятовує." },
-      { nav: "Фрази", eyebrow: "Фрази", title: "Ваші фрази — за кілька літер",
-        text: "Збережені фрази підставляються, щойно ви почали їх набирати. Прийняті підказки ExoKey теж запам’ятовує." },
-      { nav: "Буфер обміну", eyebrow: "Історія буфера обміну", title: "⌃⌥V — усе, що ви копіювали",
-        text: "Оберіть стрілками, Return або цифра вставляє. Зберігається лише на цьому Mac 7 днів, паролі не зберігаються." },
-      { nav: "Програми", eyebrow: "Розкладка для програм", title: "Кожній програмі — своя мова",
-        text: "Перейшли в Telegram — увімкнулась українська, в Термінал — англійська. Налаштовується одним кліком у меню." },
-      { nav: "Калькулятор", eyebrow: "Калькулятор", title: "Порахує прямо в тексті",
-        text: "Наберіть приклад і знак «=», ExoKey допише відповідь. Відсотки, одиниці, час, валюти за курсом НБУ і криптовалюти." },
-    ],
-    s1: [["ghbdsn", "привіт", "UK"], ["Ltyz", "День", "UK"]],
-    cx: { typed: "ghbdsnn", mid: "привітт", fix: "привіт", code: "UK", tail: "усім" },
-    tr: { text: "Я знайшов дуже цікаву штуку, подивись", line: "I found a really interesting thing, take a look" },
-    ds: [["як справи", "?"], ["дякую", "!"], ["до зустрічі", "."]],
-    cb: { a: "Моя адреса: ", items: ["вул. Хрещатик, 22, Київ", "https://exokey.top", "Зустріч о 15:00"], pick: 0, title: "Буфер обміну" },
-    s2: { typed: "nfr", fixed: "так", t1: "Скасовано: <b>1 з 2</b>", t2: "«nfr» більше не виправлятиметься" },
-    s3: { a: "Дякую за ", ag: "швидку відповідь.", b: " Надішлю ", bg: "документи до кінця дня." },
-    s4: { typed: "З пов", rest: "агою, команда ExoKey", saved: "Збережена фраза" },
-    s5: { apps: [["Telegram", "UK"], ["Термінал", "EN"], ["Нотатки", "UK"]], text: "Мова перемикається разом із програмою" },
-    s6: [["1250*12=", "15000"], ["200+10%=", "220"], ["5 miles in km =", " 8.05"], ["18:45-9:30=", "9:15"]],
-    sp: [["Технічні ", "хорактестики", "характеристики"], ["", "дякуюю", "дякую"]],
-    nm: { a: "Передай ", typed: "мар", rest: "ині", fixed: "Марині", then: " привіт", note: "Імена — з великої літери" },
-    notes: "Нотатки", pause: "Пауза", play: "Відтворити",
-  },
-  en: {
-    tagline: "AI keyboard layout switcher for macOS",
-    menu: "File  Edit  Format  Window",
-    scenes: [
-      { nav: "Layout fix", eyebrow: "Layout correction", title: "Typed in the wrong layout? ExoKey fixes it",
-        text: "From the 3rd letter ExoKey checks the word against dictionaries, rewrites it and switches the layout. A colored label at the cursor shows the language." },
-      { nav: "Typos", eyebrow: "Typo correction", title: "A typo? Press Tab and it's fixed",
-        text: "When a word isn't in the dictionary, ExoKey finds the closest one: a missing, extra or swapped letter. The fix appears under the word; Tab replaces it, ⌃⌥Z brings yours back." },
-      { nav: "Layout + typo", eyebrow: "Typo in the wrong layout", title: "Wrong layout and a missed space? Fixed too",
-        text: "When a word is no word in any layout, ExoKey looks for it where it makes sense and offers the fix. Tab replaces it and switches the layout." },
-      { nav: "Learning", eyebrow: "Learning", title: "Undo it twice and it stays as typed",
-        text: "⌃⌥Z brings back what you typed. After two undos the word becomes an exception. New words, names and abbreviations are learned automatically." },
-      { nav: "AI autocomplete", eyebrow: "AI autocomplete", title: "Suggests what you mean to write",
-        text: "Gray text right after the cursor. Tab takes the next word, ⇧Tab the whole suggestion. The model runs on your Mac; nothing leaves it." },
-      { nav: "Translation line", eyebrow: "Translation line", title: "Write in your language, get English under the line",
-        text: "Pause for a second and a line under the text shows your paragraph in English, or your English corrected. Tab or a click replaces the text. Runs on the local AI model." },
-      { nav: "Double space", eyebrow: "Double space", title: "Two spaces end the sentence",
-        text: "A question gets “?”, a greeting or thanks gets “!”, anything else a period." },
-      { nav: "Names", eyebrow: "Names", title: "Marina, not marina",
-        text: "ExoKey knows names and places and capitalizes them in suggestions. It also learns how you write them." },
-      { nav: "Phrases", eyebrow: "Phrases", title: "Your phrases in a few letters",
-        text: "Saved phrases appear as soon as you start typing them. Suggestions you accept are remembered too." },
-      { nav: "Clipboard", eyebrow: "Clipboard history", title: "⌃⌥V brings back what you copied",
-        text: "Pick with the arrows, Return or a digit pastes. Kept only on this Mac for 7 days; passwords are never saved." },
-      { nav: "Per-app", eyebrow: "Per-app layouts", title: "Each app gets its own language",
-        text: "Switch to Telegram and Ukrainian turns on; switch to Terminal and it's English. Set it with one click in the menu." },
-      { nav: "Calculator", eyebrow: "Calculator", title: "Math right in your text",
-        text: "Type an expression and “=”, and ExoKey adds the answer. Percentages, units, times, currencies and crypto." },
-    ],
-    s1: [["руддщ", "hello", "EN"], ["ghbdsn", "привіт", "UK"]],
-    cx: { typed: "vt;levbh", fix: "между мир", code: "RU", tail: "и" },
-    tr: { text: "i found very interested thing, look", line: "I found a very interesting thing, take a look", mean: "Я знайшов дуже цікаву річ, подивись" },
-    ds: [["how are you", "?"], ["thanks", "!"], ["see you", "."]],
-    cb: { a: "My address: ", items: ["22 Khreshchatyk St, Kyiv", "https://exokey.top", "Meeting at 3 pm"], pick: 0, title: "Clipboard" },
-    s2: { typed: "nfr", fixed: "так", t1: "Undone: <b>1 of 2</b>", t2: "“nfr” will no longer be corrected" },
-    s3: { a: "Thanks for the ", ag: "quick reply.", b: " I'll send ", bg: "the documents by end of day." },
-    s4: { typed: "Best re", rest: "gards, the ExoKey team", saved: "Saved phrase" },
-    s5: { apps: [["Telegram", "UK"], ["Terminal", "EN"], ["Notes", "EN"]], text: "The layout follows the app" },
-    s6: [["1250*12=", "15000"], ["200+10%=", "220"], ["5 miles in km =", " 8.05"], ["18:45-9:30=", "9:15"]],
-    sp: [["Please ", "recieve", "receive"], ["the ", "tommorow", "tomorrow"]],
-    nm: { a: "Say hi to ", typed: "mar", rest: "ina", fixed: "Marina", then: " for me", note: "Names get a capital letter" },
-    notes: "Notes", pause: "Pause", play: "Play",
-  },
-};
-
 const $ = id => document.getElementById(id);
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let lang = "uk";
-try { const s = localStorage.getItem("exokey-demo-lang"); if (s === "en" || s === "uk") lang = s; } catch (e) {}
+try { const s = localStorage.getItem("exokey-demo-lang"); if (T[s]) lang = s; } catch (e) {}
 let scene = 0, run = 0, playing = true;
 
 
@@ -375,7 +275,7 @@ const scenes = [
   async tok => { // layout fix
     const L = T[lang];
     for (const [typed, fixed, code] of L.s1) {
-      badge(typed.match(/[a-z]/i) ? "EN" : "RU");
+      badge(typed.match(/[a-z]/i) ? "EN" : lang === "ru" ? "RU" : "UK");
       await sleep(500, tok);
       await type(typed.slice(0, 3), tok, 150);
       await sleep(220, tok);
@@ -391,7 +291,7 @@ const scenes = [
   },
   async tok => { // typos
     const L = T[lang].sp;
-    badge(lang === "uk" ? "UK" : "EN"); await sleep(600, tok);
+    badge(lang.toUpperCase()); await sleep(600, tok);
     for (const [pre, typo, fix] of L) {
       await type(pre, tok, 90);
       await type(typo, tok, 110);
@@ -449,7 +349,7 @@ const scenes = [
   },
   async tok => { // AI autocomplete
     const L = T[lang].s3;
-    badge(lang === "uk" ? "UK" : "EN");
+    badge(lang.toUpperCase());
     await type(L.a, tok, 90);
     await sleep(350, tok);
     render(L.ag); await sleep(1100, tok);
@@ -467,7 +367,7 @@ const scenes = [
   },
   async tok => { // translation line
     const L = T[lang].tr;
-    badge(lang === "uk" ? "UK" : "EN");
+    badge(lang.toUpperCase());
     await type(L.text, tok, 70);
     await sleep(1000, tok);
     $("extra").innerHTML = `<div class="subline">${L.line}${L.mean ? `<small>${L.mean}</small>` : ""}</div>`;
@@ -481,7 +381,7 @@ const scenes = [
   },
   async tok => { // double space
     const L = T[lang].ds;
-    badge(lang === "uk" ? "UK" : "EN");
+    badge(lang.toUpperCase());
     for (const [w, mark] of L) {
       await type(w, tok, 100);
       await type(" ", tok, 120);
@@ -494,7 +394,7 @@ const scenes = [
   },
   async tok => { // names
     const L = T[lang].nm;
-    badge(lang === "uk" ? "UK" : "EN");
+    badge(lang.toUpperCase());
     await type(L.a, tok, 90);
     await type(L.typed, tok, 140);
     await sleep(300, tok);
@@ -511,7 +411,7 @@ const scenes = [
   },
   async tok => { // phrases
     const L = T[lang].s4;
-    badge(lang === "uk" ? "UK" : "EN");
+    badge(lang.toUpperCase());
     toast(`${L.saved}: <b>${L.typed}${L.rest}</b>`);
     await sleep(900, tok);
     await type(L.typed, tok, 130);
@@ -523,7 +423,7 @@ const scenes = [
   },
   async tok => { // clipboard history
     const L = T[lang].cb;
-    badge(lang === "uk" ? "UK" : "EN");
+    badge(lang.toUpperCase());
     await type(L.a, tok, 90);
     await sleep(500, tok);
     key("⌃ ⌥ V"); await sleep(250, tok);
@@ -561,19 +461,99 @@ const scenes = [
       await sleep(200, tok);
       push(res, "res"); render();
       await sleep(900, tok);
-      newline(); render();
+      if (expr !== L[L.length - 1][0]) { newline(); render(); }
     }
     await sleep(1600, tok);
+  },
+  async tok => { // ready texts
+    const L = T[lang].tpl;
+    badge(lang.toUpperCase());
+    await sleep(400, tok);
+    await type(L.key, tok, 170); await sleep(300, tok);
+    key("␣"); await sleep(350, tok);
+    const form = v => { $("extra").innerHTML = `<div class="form"><b>${L.key}</b><small>${L.field}</small><div class="in">${v}<i></i></div><div class="prev">${(L.a + v + L.b).replace(/\n/g, "<br>")}</div><span class="btn">${L.ins}</span></div>`; };
+    form(""); await sleep(800, tok);
+    for (let i = 1; i <= L.val.length; i++) { form(L.val.slice(0, i)); await sleep(130, tok); }
+    await sleep(900, tok);
+    key("Return"); await sleep(300, tok);
+    $("extra").innerHTML = "";
+    lines = (L.a + L.val + L.b).split("\n").map(t => [{ t, cls: "hl" }]); render();
+    await sleep(900, tok);
+    lines.forEach(l => l.forEach(s => s.cls = "")); render();
+    await sleep(2200, tok);
+  },
+  async tok => { // shortcuts
+    const L = T[lang].ab;
+    badge(lang.toUpperCase());
+    await type(L.a, tok, 80); await type(L.key, tok, 150); await type(" ", tok, 100);
+    await sleep(300, tok);
+    caretPlaque = { text: L.vars[0], back: L.key.length + 1 }; render(); await sleep(1300, tok);
+    key("Tab"); await sleep(250, tok);
+    caretPlaque = { text: L.vars[1], back: L.vars[0].length + 1 };
+    replaceLast(L.key.length + 1, L.vars[0], "hl"); push(" "); render(); await sleep(1300, tok);
+    caretPlaque = null; lines[0].forEach(s => s.cls = ""); render();
+    await type(L.tail.trim(), tok, 100);
+    await sleep(1700, tok);
+  },
+  async tok => { // another variant of the suggestion
+    const L = T[lang].vr;
+    badge(lang.toUpperCase());
+    await type(L.a, tok, 90); await sleep(350, tok);
+    render(L.g[0]); await sleep(1300, tok);
+    key("⌥ Tab"); await sleep(250, tok);
+    render(L.g[1]); await sleep(1300, tok);
+    key("⇧ Tab"); await sleep(250, tok);
+    push(L.g[1]); render(); await sleep(2000, tok);
+  },
+  async tok => { // translation of a selection
+    const L = T[lang].tl;
+    push(L.src); render(); await sleep(700, tok);
+    lines[0][0].cls = "sel"; render(); await sleep(700, tok);
+    key("⌥ D"); await sleep(350, tok);
+    const win = (a, b) => { $("extra").innerHTML = `<div class="form tl"><div class="in">${L.src}</div><div class="out">${a}</div><small>▾ ${L.backT}</small><div class="out">${b}</div><span class="btn">${L.btn} ⌘↩</span></div>`; };
+    win("…", "…"); await sleep(500, tok);
+    win(L.out, "…"); await sleep(500, tok);
+    win(L.out, L.back); await sleep(2300, tok);
+    key("⌘ ↩"); await sleep(300, tok);
+    $("extra").innerHTML = ""; lines = [[{ t: L.out, cls: "hl" }]]; render(); await sleep(900, tok);
+    lines[0][0].cls = ""; render(); await sleep(1500, tok);
+  },
+  async tok => { // convert the selection
+    const L = T[lang].cv;
+    push(L.typed); render(); await sleep(900, tok);
+    lines[0][0].cls = "sel"; render(); await sleep(800, tok);
+    key("⌃ ⌥ X"); await sleep(300, tok);
+    lines = [[{ t: L.fixed, cls: "hl" }]]; render(); badge(lang.toUpperCase()); await sleep(1100, tok);
+    lines[0][0].cls = ""; render(); await sleep(1900, tok);
+  },
+  async tok => { // letter case
+    const L = T[lang].cs;
+    push(L[0]); render(); await sleep(700, tok);
+    lines[0][0].cls = "sel"; render(); await sleep(700, tok);
+    for (const t of L.slice(1)) { key("⌃ ⌥ R"); await sleep(300, tok); lines = [[{ t, cls: "sel" }]]; render(); await sleep(1300, tok); }
+    lines[0][0].cls = ""; render(); await sleep(1200, tok);
+  },
+  async tok => { // contacts
+    const L = T[lang].ct;
+    badge(lang.toUpperCase());
+    await type(L.a, tok, 90); await type(L.q, tok, 160); await sleep(200, tok);
+    $("extra").innerHTML = `<div class="clip">${L.items.map((c, i) => `<div class="i${i ? "" : " on"}">${c[0]} &nbsp;<span>${c[1]}</span></div>`).join("")}</div>`;
+    await sleep(1500, tok);
+    key("Return"); await sleep(300, tok);
+    $("extra").innerHTML = "";
+    replaceLast(L.q.length, `${L.items[0][0]}, ${L.items[0][1]}`, "hl"); await sleep(900, tok);
+    lines[0].forEach(s => s.cls = ""); render(); await sleep(1700, tok);
   },
 ];
 
 function setLangUI() {
   const L = T[lang];
-  document.documentElement.lang = lang === "uk" ? "uk" : "en";
+  document.documentElement.lang = lang;
   $("tagline").textContent = L.tagline;
   $("menuitems").textContent = L.menu;
   $("lang-uk").setAttribute("aria-pressed", lang === "uk");
   $("lang-en").setAttribute("aria-pressed", lang === "en");
+  $("lang-ru").setAttribute("aria-pressed", lang === "ru");
   $("play").setAttribute("aria-label", playing ? L.pause : L.play);
   const nav = $("nav");
   nav.innerHTML = "";
@@ -615,8 +595,7 @@ async function go(i) {
   } catch (e) { if (!(e instanceof Stop)) console.error(e); }
 }
 
-$("lang-uk").onclick = () => { lang = "uk"; try { localStorage.setItem("exokey-demo-lang", lang); } catch (e) {} setLangUI(); go(scene); };
-$("lang-en").onclick = () => { lang = "en"; try { localStorage.setItem("exokey-demo-lang", lang); } catch (e) {} setLangUI(); go(scene); };
+for (const l of Object.keys(T)) $("lang-" + l).onclick = () => { lang = l; try { localStorage.setItem("exokey-demo-lang", l); } catch (e) {} setLangUI(); go(scene); };
 $("play").onclick = () => {
   playing = !playing;
   $("play").textContent = playing ? "❚❚" : "▶";
@@ -624,11 +603,14 @@ $("play").onclick = () => {
   if (playing) go(scene);
 };
 
+/* one scene for a recording: tools/record_clips.py */
+window.clip = async id => { playing = false; window.clipDone = false; await go(IDS.indexOf(id)); window.clipDone = true; };
+
 setLangUI();
 // resting first frame: first scene's finished state is visible immediately for thumbnails
 lines = [[{ t: T[lang].s1[0][1] + " " }], [{ t: T[lang].s1[1][1] + " " }]];
 setScene(0); render();
-setTimeout(() => go(0), 900);
+if (!location.hash.startsWith("#clip")) setTimeout(() => go(0), 900);
 </script>
 
 </body>

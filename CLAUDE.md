@@ -83,7 +83,8 @@ scripts/build_app.sh --install     # swift build (release, arm64) → build/ExoK
   `Settings`/`SettingsView`/`L10n` (UI strings RU/UK/EN — add every new string in all three).
 
 ## Tests / tools
-- `tools/record_all.sh` — records the README/site demo GIFs from `docs/demo/index.html` (Playwright, `tools/.venv`).
+- `tools/.venv/bin/python tools/record_clips.py [ids|hero|all] [langs]` — records the clips of all features (`docs/media/clips/`, cards on the landing page, English GIFs in README)
+  and the main demo from `docs/demo/index.html` (about a minute for everything). Scenes, texts and their order: `docs/demo/texts.js`; the landing page takes the card texts from there.
 - `tools/test/typing_sim.py` — typing simulation of autocomplete (`--no-model`, `--lora`, `--lang`, `--dict`…). Don't `pkill` the app's server in sims.
 - `tools/test/spellcheck/main.swift` — standalone SpellIndex check:
   `xcrun swiftc -O -o /tmp/sc tools/test/spellcheck/main.swift Sources/ExoKey/SpellIndex.swift Sources/ExoKey/WordDictionary.swift Sources/ExoKey/Log.swift && /tmp/sc data/dict`
@@ -103,7 +104,7 @@ scripts/build_app.sh --install     # swift build (release, arm64) → build/ExoK
 - `docs/guide/{,uk/,ru/}index.html` user guide.
 - `docs/exocalc/` ExoCalc page (UA/EN/RU in JS, live calculator on `docs/exocalc/js/*.js` = copies of ExoCalc `windows/src/{engine,data,datetime}.js`),
   media in `docs/media/exocalc/`. On an ExoCalc release: recopy the engine, update version and the Windows .exe link.
-- Server `root@2.31.6.223` (nginx, `/var/www/exokey`, cron `git pull` from main) — a push to main deploys the site in ~1 min.
+- Server `root@2.31.6.223` (nginx, `/var/www/exokey`, cron `git pull` from main) — a push to main deploys the site in up to 5 min.
   DNS on Hetzner. Also hosts exocommander.top.
 - Promote sister apps: ExoCalc (github.com/jandiradmin/ExoCalc), ExoCommander (https://exocommander.top).
 
