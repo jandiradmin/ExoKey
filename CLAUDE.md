@@ -10,7 +10,7 @@ github.com/jandiradmin/ExoKey. Site: https://exokey.top (served from `docs/`).
 - **Ask when in doubt** instead of guessing. Don't guess about results: check logs/tests.
 - **Never hardcode specific words** to fix a case — find the general rule.
 - **Do not release** (`scripts/release.sh`, GitHub releases, version bumps) without explicit approval.
-  Current release: v0.3.2 (2026-12-04); older releases deleted (tags kept). Release = `scripts/release.sh <ver>`: pushes
+  Current release: v1.0.0 (2026-12-24, the first notarized one); older releases deleted (tags kept). Release = `scripts/release.sh <ver>`: pushes
   origin (git.exokey.top) and `github`, GitHub release marked latest (GitHub = main download place), deletes older
   releases, backup release on git.exokey.top if `~/.config/exokey-gitea-token` exists. Before it: notes
   `docs/release-notes/<ver>.md` (EN/UK/RU), the site's version is updated by `release.sh` itself (`tools/site/release.json`). After it: Homebrew cask (both taps).
@@ -28,7 +28,10 @@ scripts/build_app.sh --install     # swift build (release, arm64) → build/ExoK
 ```
 - Built with Command Line Tools (no Xcode project). SwiftPM: `Package.swift`, sources in `Sources/ExoKey/`.
 - **Releases** (from 1.0.0): Developer ID (team RU5B5M38AJ) + Apple's notary, done by `release.sh`; keychain profile `exokey`, key file in `private/` (not in git).
-- Local builds are signed with the self-signed identity **"ExoKey Dev"** (keeps macOS permissions between builds), hardened runtime,
+- **On Yan's Mac build with `SIGN_IDENTITY="Developer ID Application" scripts/build_app.sh --install`** (since 1.0.0): another signature loses the permissions.
+- macOS 27.3 split the Accessibility page: ExoKey is under "System & App Protection Override". `Permissions.swift` reads the names from System Settings
+  and removes the old records (tccutil) after a change of signature.
+- Without it local builds are signed with the self-signed identity **"ExoKey Dev"** (keeps macOS permissions between builds), hardened runtime,
   `Resources/ExoKey.entitlements` (addressbook). Build number = git commit count; `VERSION_OVERRIDE=0.0.9` to test the updater.
 - Dictionaries `data/dict/*.exd` are not in git: `scripts/fetch_dicts.sh` / `tools/build_dicts.py`.
 - Only one instance runs (single-instance guard). Restart: `pkill -x ExoKey; open /Applications/ExoKey.app`.
@@ -65,7 +68,7 @@ scripts/build_app.sh --install     # swift build (release, arm64) → build/ExoK
   Cyrillic language (ChatML prompt via `AIModel.chat`, 2nd server slot). Tab (no ghost on screen) or a click replaces the paragraph;
   the paragraph is re-read before erasing. iTerm2 reports empty cells as NUL — replaced with spaces in `readContext`.
 - `Translate` — window for the selected text (icon after a mouse selection, ⌥D, menu): original, translation, translated back;
-  Apple Translation (macOS 15+) or Google (unofficial endpoint, off by default); ⌘↩ replaces the selection (`Selection.paste`).
+  Apple Translation (macOS 15+) or Google (unofficial endpoint, off by default; it answers 429 from time to time, then Apple translates and Google rests 5 min); ⌘↩ replaces the selection (`Selection.paste`).
   Scripted check: distributed notification `app.exokey.translate` (object = text).
 - `Snippets` + `SnippetForm` — ready texts: ";name" + space (same keys in any layout) → the text; fields `{name}`, `{name:default}` asked in a small window,
   `{date}`, `{date+7}`, `{time}`; texts with line breaks or over 200 characters are pasted. Short forms with Tab are `Abbreviations` (shared with iOS).
@@ -103,6 +106,8 @@ scripts/build_app.sh --install     # swift build (release, arm64) → build/ExoK
 - `/privacy/` and the trust block describe what the code does: recheck them on every release (0.3.2 has no Google translator, the next one does).
 - `exokey.top/download/`: copies of releases, outside git, `server/site/fetch-release.sh` (called by `release.sh`); nginx rules: `server/site/nginx.conf`.
 - `docs/guide/{,uk/,ru/}index.html` user guide.
+- **Bar with links to all Exo projects** (sticky): one source `tools/site/exo-bar.html`, `build.mjs` puts it on every page incl. exocalc, exotools, mediagrabber,
+  exomailtracker. Copies: `~/exogenerator/site/exo-bar.html`, `~/exocommander/site/exo-bar.html` — change all three.
 - `docs/exocalc/` ExoCalc page (UA/EN/RU in JS, live calculator on `docs/exocalc/js/*.js` = copies of ExoCalc `windows/src/{engine,data,datetime}.js`),
   media in `docs/media/exocalc/`. On an ExoCalc release: recopy the engine, update version and the Windows .exe link.
 - Server `root@2.31.6.223` (nginx, `/var/www/exokey`, cron `git pull` from main) — a push to main deploys the site in up to 5 min.
