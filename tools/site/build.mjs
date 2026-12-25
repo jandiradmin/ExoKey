@@ -7,9 +7,11 @@ import { TRUST, PRIVACY, NETCHECK } from "./trust.data.js";
 
 const REL = JSON.parse(readFileSync(new URL("release.json", import.meta.url), "utf8"));
 const ZIP = `https://github.com/jandiradmin/ExoKey/releases/download/v${REL.version}/ExoKey-${REL.version}.zip`;
-const fill = s => s.replaceAll("{v}", REL.version).replaceAll("{sha}", REL.sha256).replaceAll("{netcheck}", NETCHECK);
+const fill = s => s.replaceAll("{v}", REL.version).replaceAll("{sha}", REL.sha256).replaceAll("{netcheck}", NETCHECK).replaceAll("{zip}", ZIP);
 /** Generated pages except the landing: texts by language (path, crumb, title, desc, h1, lead, body), css, script */
-const PAGES = [{ texts: PRIVACY }];
+const PAGES = [
+  { texts: PRIVACY, og: "home" },
+];
 
 const root = new URL("../../docs/", import.meta.url), site = "https://exokey.top";
 const PATH = { uk: "/", en: "/en/", ru: "/ru/" }, LOCALE = { uk: "uk_UA", en: "en_US", ru: "ru_RU" }, LABEL = { uk: "UA", en: "EN", ru: "RU" };
@@ -37,8 +39,9 @@ for (const lang of langs) {
   const values = {
     lang, url, locale: LOCALE[lang], title: esc(L.title), desc: esc(DESC[lang]),
     alternates: alternates(l => PATH[l]), zip: ZIP, zip_site: `/download/ExoKey-${REL.version}.zip`, footlinks: footlinks(lang), privacy_url: PRIVACY[lang].path,
+    og: `${site}/media/og-home-${lang}.png`, og_alt: esc(L.h1),
     trust_title: esc(TRUST[lang].title), trust: TRUST[lang].rows.map(([a, b]) => `<dt>${fill(a)}</dt><dd>${fill(b)}</dd>`).join(""),
-    jsonld: JSON.stringify({ ...JSONLD, url, softwareVersion: REL.version, downloadUrl: ZIP, fileSize: `${REL.mb} MB`, description: DESC[lang], screenshot: `${site}/media/exokey-demo-${L.demo}.webp` }).replace(/</g, "\\u003c"),
+    jsonld: JSON.stringify({ ...JSONLD, url, image: `${site}/media/og-home-${lang}.png`, softwareVersion: REL.version, downloadUrl: ZIP, fileSize: `${REL.mb} MB`, description: DESC[lang], screenshot: `${site}/media/exokey-demo-${L.demo}.webp` }).replace(/</g, "\\u003c"),
     langs: langLinks(l => PATH[l], lang),
     hint: lang !== "uk" ? "" : Object.entries(HINT).map(([l, t]) => `<div class="lang-hint" lang="${l}" hidden><a href="${PATH[l]}">${t} →</a></div>\n`).join(""),
     wrong: esc(L.strip[0][0]), demo: L.demo, demo_h: DEMO_H[L.demo], demo_alt: esc(L.demo_alt), gk_alt: esc(L.gk_alt), gk_h: GK_H[lang], docs: L.docs,
