@@ -225,30 +225,7 @@ footer a:hover { color: var(--fg); }
 <script src="/js/site.js" defer></script>
 </head>
 <body>
-<!-- EXO-BAR: links to every Exo project. Shared by exokey.top pages; keep in sync. -->
-<style>
-  .exo-bar { background: #08090b; border-bottom: 1px solid #1f232a; font: 500 13px/1 "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif; position: relative; z-index: 11; }
-  .exo-bar .exo-bar-in { max-width: 1120px; margin: 0 auto; padding: 0 max(20px, env(safe-area-inset-right, 0px)) 0 max(20px, env(safe-area-inset-left, 0px)); display: flex; align-items: center; gap: 4px; height: 38px; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
-  .exo-bar .exo-bar-in::-webkit-scrollbar { display: none; }
-  .exo-bar .exo-bar-label { color: #6b7280; letter-spacing: .08em; text-transform: uppercase; font-size: 11px; margin-right: 8px; }
-  .exo-bar a { color: #98a0ae; text-decoration: none; padding: 6px 10px; border-radius: 8px; display: inline-flex; align-items: center; gap: 7px; }
-  .exo-bar a:hover { color: #eef0f3; background: #14171c; }
-  .exo-bar a[aria-current="page"] { color: #eef0f3; background: #191d23; }
-  .exo-bar i { width: 8px; height: 8px; border-radius: 3px; display: inline-block; }
-</style>
-<nav class="exo-bar" aria-label="Exo projects">
-  <div class="exo-bar-in">
-    <span class="exo-bar-label">Exo</span>
-    <a href="https://exokey.top/" data-exo="key" aria-current="page"><i style="background:#ffb547"></i>ExoKey</a>
-    <a href="/exocalc/" data-exo="calc"><i style="background:#57d18b"></i>ExoCalc</a>
-    <a href="https://exocommander.top" data-exo="commander"><i style="background:#337af2"></i>ExoCommander</a>
-    <a href="https://exokey.top/exotools/" data-exo="tools"><i style="background:#ffc93d"></i>ExoTools</a>
-    <a href="https://exokey.top/generator/" data-exo="generator"><i style="background:#FF5CA8"></i>ExoGenerator</a>
-    <a href="/mediagrabber/" data-exo="grabber"><i style="background:#9a9aff"></i>ExoMediaGrabber</a>
-    <a href="/exomailtracker/" data-exo="mail"><i style="background:#0b57d0"></i>ExoMailTracker</a>
-  </div>
-</nav>
-<!-- /EXO-BAR -->
+{{exobar}}
 
 {{hint}}<header class="nav" id="top">
   <div class="wrap">
