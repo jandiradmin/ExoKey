@@ -315,6 +315,37 @@ final class Predictor {
         return nil
     }
 
+    /// Diagnostics for the log, without the text: what kind of field gives no caret and what it answers instead.
+    private static func fieldKind(_ e: AXUIElement, at loc: Int = 0, length: Int = 0) -> String {
+        func attr(_ el: AXUIElement, _ name: String) -> CFTypeRef? {
+            var v: CFTypeRef?
+            return AXUIElementCopyAttributeValue(el, name as CFString, &v) == .success ? v : nil
+        }
+        var out = "role=\(attr(e, kAXRoleAttribute) as? String ?? "-")"
+        if let v = attr(e, kAXSizeAttribute), CFGetTypeID(v) == AXValueGetTypeID() {
+            var s = CGSize.zero
+            AXValueGetValue(v as! AXValue, .cgSize, &s)
+            out += " size=\(Int(s.width))x\(Int(s.height))"
+        }
+        out += length == 0 ? " empty" : loc == length ? " caret=end" : " caret=inside"
+        if loc > 0 {
+            var r = CFRange(location: loc - 1, length: 1), b: CFTypeRef?
+            if let rv = AXValueCreate(.cfRange, &r) {
+                let err = AXUIElementCopyParameterizedAttributeValue(e, kAXBoundsForRangeParameterizedAttribute as CFString, rv, &b)
+                var box = CGRect.zero
+                if err == .success, let v = b, CFGetTypeID(v) == AXValueGetTypeID() { AXValueGetValue(v as! AXValue, .cgRect, &box) }
+                out += err == .success ? " box=\(Int(box.width))x\(Int(box.height))" : " box-error=\(err.rawValue)"
+            }
+        }
+        var queue = [e], texts = 0, seen = 0
+        while let x = queue.popLast(), seen < 40 {
+            seen += 1
+            if (attr(x, kAXRoleAttribute) as? String) == (kAXStaticTextRole as String) { texts += 1; continue }
+            queue += attr(x, kAXChildrenAttribute) as? [AXUIElement] ?? []
+        }
+        return out + " texts=\(texts > 0 ? "yes" : "no")"
+    }
+
     /// What may follow the caret on the line and still count as "typing at the end": spaces, invisible marks,
     /// and closing characters — a quote or bracket the editor auto-closed, a placeholder line "____", final punctuation.
     private static let invisible = CharacterSet.whitespacesAndNewlines
@@ -393,7 +424,7 @@ final class Predictor {
            (sub as? String) == (kAXSecureTextFieldSubrole as String) { return nil }
         var val: CFTypeRef?
         guard AXUIElementCopyAttributeValue(e, kAXValueAttribute as CFString, &val) == .success,
-              let raw = val as? String else { return fail("no-value") }
+              let raw = val as? String else { return fail("no-value \(Self.fieldKind(e))") }
         // iTerm2 reports empty screen cells as NUL: they are spaces (same length, so the caret stays right);
         // left in, the model learned to answer with NULs instead of spaces and the terminal showed none
         let full = raw.replacingOccurrences(of: "\u{0}", with: " ")
@@ -497,7 +528,9 @@ final class Predictor {
             return Ctx(text: text, anchor: rect, kind: .char)
         }
         // 3) fallback: small panel under the text field (off: users found it confusing)
-        guard UserDefaults.standard.bool(forKey: "aiPanelFallback") else { return fail("no-caret") }
+        guard UserDefaults.standard.bool(forKey: "aiPanelFallback") else {
+            return fail("no-caret \(Self.fieldKind(e, at: loc, length: ns.length))")
+        }
         var pos: CFTypeRef?, size: CFTypeRef?
         if AXUIElementCopyAttributeValue(e, kAXPositionAttribute as CFString, &pos) == .success,
            AXUIElementCopyAttributeValue(e, kAXSizeAttribute as CFString, &size) == .success,
@@ -578,7 +611,8 @@ final class Predictor {
             streamTask = AIModel.shared.stream(prompt, maxTokens: min(48, 4 + maxWords * 3)) { [weak self] raw, done, cut in
                 guard let self = self, gen == self.generation else { return }
                 // while streaming the last word may be unfinished
-                var out = Self.extract(raw, afterSpace: afterSpace, midWord: !partial.isEmpty, maxWords: maxWords, cut: !done || cut)
+                var out = SuggestionText.extract(raw, afterSpace: afterSpace, midWord: !partial.isEmpty, maxWords: maxWords, cut: !done || cut)
+                out = SuggestionText.joined(out, to: text)
                 out = self.preferUserWord(out, partial: partial, lang: lang)
                 out = self.removeBanned(out, partial: partial, lang: lang)
                 out = self.knownWordsOnly(out, partial: partial, lang: lang, final: done, seen: seen)   // spelling control
@@ -687,7 +721,8 @@ final class Predictor {
         var at: Int?                    // where this variant went in the list, once it has a whole word
         streamTask = AIModel.shared.stream(prompt, start: start, maxTokens: min(48, 4 + maxWords * 3)) { [weak self] raw, done, cut in
             guard let self, !skipped, gen == self.generation, self.variants?.base == v.base, self.shownText + self.consumed == v.base else { return }
-            var out = Self.extract(raw, afterSpace: afterSpace, midWord: !partial.isEmpty, maxWords: maxWords, cut: !done || cut)
+            var out = SuggestionText.extract(raw, afterSpace: afterSpace, midWord: !partial.isEmpty, maxWords: maxWords, cut: !done || cut)
+            out = SuggestionText.joined(out, to: v.base)
             out = self.removeBanned(out, partial: partial, lang: lang)
             out = self.knownWordsOnly(out, partial: partial, lang: lang, final: done, seen: seen)
             out = self.consumed.isEmpty ? self.applyNames(out, partial: partial, lang: lang) : NameCase.shared.fixWords(out, lang)
@@ -954,19 +989,23 @@ final class Predictor {
         var out = ""
         var word = partial
         var pending = ""
+        var joined = false          // right after a dot without a space ("site.us"): part of an address, not a word to check
         for ch in s {
             if ch.isLetter || ch == "'" || ch == "’" || ch == "-" {
                 word.append(ch); pending.append(ch)
             } else {
                 if !word.isEmpty {
-                    guard isKnownWord(word, lang, seen: seen) else { return trimmedEnd(out) }
+                    guard joined || isKnownWord(word, lang, seen: seen) else { return trimmedEnd(out) }
                     out += pending
                 }
                 word = ""; pending = ""
                 out.append(ch)
+                joined = ch == "."
+
             }
         }
-        if !pending.isEmpty, final, isKnownWord(word, lang, seen: seen) { out += pending }
+        if !pending.isEmpty, final, joined || isKnownWord(word, lang, seen: seen) { out += pending }
+        else if !pending.isEmpty, joined, out.last == "." { out.removeLast() }     // "site." of "site.us"
         return trimmedEnd(out)
     }
 
@@ -1099,52 +1138,6 @@ final class Predictor {
         var out = String(s.prefix(cutOff))
         while let l = out.last, l == " " || l == "," { out.removeLast() }
         return out.contains(where: { $0.isLetter || $0.isNumber }) ? out : ""
-    }
-
-    /// Cleans the model output: limited number of words, up to the end of the sentence.
-    static func extract(_ raw: String, afterSpace: Bool, midWord: Bool, maxWords: Int, cut: Bool) -> String {
-        var s = raw
-        if afterSpace {
-            guard s.first == " " else { return "" }       // model glued text to the previous word
-            s.removeFirst()
-        }
-        if let nl = s.firstIndex(where: \.isNewline) { s = String(s[..<nl]) }
-        // escaped junk like "\n\n\n", markup, code
-        if let bad = s.firstIndex(where: { "\\{}<>[]|`#*_=~^".contains($0) }) { s = String(s[..<bad]) }
-        var out = ""
-        var words = 0
-        var inWord = midWord && (s.first?.isLetter ?? false)
-        var ended = false
-        var stoppedEarly = false
-        for ch in s {
-            let isW = ch.isLetter || ch.isNumber || ch == "'" || ch == "’" || ch == "-"
-            if isW {
-                if !inWord { inWord = true }
-            } else if inWord {
-                inWord = false
-                words += 1
-                if words >= maxWords && ch == " " { stoppedEarly = true; break }
-            }
-            out.append(ch)
-            if ".!?…".contains(ch) { ended = true; break }
-            if out.count >= 120 { stoppedEarly = true; break }
-        }
-        // the last word may be unfinished (token limit, or the model stopped being sure in the middle of it)
-        if !ended, !stoppedEarly, cut, inWord {
-            if let sp = out.lastIndex(of: " "), sp != out.startIndex {
-                out = String(out[..<sp])
-            } else {
-                // only a piece of a word ("рабо" + "т", or "раб" after a space): nothing rather than half a word
-                return ""
-            }
-        }
-        while let l = out.last, l == " " || l == "," || l == ";" || l == ":" || l == "—" || l == "(" || l == "\"" { out.removeLast() }
-        // must be mostly letters, and no long runs of the same character
-        let letters = out.filter { $0.isLetter }.count
-        guard letters >= 1, Double(letters) / Double(max(1, out.filter { $0 != " " }.count)) > 0.6 else { return "" }
-        var run = 1, prev: Character? = nil
-        for ch in out { run = ch == prev ? run + 1 : 1; prev = ch; if run >= 4 { return "" } }
-        return out
     }
 
     // MARK: Drawing

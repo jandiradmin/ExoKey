@@ -140,6 +140,10 @@ final class Settings: ObservableObject {
     @Published var appLayoutLocks: [String] { didSet { d.set(appLayoutLocks, forKey: "appLayoutLocks") } }
     /// Returning to an app brings back the layout it was left with (apps with an assigned layout use that one)
     @Published var rememberAppLayout: Bool { didSet { d.set(rememberAppLayout, forKey: "rememberAppLayout") } }
+    var hotkeys: [Hotkey] {
+        [hkSpell, hkSubtitle, hkTranslate, hkAcceptWord, hkAcceptAll, hkNextVariant, hkHide, hkUndoInsert, hkToggleAI,
+         hkUndo, hkConvert, hkPause, hkCase, hkApp, hkClipboard]
+    }
     @Published var hkUndo: Hotkey { didSet { save(hkUndo, "hkUndo") } }
     @Published var hkConvert: Hotkey { didSet { save(hkConvert, "hkConvert") } }
     @Published var hkPause: Hotkey { didSet { save(hkPause, "hkPause") } }

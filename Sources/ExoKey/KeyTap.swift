@@ -47,6 +47,7 @@ private func keyTapCallback(proxy: CGEventTapProxy, type: CGEventType, event: CG
     case .keyDown:
         if Injector.isOwn(event) { return Unmanaged.passUnretained(event) }
         Injector.noteReal(event)
+        if Screenshot.key(event) { return Unmanaged.passUnretained(event) }
         if Engine.shared.keyDown(event) == .swallow {
             if !Injector.lastWasAccept { DispatchQueue.main.async { Predictor.shared.keyTyped(code: -1, typed: nil) } }
             Injector.lastWasAccept = false
@@ -76,6 +77,7 @@ private func keyTapCallback(proxy: CGEventTapProxy, type: CGEventType, event: CG
         }
         return Unmanaged.passUnretained(event)
     case .leftMouseDown, .rightMouseDown, .otherMouseDown:
+        if Screenshot.click() { return Unmanaged.passUnretained(event) }
         if ContactPicker.shared.contains(event.location) || ClipboardPicker.shared.contains(event.location)
             || Subtitle.shared.contains(event.location) { return Unmanaged.passUnretained(event) }
         DispatchQueue.main.async { Subtitle.shared.hide() }

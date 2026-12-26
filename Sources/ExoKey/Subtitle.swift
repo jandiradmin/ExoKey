@@ -191,7 +191,9 @@ final class Subtitle {
             s.append(NSAttributedString(string: e, attributes: [.font: font, .foregroundColor: NSColor.white.withAlphaComponent(0.75)]))
         }
         label.attributedStringValue = s
-        let maxW: CGFloat = 640
+        // not wider than the field (it covered what stands beside it); a very narrow field: at least 260 pt
+        let field = CaretLocator.field(at: anchor)
+        let maxW = min(640, max(260, (field?.width ?? 660) - 20))
         label.preferredMaxLayoutWidth = maxW
         let size = label.sizeThatFits(NSSize(width: maxW, height: 1000))
         let w = min(maxW, ceil(size.width)) + 20, h = ceil(size.height) + 12
@@ -201,6 +203,7 @@ final class Subtitle {
         var x = anchor.minX - 60
         var y = primaryH - anchor.maxY - h - 6                  // under the line
         if y < screen.minY { y = primaryH - anchor.minY + 6 }    // no room below: above the line
+        if let f = field { x = max(f.minX, min(x, f.maxX - w)) }
         x = max(screen.minX + 4, min(x, screen.maxX - w - 4))
         panel.setFrame(NSRect(x: x, y: y, width: w, height: h), display: false)
         bg.frame = NSRect(x: 0, y: 0, width: w, height: h)

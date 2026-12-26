@@ -64,6 +64,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
         ) { [weak self] n in
             self?.updateExcluded()
+            if Screenshot.active { return }          // the screenshot app: the suggestion must get into the picture
             Engine.shared.reset()
             Engine.shared.holdUntilSpace = false
             let app = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication

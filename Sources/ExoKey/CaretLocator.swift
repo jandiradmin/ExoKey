@@ -133,6 +133,81 @@ enum CaretLocator {
     /// Right edge of the place where text can stand on the caret's line: the field, or the window when the field's
     /// own frame can't be right (some editors focus a tiny hidden field away from the text).
     static func rightEdge(at caret: CGRect) -> CGFloat? {
+        guard let edge = textEdge(at: caret) else { return nil }
+        return min(edge, buttonEdge(at: caret, right: edge) ?? edge)
+    }
+
+    /// The focused field when its frame holds the caret.
+    static func field(at caret: CGRect) -> CGRect? {
+        guard let e = AXFocus.element(timeout: 0.1), let f = frame(e), f.width >= 60,
+              f.insetBy(dx: -4, dy: -4).contains(CGPoint(x: caret.midX, y: caret.midY)) else { return nil }
+        return f
+    }
+
+    private static var lastButtons: (line: CGRect, right: CGFloat, edge: CGFloat?, at: Date)?
+    /// The leftmost button found last. Chromium answers "what is at this point" from its last answer and is wrong
+    /// every other time; the button itself, asked for its frame, is not.
+    private static var lastButton: (pid: pid_t, element: AXUIElement)?
+
+    /// Left edge of the buttons that lie over the end of the field on the caret's line (microphone, send): the frame
+    /// of the field goes on under them. Asked from the app itself: what is at these points, from the right edge leftwards.
+    private static func buttonEdge(at caret: CGRect, right: CGFloat) -> CGFloat? {
+        // a suggestion is laid out again with every piece from the model: one answer per line for a second
+        if let l = lastButtons, l.right == right, abs(l.line.midY - caret.midY) < 2, caret.midX >= l.line.midX,
+           caret.midX - l.line.midX < 40, Date().timeIntervalSince(l.at) < 1 { return l.edge.flatMap { $0 > caret.maxX ? $0 : nil } }
+        guard let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier, let field = AXFocus.element(timeout: 0.1),
+              frame(field) != nil else { return nil }
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 0.05)
+        let deadline = Date().addingTimeInterval(0.06)
+        var edge: CGFloat?, button: AXUIElement?, x = right - 6, clear: CGFloat = 0, asked = 0, failed = false
+        // a gap between two buttons is not the end of them: 48 pt without any
+        while x > caret.maxX + 2, clear < 48, asked < 16, Date() < deadline {
+            asked += 1
+            var hit: AXUIElement?
+            let answer = AXUIElementCopyElementAtPosition(app, Float(x), Float(caret.midY), &hit)
+            if answer != .success { failed = true }
+            if answer == .success, let h = hit,
+               let f = frame(h), f.minX > caret.maxX, f.minX <= x, f.minY <= caret.midY, f.maxY >= caret.midY, !inside(h, field) {
+                if f.minX < edge ?? .infinity { edge = f.minX; button = h }
+                x = f.minX - 6
+                clear = 0
+            } else {
+                x -= 12
+                clear += 12
+            }
+        }
+        if Date() >= deadline { failed = true }
+        // the button known from before is still on this line
+        if let b = lastButton, b.pid == pid {
+            AXUIElementSetMessagingTimeout(b.element, 0.05)
+            if let f = frame(b.element), f.minX > caret.maxX, f.minX < right, f.minY <= caret.midY, f.maxY >= caret.midY,
+               f.minX < edge ?? .infinity { edge = f.minX; button = b.element }
+        }
+        if let b = button { lastButton = (pid, b) }
+        // the app was busy: the buttons are where they were a moment ago on this line
+        if failed, let l = lastButtons, l.right == right, abs(l.line.midY - caret.midY) < 2, let was = l.edge, was > caret.maxX,
+           Date().timeIntervalSince(l.at) < 60 { return min(was, edge ?? was) }
+        lastButtons = (caret, right, edge, Date())
+        return edge
+    }
+
+    /// `e` is `parent` or lies in it as a piece of its text (a button drawn in the field counts as outside).
+    private static func inside(_ e: AXUIElement, _ parent: AXUIElement) -> Bool {
+        var cur = e
+        for _ in 0..<8 {
+            if CFEqual(cur, parent) { return true }
+            var role: CFTypeRef?, up: CFTypeRef?
+            AXUIElementCopyAttributeValue(cur, kAXRoleAttribute as CFString, &role)
+            if (role as? String) == (kAXButtonRole as String) { return false }
+            guard AXUIElementCopyAttributeValue(cur, kAXParentAttribute as CFString, &up) == .success, let u = up,
+                  CFGetTypeID(u) == AXUIElementGetTypeID() else { return false }
+            cur = u as! AXUIElement
+        }
+        return false
+    }
+
+    private static func textEdge(at caret: CGRect) -> CGFloat? {
         guard let e = AXFocus.element(timeout: 0.1) else { return nil }
         var edge: CGFloat?
         var w: CFTypeRef?
