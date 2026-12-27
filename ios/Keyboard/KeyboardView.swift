@@ -264,6 +264,8 @@ final class KeyboardView: UIView {
         for t in tracks.values { t.stop() }
         tracks = [:]
         card?.removeFromSuperview(); card = nil
+        if let p = panel { p.cancel(); p.removeFromSuperview(); panel = nil }     // closed without "Save"
+        Stats.save()
         emoji?.removeFromSuperview(); emoji = nil
         caps.flatMap { $0 }.forEach { $0.removeFromSuperview() }
         caps = []
@@ -715,7 +717,10 @@ final class KeyboardView: UIView {
         if searchKey(s.lowercased()) { return }
         lastKeyAt = CACurrentMediaTime()
         revisit = nil
+        Stats.press(s)
+        if !localWord.isEmpty, !(s.first?.isLetter ?? false), s != "'", s != "-" { Stats.note { $0.words += 1 } }
         let fixed = fixAtMark(s)
+        if fixed != nil, lastCorrection == nil { Stats.note { $0.fixed += 1 } }
         proxy?.insertText(s)
         if s == "=" { calculate() }
         lastWasSpace = false
@@ -755,6 +760,8 @@ final class KeyboardView: UIView {
         // a new line, not "Send": a message must not change at the moment it goes out
         let fixed = (proxy?.returnKeyType ?? .default) == .default ? fixLast(before, end: "\n") : nil
         if before.last?.isLetter == true { learnLastWord(fixed.map { String(before.dropLast($0.typed.count)) + $0.fixed } ?? before) }
+        Stats.press(nil)
+        Stats.note { if !Self.word(before).isEmpty { $0.words += 1 }; if fixed != nil { $0.fixed += 1 } }
         proxy?.insertText("\n")
         localWord = ""
         lastCorrection = fixed
@@ -800,6 +807,7 @@ final class KeyboardView: UIView {
     private func space() {
         if searchKey(" ") { return }
         lastKeyAt = CACurrentMediaTime()
+        Stats.press(nil)
         // a word from the bar came with its space: the next space turns it into ". " / "? " — told by the flag,
         // not by the app's text (it can lag behind right after the insert)
         // (the field emptied after sending: no dot)
@@ -822,6 +830,7 @@ final class KeyboardView: UIView {
         // "првиет. ": the full stop itself fixes nothing (it may go on as "cnn.com"), the space after it does
         if before.last == ".", let c = fixLast(String(before.dropLast()), end: ". ", minLetters: 5, tail: ".") {
             before = String(before.dropLast(c.typed.count + 1)) + c.fixed + "."
+            Stats.note { $0.fixed += 1 }
             learnLastWord(before)
             proxy?.insertText(" ")
             lastCorrection = c
@@ -832,6 +841,7 @@ final class KeyboardView: UIView {
             return
         }
         let typed = Self.word(before)
+        if !typed.isEmpty { Stats.note { $0.words += 1 } }
         if !typed.isEmpty { KLog.write("typed «\(typed)» shown \(lastShown)") }
         // the "↩" button for an earlier word lives for 3 more words (a newer typo replaces it at once)
         if chip != nil, !typed.isEmpty {
@@ -859,6 +869,7 @@ final class KeyboardView: UIView {
             before = String(before.dropLast(typed.count)) + shown
             lastCorrection = (typed, shown, " ", "")
             lastWasSpace = false
+            Stats.note { $0.fixed += 1 }
             KLog.write("autocorrect «\(typed)» → «\(shown)»")
         } else if !tech, !keepAsTyped.contains(typed.lowercased()), let r = ready, !r.fixes.isEmpty {
             // not sure which fix: keep offering them for the word just finished
@@ -980,6 +991,7 @@ final class KeyboardView: UIView {
         proxy?.insertText(fixed + newEnd)
         lastCorrection = mark.map { (typed, fixed, $0, $0.trimmingCharacters(in: .whitespaces)) } ?? (typed, fixed + newEnd.dropLast(), " ", "")
         lastWasSpace = end == " " || mark?.hasSuffix(" ") == true
+        Stats.note { $0.fixed += 1 }
         KLog.write("autocorrect (late) «\(typed)» → «\(fixed)»")
         scheduleRefresh()
         return true
@@ -1025,6 +1037,7 @@ final class KeyboardView: UIView {
         for _ in c.word { proxy?.deleteBackward() }
         proxy?.insertText(c.fix)
         proxy?.adjustTextPosition(byCharacterOffset: after)
+        Stats.note { $0.fixed += 1 }
         KLog.write("previous word fixed «\(c.word)» → «\(c.fix)» (\(after) chars back)")
         scheduleRefresh()
     }
@@ -1054,6 +1067,7 @@ final class KeyboardView: UIView {
         keepAsTyped.insert(c.typed.lowercased())
         localWord = c.back.isEmpty ? c.typed : ""
         lastWasSpace = false
+        Stats.note { $0.undone += 1 }
         KLog.write("autocorrect undone «\(c.fixed)» → «\(c.typed)»")
         scheduleRefresh()
         return true
@@ -1062,7 +1076,9 @@ final class KeyboardView: UIView {
     private func deleteBackward() {
         if searchKey(nil) { return }
         lastKeyAt = CACurrentMediaTime()
+        Stats.press(nil)
         if undoCorrection() { return }
+        Stats.note { $0.erased += 1 }
         prevFix = nil
         proxy?.deleteBackward()
         if !localWord.isEmpty { localWord.removeLast() }
@@ -1148,10 +1164,11 @@ final class KeyboardView: UIView {
     }
 
     private var panel: SettingsPanel?
+    var settingsOpen: Bool { panel != nil }
 
     private func openSettings() {
         guard panel == nil else { return }
-        let p = SettingsPanel(fullAccess: controller?.hasFullAccess == true)
+        let p = SettingsPanel(fullAccess: controller?.hasFullAccess == true, lang: lang)
         p.onClose = { [weak self] in
             guard let self else { return }
             self.panel?.removeFromSuperview(); self.panel = nil; self.updateSuggestions()
@@ -1168,7 +1185,7 @@ final class KeyboardView: UIView {
         }
         p.onButtonTest = { [weak self] in
             guard let self else { return }
-            self.panel?.removeFromSuperview(); self.panel = nil
+            self.panel?.removeFromSuperview(); self.panel = nil; self.controller?.view.setNeedsLayout()
             let t = ButtonTestView(proxy: self.proxy)
             t.frame = self.bounds
             t.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -1176,7 +1193,7 @@ final class KeyboardView: UIView {
         }
         p.onTapTest = { [weak self] in
             guard let self else { return }
-            self.panel?.removeFromSuperview(); self.panel = nil
+            self.panel?.removeFromSuperview(); self.panel = nil; self.controller?.view.setNeedsLayout()
             let t = TapTestView(proxy: self.proxy)
             t.frame = self.bounds
             t.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -1186,6 +1203,7 @@ final class KeyboardView: UIView {
         p.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         addSubview(p)
         panel = p
+        controller?.view.setNeedsLayout()      // the settings are almost as high as the screen
     }
 
     // MARK: emoji
@@ -1685,6 +1703,8 @@ final class KeyboardView: UIView {
 
     private func pick(_ s: String) {
         lastKeyAt = CACurrentMediaTime()
+        Stats.press(nil)
+        Stats.note { $0.picked += 1; if revisit == nil, s.first?.isLetter == true { $0.words += 1 } }
         if let r = revisit {
             // the whole word around the cursor is replaced
             revisit = nil
@@ -1985,137 +2005,6 @@ final class SuggestionBar: UIView {
             if b.titleLabel?.font != f { b.titleLabel?.font = f }
         }
         for (i, d) in dividers.enumerated() { d.isHidden = i < 2 ? total < 2 : total < 5 }
-    }
-}
-
-/// Settings inside the keyboard: how to speak about me, vibration, debug log.
-final class SettingsPanel: UIView {
-    var onClose: (() -> Void)?
-    var onTapTest: (() -> Void)?
-    var onButtonTest: (() -> Void)?
-
-    init(fullAccess: Bool) {
-        super.init(frame: .zero)
-        backgroundColor = .systemGroupedBackground
-        let d = KLog.defaults
-
-        let learned: [Gender: String] = [.masculine: "пошёл", .feminine: "пошла", .none: tr("пока не ясно", "поки не ясно", "not clear yet")]
-        let gTitle = label(tr("Подсказки о себе", "Підказки про себе", "Forms about myself (RU)"))
-        let seg = UISegmentedControl(items: [tr("авто", "авто", "auto"), "пошёл", "пошла", tr("не учитывать", "не враховувати", "off")])
-        let order = ["auto", "masculine", "feminine", "none"]
-        func title() {
-            gTitle.text = order[seg.selectedSegmentIndex] == "auto"
-                ? tr("Подсказки о себе (по тому, как вы пишете: ", "Підказки про себе (за тим, як ви пишете: ", "Forms about myself (from your typing: ") + (learned[KeyboardView.gender] ?? "") + ")" : tr("Подсказки о себе", "Підказки про себе", "Forms about myself (RU)")
-        }
-        seg.selectedSegmentIndex = order.firstIndex(of: KeyboardView.genderMode) ?? 0
-        seg.addAction(UIAction { _ in d.set(order[seg.selectedSegmentIndex], forKey: "genderMode"); title() }, for: .valueChanged)
-        title()
-        gTitle.numberOfLines = 2
-
-        let vib = row(tr("Вибрация при нажатии", "Вібрація при натисканні", "Vibration on key press"), on: d.object(forKey: "haptics") as? Bool ?? true) { d.set($0, forKey: "haptics") }
-        let note = label(fullAccess ? "" : tr("Для вибрации: Настройки → Основные → Клавиатура → Клавиатуры → ExoKey → Полный доступ", "Для вібрації: Параметри → Загальні → Клавіатура → Клавіатури → ExoKey → Повний доступ", "For vibration: Settings → General → Keyboard → Keyboards → ExoKey → Full Access"))
-        note.font = .systemFont(ofSize: 12)
-        note.textColor = .secondaryLabel
-        note.numberOfLines = 2
-        let log = row("Журнал для отладки", on: KLog.enabled) { d.set($0, forKey: "log") }
-        let auto = row(tr("Автозамена опечаток (⌫ возвращает слово)", "Автозаміна помилок (⌫ повертає слово)", "Fix typos (⌫ brings the word back)"), on: d.object(forKey: "autocorrect") as? Bool ?? true) { d.set($0, forKey: "autocorrect") }
-        let simple = row("Простой режим (тест)", on: d.bool(forKey: "simple")) { d.set($0, forKey: "simple") }
-        let people = row(tr("Имена и e-mail из контактов", "Імена та e-mail з контактів", "Names and e-mail from contacts"), on: d.object(forKey: "contacts") as? Bool ?? true) { d.set($0, forKey: "contacts") }
-        let calc = row(tr("Калькулятор (2+2=)", "Калькулятор (2+2=)", "Calculator (2+2=)"), on: d.object(forKey: "calculator") as? Bool ?? true) { d.set($0, forKey: "calculator") }
-        let prev = row(tr("Анимации (буква над пальцем, подсветка)", "Анімації (літера над пальцем, підсвітка)", "Animations (letter above the finger)"), on: KeyboardView.animations) { d.set($0, forKey: "animations") }
-        let dots = row("Показывать касания", on: d.object(forKey: "showTouches") as? Bool ?? false) { d.set($0, forKey: "showTouches") }
-        let strength = UISegmentedControl(items: [tr("слабая", "слабка", "light"), tr("средняя", "середня", "medium"), tr("сильная", "сильна", "strong")])
-        strength.selectedSegmentIndex = d.object(forKey: "hapticStrength2") as? Int ?? 0
-        strength.addAction(UIAction { _ in d.set(strength.selectedSegmentIndex, forKey: "hapticStrength2") }, for: .valueChanged)
-        let shortTap = row(tr("Короткая вибрация (чётче)", "Коротка вібрація (чіткіше)", "Short vibration (crisper)"), on: d.object(forKey: "hapticShort") as? Bool ?? true) { d.set($0, forKey: "hapticShort") }
-        let btnTest = UIButton(type: .system)
-        btnTest.setTitle("Тест: системные кнопки вместо наших клавиш", for: .normal)
-        btnTest.contentHorizontalAlignment = .leading
-        btnTest.addAction(UIAction { [weak self] _ in self?.onButtonTest?() }, for: .touchUpInside)
-        let test = UIButton(type: .system)
-        test.setTitle("Тест касаний (пустое поле со счётчиком)", for: .normal)
-        test.contentHorizontalAlignment = .leading
-        test.addAction(UIAction { [weak self] _ in self?.onTapTest?() }, for: .touchUpInside)
-
-        // languages: the space swipe goes through the ones switched on (at least one stays)
-        let lTitle = label(tr("Языки клавиатуры", "Мови клавіатури", "Keyboard languages"))
-        var langRows: [UIView] = []
-        for l in [KeyboardLang.ru, .uk, .en] {
-            langRows.append(row(l.title, on: KeyboardLang.enabled.contains(l)) { on in
-                var s = Set(KeyboardLang.enabled.map(\.rawValue))
-                if on { s.insert(l.rawValue) } else { s.remove(l.rawValue) }
-                if s.isEmpty { s.insert(l.rawValue) }
-                d.set(Array(s), forKey: "langs")
-            })
-        }
-        let emojiKey = row(tr("Кнопка эмодзи", "Кнопка емодзі", "Emoji key"), on: Layouts.emojiKey) { d.set($0, forKey: "emojiKey") }
-        let translate = row(tr("Перевод RU ↔ EN над подсказками", "Переклад UK/RU ↔ EN над підказками", "Translation above the suggestions"), on: KLog.defaults.bool(forKey: "translate")) { d.set($0, forKey: "translate") }
-        let tNote = label(tr("Пишете по-русски — строка показывает английский, и наоборот. Нажатие на строку заменяет абзац переводом. Языки скачиваются в приложении ExoKey.", "Пишете українською — рядок показує англійську, і навпаки. Натискання на рядок замінює абзац перекладом. Мови завантажуються в застосунку ExoKey.", "Write in Ukrainian or Russian and the line shows English, and the other way round. Tap the line to replace the paragraph. Download the languages in the ExoKey app."))
-        tNote.font = .systemFont(ofSize: 12)
-        tNote.textColor = .secondaryLabel
-        tNote.numberOfLines = 0
-
-        var done = UIButton.Configuration.filled()
-        done.title = tr("Сохранить настройки", "Зберегти налаштування", "Save settings")
-        done.cornerStyle = .large
-        done.buttonSize = .large
-        let save = UIButton(configuration: done, primaryAction: UIAction { [weak self] _ in self?.onClose?() })
-
-        // tests and the debug log: hidden behind one line
-        let debugItems: [UIView] = [simple, btnTest, dots, test, log]
-        debugItems.forEach { $0.isHidden = true }
-        let more = UIButton(type: .system)
-        more.setTitle("Для отладки ▸", for: .normal)
-        more.contentHorizontalAlignment = .leading
-        more.setTitleColor(.secondaryLabel, for: .normal)
-        more.addAction(UIAction { _ in
-            let show = debugItems.first?.isHidden == true
-            debugItems.forEach { $0.isHidden = !show }
-            more.setTitle(show ? "Для отладки ▾" : "Для отладки ▸", for: .normal)
-        }, for: .touchUpInside)
-
-        more.isHidden = !KLog.dev
-
-        let stack = UIStackView(arrangedSubviews: [lTitle] + langRows + [gTitle, seg, auto, emojiKey, translate, tNote, people, calc, vib, strength, shortTap, note, prev, more] + debugItems + [save])
-        stack.setCustomSpacing(16, after: debugItems.last!)
-        stack.axis = .vertical
-        stack.spacing = 4
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        // more settings than fit in the keyboard's height: scroll
-        let scroll = UIScrollView()
-        scroll.translatesAutoresizingMaskIntoConstraints = false
-        scroll.alwaysBounceVertical = true
-        if #available(iOS 26.0, *) { scroll.topEdgeEffect.isHidden = true }   // iOS blurred the first line under the edge
-        addSubview(scroll)
-        scroll.addSubview(stack)
-        NSLayoutConstraint.activate([
-            scroll.leadingAnchor.constraint(equalTo: leadingAnchor),
-            scroll.trailingAnchor.constraint(equalTo: trailingAnchor),
-            scroll.topAnchor.constraint(equalTo: topAnchor),
-            scroll.bottomAnchor.constraint(equalTo: bottomAnchor),
-            stack.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor, constant: 16),
-            stack.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor, constant: -16),
-            stack.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor, constant: 28),
-            stack.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -16),
-            stack.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor, constant: -32),
-        ])
-    }
-    required init?(coder: NSCoder) { fatalError() }
-
-    private func label(_ s: String) -> UILabel {
-        let l = UILabel()
-        l.text = s
-        l.font = .systemFont(ofSize: 15)
-        return l
-    }
-
-    private func row(_ title: String, on: Bool, _ changed: @escaping (Bool) -> Void) -> UIView {
-        let sw = UISwitch()
-        sw.isOn = on
-        sw.addAction(UIAction { _ in changed(sw.isOn) }, for: .valueChanged)
-        let h = UIStackView(arrangedSubviews: [label(title), sw])
-        h.axis = .horizontal
-        return h
     }
 }
 

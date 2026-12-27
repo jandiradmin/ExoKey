@@ -496,7 +496,33 @@ for _ in 0..<3 { check("a full stop inside", "ввв.хороошо.ком ", ru
         let gear = app.buttons["Gear shape"].firstMatch
         if gear.exists { gear.tap(); sleep(1) }
         check("settings open", !key("q").exists || app.switches.count > 0, "\(app.switches.count) switches")
+        settings(check)
         print("ROBOT more: \(all - bad) of \(all) ok")
+    }
+
+    /// ✕ brings the old value back, "Save" keeps the new one; the version is shown.
+    private func settings(_ check: (String, Bool, String) -> Void) {
+        let app = XCUIApplication()
+        func button(_ names: [String]) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label IN %@", names)).firstMatch }
+        let sw = app.switches.matching(NSPredicate(format: "label IN %@", ["Калькулятор", "Calculator"])).firstMatch
+        func value() -> String { sw.value as? String ?? "?" }
+        func reopen() { let g = app.buttons["Gear shape"].firstMatch; if g.waitForExistence(timeout: 3) { g.tap(); sleep(1) } }
+        func shot(_ n: String) { try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/exokey-settings-\(n).png")) }
+        shot("top")
+        let old = value()
+        sw.tap(); let changed = value()
+        button(["Отмена", "Скасувати", "Cancel"]).tap(); sleep(1)
+        check("keys back after ✕", key("␣").exists, "")
+        reopen()
+        check("✕ drops the change", changed != old && value() == old, "\(old) \(changed) \(value())")
+        sw.tap(); button(["Сохранить", "Зберегти", "Save"]).tap(); sleep(1); reopen()
+        check("Save keeps the change", value() == changed, value())
+        sw.tap()
+        check("version shown", app.staticTexts["version"].exists, app.staticTexts["version"].label)
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)), to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
+        for n in ["2", "3"] { from.press(forDuration: 0.05, thenDragTo: to); sleep(1); shot(n) }
+        button(["Сохранить", "Зберегти", "Save"]).tap(); sleep(1)
+        check("keys back after Save", key("␣").exists, "")
     }
 
     /// Simulator: turns ExoKey on in Settings → General → Keyboard → Keyboards (as a user does), if it is off.

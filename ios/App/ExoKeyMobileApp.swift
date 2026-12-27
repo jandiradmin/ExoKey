@@ -74,6 +74,8 @@ struct ContentView: View {
                     Text(tr("Калькулятор: 200+15%= → 230", "Калькулятор: 200+15%= → 230", "Calculator: 200+15%= → 230"))
                 }
                 Section(tr("О приложении", "Про застосунок", "About")) {
+                    LabeledContent(tr("Версия", "Версія", "Version"),
+                                   value: "\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""))")
                     Link(tr("Сайт exokey.top", "Сайт exokey.top", "Website: exokey.top"),
                          destination: URL(string: "https://exokey.top")!)
                     Link(tr("Политика конфиденциальности", "Політика конфіденційності", "Privacy policy"),

@@ -160,6 +160,8 @@ xcodebuild -exportArchive -archivePath build/ExoKey.xcarchive -exportOptionsPlis
 - `Decency` (Sources/ExoKey, only the iPhone uses it so far): obscene and sexual words are never suggested or put in by a fix; typed ones stay. What it hides: `tools/test/decency/main.swift`.
 - Word files are read per language in the background at the start (`PerLanguage`). A keyboard off the screen drops its keys and timer (`disappeared`): iOS kept 20 of them alive.
   Log: "paused by iOS" is not a freeze, "MAIN STALL" is (before 2026-12-27 both were called MAIN STALL).
+- Settings (`SettingsPanel`): inside the keyboard, almost the whole screen high; ✕ or closing the keyboard drops the changes (a new setting must be added to `keys`), "Save" keeps them.
+  `Stats`: numbers per day and presses per letter, never words, only on the device; `/ios/privacy/` must mention it before the release that has it.
 - Haptics (`Haptics.swift`): weak 0.45, medium 0.83 (light generator), strong = medium generator 0.8.
 - Next (Yan, 2026-11-28): Ukrainian layout + dictionary; gender rules for uk differ (masc past -в: пішов/зробив, fem -ла).
 - Next (Yan, 2026-12-27): Spanish, then Portuguese and French; no Chinese, Japanese.
