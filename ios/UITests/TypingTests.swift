@@ -488,9 +488,22 @@ for _ in 0..<3 { check("a full stop inside", "ввв.хороошо.ком ", ru
         let emojiShown = text(f) != was
         t = text(f)
         check("emoji panel", emojiShown && t.unicodeScalars.last.map { $0.properties.isEmoji && !$0.isASCII } == true, String(t.suffix(3)))
-        for n in ["АБВ", "ABC", "абв"] where app.buttons[n].exists { app.buttons[n].tap(); break }
-        usleep(500_000)
+        key("emoji").tap(); usleep(500_000)
         check("back from emoji", key("й").exists, "")
+        // the text decides what comes first
+        _ = run(" поздравляю с днем рождения")
+        key("emoji").tap(); sleep(1); shot("fit")
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 26, dy: app.buttons["emojiSearch"].frame.maxY + 25)).tap(); usleep(500_000)
+        check("emoji for the text come first", "🎂🎉🥳🎁".contains(text(f).last ?? " "), String(text(f).suffix(3)))
+        // the search field is always there; the query is typed with the letters
+        app.buttons["emojiSearch"].tap(); sleep(1); centers = [:]
+        let typedSoFar = text(f)
+        for c in ["к", "о", "т"] { key(c).tap() }
+        usleep(500_000); shot("search")
+        check("the query stays out of the text", text(f) == typedSoFar, String(text(f).suffix(5)))
+        app.buttons["🐱"].firstMatch.tap(); sleep(1)
+        check("search kot", text(f).hasSuffix("🐱"), String(text(f).suffix(3)))
+        check("letters after the search", key("1").exists && key("й").exists && !app.buttons["emojiSearch"].exists, "")
 
         // English by a swipe on the space bar
         let sp = key("␣")
@@ -511,6 +524,14 @@ for _ in 0..<3 { check("a full stop inside", "ввв.хороошо.ком ", ru
         check("settings open", !key("q").exists || app.switches.count > 0, "\(app.switches.count) switches")
         settings(check)
         print("ROBOT more: \(all - bad) of \(all) ok")
+    }
+
+    /// The settings alone (quick).
+    func testF_settings() {
+        let f = field()
+        f.tap(); sleep(1)
+        app.buttons["Gear shape"].firstMatch.tap(); sleep(1)
+        settings { n, ok, got in print("ROBOT settings \(ok ? "ok" : "FAILED") \(n): «\(got)»") }
     }
 
     /// ✕ brings the old value back, "Save" keeps the new one; the version is shown.

@@ -162,6 +162,8 @@ xcodebuild -exportArchive -archivePath build/ExoKey.xcarchive -exportOptionsPlis
   Log: "paused by iOS" is not a freeze, "MAIN STALL" is (before 2026-12-27 both were called MAIN STALL).
 - Settings (`SettingsPanel`): inside the keyboard, almost the whole screen high; ✕ or closing the keyboard drops the changes (a new setting must be added to `keys`), "Save" keeps them.
   `Stats`: numbers per day and presses per letter, never words, only on the device; `/ios/privacy/` must mention it before the release that has it.
+- Emoji page (`EmojiPanel`, `EmojiNames`): the search field always on top, first the emoji for the typed text (`fitting`: CLDR names, word forms, the commonest words
+  left out by dictionary frequency), then the recent ones. What a text or a search gives: `tools/test/emoji/main.swift`. Short robot test of the settings: `testF_settings`.
 - Haptics (`Haptics.swift`): weak 0.45, medium 0.83 (light generator), strong = medium generator 0.8.
 - Next (Yan, 2026-11-28): Ukrainian layout + dictionary; gender rules for uk differ (masc past -в: пішов/зробив, fem -ла).
 - Next (Yan, 2026-12-27): Spanish, then Portuguese and French; no Chinese, Japanese.

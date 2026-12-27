@@ -1,12 +1,10 @@
 import UIKit
 
-/// Emoji in place of the letter keys: recent ones first, then the Unicode groups (Resources/emoji.txt, made from
+/// Emoji in place of the letter keys: the ones for the typed text, the recent ones, then the Unicode groups (Resources/emoji.txt, made from
 /// Unicode's emoji-test.txt 17.0, base forms without skin tones). A keyboard can't open the system emoji keyboard.
-final class EmojiPanel: UIView, UICollectionViewDataSource, UICollectionViewDelegateFlowLayout {
+final class EmojiPanel: UIView, UICollectionViewDataSource, UICollectionViewDelegate {
     var onPick: ((String) -> Void)?
-    var onLetters: (() -> Void)?
     var onBackspace: (() -> Void)?
-    var onSearch: (() -> Void)?
 
     private struct Group { let icon: String; var items: [String] }
     private var groups: [Group] = []
@@ -26,17 +24,24 @@ final class EmojiPanel: UIView, UICollectionViewDataSource, UICollectionViewDele
         }
     }()
 
-    init(letters: String) {
+    static func preload() { _ = all }
+    static var recent: [String] { KLog.defaults.stringArray(forKey: recentKey) ?? [] }
+    private var current = -1
+    private var tabButtons: [UIButton] = []
+    private var eraser: Timer?
+
+    /// `fitting`: the emoji that go with the text already typed, shown before everything else.
+    init(fitting: [String]) {
         let layout = UICollectionViewFlowLayout()
         layout.scrollDirection = .horizontal
         layout.minimumLineSpacing = 0
         layout.minimumInteritemSpacing = 0
+        layout.sectionInset = UIEdgeInsets(top: 0, left: 4, bottom: 0, right: 8)
         grid = UICollectionView(frame: .zero, collectionViewLayout: layout)
         super.init(frame: .zero)
         backgroundColor = UIColor.black.withAlphaComponent(0.02)      // every point touchable (see applyGapFill)
-        let recent = KLog.defaults.stringArray(forKey: Self.recentKey) ?? []
-        groups = [Group(icon: "clock", items: recent)]
-            + zip(Self.icons, Self.all).map { Group(icon: $0.0, items: $0.1) }
+        groups = ([Group(icon: "sparkles", items: fitting), Group(icon: "clock", items: Self.recent)]
+            + zip(Self.icons, Self.all).map { Group(icon: $0.0, items: $0.1) }).filter { !$0.items.isEmpty }
         grid.backgroundColor = .clear
         grid.dataSource = self
         grid.delegate = self
@@ -46,46 +51,72 @@ final class EmojiPanel: UIView, UICollectionViewDataSource, UICollectionViewDele
 
         tabs.axis = .horizontal
         tabs.distribution = .fillEqually
-        let abc = UIButton(type: .system)
-        abc.setTitle(letters, for: .normal)
-        abc.titleLabel?.font = .systemFont(ofSize: 15, weight: .medium)
-        abc.setTitleColor(.label, for: .normal)
-        abc.addAction(UIAction { [weak self] _ in self?.onLetters?() }, for: .touchUpInside)
-        tabs.addArrangedSubview(abc)
-        let find = UIButton(type: .system)
-        find.setImage(UIImage(systemName: "magnifyingglass"), for: .normal)
-        find.tintColor = .label
-        find.addAction(UIAction { [weak self] _ in self?.onSearch?() }, for: .touchUpInside)
-        tabs.addArrangedSubview(find)
         for (i, g) in groups.enumerated() {
             let b = UIButton(type: .system)
             b.setImage(UIImage(systemName: g.icon), for: .normal)
-            b.tintColor = .secondaryLabel
+            b.layer.cornerRadius = 8
             b.addAction(UIAction { [weak self] _ in self?.jump(to: i) }, for: .touchUpInside)
             tabs.addArrangedSubview(b)
+            tabButtons.append(b)
         }
         let del = UIButton(type: .system)
         del.setImage(UIImage(systemName: "delete.left"), for: .normal)
         del.tintColor = .label
-        del.addAction(UIAction { [weak self] _ in self?.onBackspace?() }, for: .touchUpInside)
+        // held: goes on erasing
+        del.addAction(UIAction { [weak self] _ in
+            self?.onBackspace?()
+            self?.eraser?.invalidate()
+            self?.eraser = Timer.scheduledTimer(withTimeInterval: 0.45, repeats: false) { _ in
+                self?.eraser = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { _ in self?.onBackspace?() }
+            }
+        }, for: .touchDown)
+        del.addAction(UIAction { [weak self] _ in self?.eraser?.invalidate() }, for: [.touchUpInside, .touchUpOutside, .touchCancel])
         tabs.addArrangedSubview(del)
         addSubview(tabs)
-        // opens on the recent ones, or on the faces when there are none yet
-        DispatchQueue.main.async { if recent.isEmpty { self.jump(to: 1, animated: false) } }
+        mark(0)
     }
     required init?(coder: NSCoder) { fatalError() }
 
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        let tabH: CGFloat = 34
-        tabs.frame = CGRect(x: 4, y: bounds.height - tabH, width: bounds.width - 8, height: tabH)
-        grid.frame = CGRect(x: 0, y: 0, width: bounds.width, height: bounds.height - tabH)
-        grid.collectionViewLayout.invalidateLayout()
+    override func willMove(toWindow w: UIWindow?) {
+        super.willMove(toWindow: w)
+        if w == nil { eraser?.invalidate() }
     }
 
-    private func jump(to section: Int, animated: Bool = true) {
-        guard groups.indices.contains(section), !groups[section].items.isEmpty else { return }
-        grid.scrollToItem(at: IndexPath(item: 0, section: section), at: .left, animated: animated)
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let tabH: CGFloat = 38
+        tabs.frame = CGRect(x: 4, y: bounds.height - tabH, width: bounds.width - 8, height: tabH)
+        let f = CGRect(x: 0, y: 0, width: bounds.width, height: max(0, bounds.height - tabH))
+        guard f != grid.frame, f.height > 0, let layout = grid.collectionViewLayout as? UICollectionViewFlowLayout else { return }
+        grid.frame = f
+        // as many rows as fit at about 44 pt (4 on a phone); one size for all: nothing to work out for 1900 cells
+        let h = floor(f.height / max(2, (f.height / 44).rounded(.down)))
+        layout.itemSize = CGSize(width: max(36, floor(h * 1.05)), height: h)
+    }
+
+    private func jump(to section: Int) {
+        guard groups.indices.contains(section),
+              let a = grid.layoutAttributesForItem(at: IndexPath(item: 0, section: section)) else { return }
+        // at once: an animation through a thousand emoji is slow
+        let x = min(a.frame.minX - 4, max(0, grid.contentSize.width - grid.bounds.width))
+        grid.setContentOffset(CGPoint(x: x, y: 0), animated: false)
+        mark(section)
+    }
+
+    /// The tab of the group on screen is lit.
+    private func mark(_ section: Int) {
+        guard section != current else { return }
+        current = section
+        for (i, b) in tabButtons.enumerated() {
+            b.tintColor = i == section ? .label : .secondaryLabel
+            b.backgroundColor = i == section ? UIColor.systemOrange.withAlphaComponent(0.35) : .clear
+        }
+    }
+
+    func scrollViewDidScroll(_ v: UIScrollView) {
+        guard v.isDragging || v.isDecelerating,
+              let ip = grid.indexPathForItem(at: CGPoint(x: v.contentOffset.x + 30, y: 10)) else { return }
+        mark(ip.section)
     }
 
     func numberOfSections(in collectionView: UICollectionView) -> Int { groups.count }
@@ -95,17 +126,6 @@ final class EmojiPanel: UIView, UICollectionViewDataSource, UICollectionViewDele
         let c = cv.dequeueReusableCell(withReuseIdentifier: "e", for: ip) as! Cell
         c.label.text = groups[ip.section].items[ip.item]
         return c
-    }
-
-    /// As many rows as fit at about 44 pt (4–5 on a phone); cells square-ish.
-    func collectionView(_ cv: UICollectionView, layout: UICollectionViewLayout, sizeForItemAt ip: IndexPath) -> CGSize {
-        let rows = max(2, (cv.bounds.height / 44).rounded(.down))
-        let h = floor(cv.bounds.height / rows)
-        return CGSize(width: max(36, h * 1.05), height: h)
-    }
-
-    func collectionView(_ cv: UICollectionView, layout: UICollectionViewLayout, insetForSectionAt s: Int) -> UIEdgeInsets {
-        UIEdgeInsets(top: 0, left: 4, bottom: 0, right: 8)
     }
 
     func collectionView(_ cv: UICollectionView, didSelectItemAt ip: IndexPath) {
@@ -137,101 +157,78 @@ final class EmojiPanel: UIView, UICollectionViewDataSource, UICollectionViewDele
     }
 }
 
-/// Emoji names and keywords in Russian, Ukrainian and English (Resources/emoji-names.txt, made from Unicode CLDR
-/// annotations): "кот", "кіт", "cat" → 🐱. The spoken name comes first in each language, so it ranks first.
-enum EmojiNames {
-    /// emoji, popularity rank (the most used first, 999 = not among them), name words
-    private static let table: [(emoji: String, rank: Int, words: [String])] = {
-        guard let url = Bundle.main.url(forResource: "emoji-names", withExtension: "txt"),
-              let text = try? String(contentsOf: url, encoding: .utf8) else { return [] }
-        return text.split(separator: "\n").compactMap { line in
-            let f = line.split(separator: "\t")
-            guard !line.hasPrefix("#"), f.count == 3 else { return nil }
-            return (String(f[0]), Int(f[1]) ?? 999, f[2].split(separator: " ").map(String.init))
-        }
-    }()
-    /// word → emoji: the popular ones first, then the closer the word is to the emoji's name
-    private static let exact: [String: [String]] = {
-        var d: [String: [(String, Int, Int)]] = [:]
-        for (e, r, ws) in table { for (i, w) in ws.enumerated() { d[w, default: []].append((e, r, i)) } }
-        return d.mapValues { $0.sorted { ($0.1, $0.2) < ($1.1, $1.2) }.map(\.0) }
-    }()
-
-    static func load() { _ = exact }
-
-    /// The emoji for a word being typed: only an exact name or keyword ("кот" → 🐱), never a guess.
-    static func best(for word: String) -> String? {
-        let w = word.lowercased().replacingOccurrences(of: "ё", with: "е")
-        guard w.count >= 3 else { return nil }
-        return exact[w]?.first
-    }
-
-    /// Search: every word of the query starts a name word ("смею сл" → 😂). Best first.
-    static func search(_ query: String, limit: Int = 40) -> [String] {
-        let q = query.lowercased().replacingOccurrences(of: "ё", with: "е").split(separator: " ").map(String.init)
-        guard !q.isEmpty else { return [] }
-        var hits: [(String, Int)] = []
-        for (e, rank, ws) in table {
-            var score = rank == 999 ? 0 : -20 + rank / 10      // the much-used ones first
-            var all = true
-            for part in q {
-                guard let i = ws.firstIndex(where: { $0.hasPrefix(part) }) else { all = false; break }
-                score += i + (ws[i] == part ? 0 : 3)
-            }
-            if all { hits.append((e, score)) }
-        }
-        return Array(hits.enumerated().sorted { ($0.element.1, $0.offset) < ($1.element.1, $1.offset) }.prefix(limit).map { $0.element.0 })
-    }
-}
-
-/// Emoji search over the suggestion bar: the query typed with the letter keys, the matches beside it.
+/// The search field of the emoji page, in the place of the suggestion bar. A tap on it brings the letter keys to type
+/// the query; the matches then stand in a row under it, over the digits.
 final class EmojiSearchStrip: UIView {
     var onPick: ((String) -> Void)?
+    var onStart: (() -> Void)?
     var onClose: (() -> Void)?
-    private let query = UILabel()
+    static let fieldHeight: CGFloat = 46
+    /// What to show while nothing is typed yet.
+    var idle: [String] = []
+    private(set) var typing = false
+    private let field = UIButton(type: .custom)
     private let scroll = UIScrollView()
     private let close = UIButton(type: .system)
     private var buttons: [UIButton] = []
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        backgroundColor = UIColor.secondarySystemBackground
-        query.font = .systemFont(ofSize: 16)
-        query.lineBreakMode = .byTruncatingHead
-        addSubview(query)
+        backgroundColor = UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 0.17, alpha: 1) : UIColor(red: 0.86, green: 0.87, blue: 0.89, alpha: 1) }
+        field.backgroundColor = KeyboardView.keyColor
+        field.layer.cornerRadius = 10
+        field.contentHorizontalAlignment = .leading
+        field.titleLabel?.font = .systemFont(ofSize: 17)
+        field.titleLabel?.lineBreakMode = .byTruncatingHead
+        field.configuration = nil
+        field.setImage(UIImage(systemName: "magnifyingglass"), for: .normal)
+        field.tintColor = .secondaryLabel
+        field.accessibilityIdentifier = "emojiSearch"
+        field.addAction(UIAction { [weak self] _ in self?.onStart?() }, for: .touchUpInside)
+        addSubview(field)
         scroll.showsHorizontalScrollIndicator = false
         addSubview(scroll)
         close.setImage(UIImage(systemName: "xmark.circle.fill"), for: .normal)
         close.tintColor = .secondaryLabel
+        close.isHidden = true
+        close.accessibilityLabel = tr("Отмена", "Скасувати", "Cancel")
         close.addAction(UIAction { [weak self] _ in self?.onClose?() }, for: .touchUpInside)
         addSubview(close)
+        title("")
     }
     required init?(coder: NSCoder) { fatalError() }
 
+    private func title(_ q: String) {
+        field.setTitle("  " + (q.isEmpty && !typing ? tr("Поиск эмодзи", "Пошук емодзі", "Search emoji") : q + "▏"), for: .normal)
+        field.setTitleColor(q.isEmpty && !typing ? .secondaryLabel : .label, for: .normal)
+    }
+
+    func begin() { typing = true; close.isHidden = false; update("") }
+
     func update(_ q: String) {
-        query.text = "🔍 " + (q.isEmpty ? tr("поиск эмодзи", "пошук емодзі", "search emoji") : q) + "▏"
-        query.textColor = q.isEmpty ? .secondaryLabel : .label
+        title(q)
         buttons.forEach { $0.removeFromSuperview() }
-        buttons = EmojiNames.search(q).map { e in
+        buttons = (q.isEmpty ? idle : EmojiNames.search(q)).map { e in
             let b = UIButton(type: .system)
             b.setTitle(e, for: .normal)
-            b.titleLabel?.font = .systemFont(ofSize: 28)
+            b.titleLabel?.font = .systemFont(ofSize: 30)
             b.addAction(UIAction { [weak self] _ in self?.onPick?(e) }, for: .touchUpInside)
             scroll.addSubview(b)
             return b
         }
+        scroll.contentOffset = .zero
         setNeedsLayout()
     }
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        let h = bounds.height
-        let qw = min(bounds.width * 0.38, max(110, query.sizeThatFits(bounds.size).width))
-        query.frame = CGRect(x: 10, y: 0, width: qw, height: h)
-        close.frame = CGRect(x: bounds.width - 40, y: 0, width: 40, height: h)
-        scroll.frame = CGRect(x: query.frame.maxX + 4, y: 0, width: close.frame.minX - query.frame.maxX - 4, height: h)
-        for (i, b) in buttons.enumerated() { b.frame = CGRect(x: CGFloat(i) * 44, y: 0, width: 44, height: h) }
-        scroll.contentSize = CGSize(width: CGFloat(buttons.count) * 44, height: h)
-        scroll.contentOffset = .zero
+        let w = bounds.width, fh = Self.fieldHeight
+        field.frame = CGRect(x: 6, y: 5, width: w - (typing ? 52 : 12), height: fh - 10)
+        field.contentEdgeInsets = UIEdgeInsets(top: 0, left: 10, bottom: 0, right: 10)
+        close.frame = CGRect(x: w - 46, y: 0, width: 46, height: fh)
+        let h = max(0, bounds.height - fh)
+        scroll.frame = CGRect(x: 0, y: fh, width: w, height: h)
+        for (i, b) in buttons.enumerated() { b.frame = CGRect(x: 4 + CGFloat(i) * 46, y: 0, width: 46, height: h) }
+        scroll.contentSize = CGSize(width: 8 + CGFloat(buttons.count) * 46, height: h)
     }
 }

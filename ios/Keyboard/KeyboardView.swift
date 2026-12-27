@@ -22,14 +22,14 @@ final class KeyCap: UIControl {
     private let hint = UILabel()
     var pressed = false { didSet { if KeyboardView.animations || !pressed { updateLook() } } }
 
-    /// The page key that is on ("123" while the number pad is open): lit, with the way back ("АБВ") written under it.
-    var back: String? {
+    /// The key of the page that is open: lit, with the page's name written small under the way back ("АБВ").
+    var caption: String? {
         didSet {
-            guard back != oldValue else { return }
-            hint.text = back
+            guard caption != oldValue else { return }
+            hint.text = caption
             hint.textAlignment = .center
             hint.textColor = .label
-            accessibilityTraits = back == nil ? .keyboardKey : [.keyboardKey, .selected]
+            accessibilityTraits = caption == nil ? .keyboardKey : [.keyboardKey, .selected]
             updateLook()
             setNeedsLayout()
         }
@@ -111,7 +111,7 @@ final class KeyCap: UIControl {
         label.frame = bounds.insetBy(dx: 2, dy: 0)
         icon.frame = bounds
         hint.frame = CGRect(x: 0, y: 2, width: bounds.width - 4, height: 12)
-        if back != nil {
+        if caption != nil {
             label.frame = CGRect(x: 2, y: 0, width: bounds.width - 4, height: bounds.height - 12)
             icon.frame = label.frame
             hint.frame = CGRect(x: 0, y: bounds.height - 16, width: bounds.width, height: 12)
@@ -122,7 +122,7 @@ final class KeyCap: UIControl {
     private func updateLook() {
         let normal: UIColor = isSpecial ? KeyboardView.specialColor : KeyboardView.keyColor
         let down: UIColor = isSpecial ? KeyboardView.keyColor : KeyboardView.specialColor
-        backgroundColor = pressed ? down : back != nil ? .systemOrange : normal
+        backgroundColor = pressed ? down : caption != nil ? .systemOrange : normal
     }
 
     override func traitCollectionDidChange(_ previous: UITraitCollection?) {
@@ -233,7 +233,7 @@ final class KeyboardView: UIView {
         addSubview(bar)
         strip.addAction(UIAction { [weak self] _ in self?.applyTranslation() }, for: .touchUpInside)
         addSubview(strip)
-        if Layouts.emojiKey { DispatchQueue.global(qos: .utility).async { EmojiNames.load() } }   // the "кот" → 🐱 hint
+        if Layouts.emojiKey { DispatchQueue.global(qos: .utility).async { EmojiNames.load(); EmojiPanel.preload() } }   // the "кот" → 🐱 hint
         rebuild()
     }
     required init?(coder: NSCoder) { fatalError() }
@@ -260,7 +260,7 @@ final class KeyboardView: UIView {
         guard KLog.enabled else { return }
         Pulse.start()
         var expected = CACurrentMediaTime() + 0.05
-        stallTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { _ in
+        let t = Timer(timeInterval: 0.05, repeats: true) { _ in
             let now = CACurrentMediaTime()
             let late = max(0, now - expected)
             expected = now + 0.05
@@ -271,6 +271,8 @@ final class KeyboardView: UIView {
             // the keyboard froze: touches during a freeze can be thrown away by iOS
             KLog.write("MAIN STALL \(Int(late * 1000))ms after \(Speed.lastAction)")
         }
+        stallTimer = t
+        RunLoop.main.add(t, forMode: .common)       // while a list scrolls too, or every scroll looks like a freeze
     }
 
     /// Off the screen: iOS may keep this view for long (20 of them were counted), so it keeps no timer and no keys.
@@ -285,6 +287,7 @@ final class KeyboardView: UIView {
         if let p = panel { p.cancel(); p.removeFromSuperview(); panel = nil }     // closed without "Save"
         Stats.save()
         emoji?.removeFromSuperview(); emoji = nil
+        searchStrip?.removeFromSuperview(); searchStrip = nil; emojiQuery = nil
         caps.flatMap { $0 }.forEach { $0.removeFromSuperview() }
         caps = []
     }
@@ -318,6 +321,14 @@ final class KeyboardView: UIView {
         needNeighbors = true
     }
 
+    private var emojiOn: Bool { emoji != nil || emojiQuery != nil }
+
+    /// A page key says where a tap leads: "123", and "АБВ" while its page is open (what is open stands small under it).
+    private func pageCap(_ cap: KeyCap, _ name: String, on: Bool) {
+        cap.setTitle(on ? lang.abc : name, size: 16)
+        cap.caption = on ? name : nil
+    }
+
     private func refreshTitles() {
         let upper = shift != .off
         for cap in caps.flatMap({ $0 }) {
@@ -325,10 +336,10 @@ final class KeyboardView: UIView {
             case .char(let s): cap.setTitle(upper && !symbolsMode ? s.uppercased() : s, size: cap.key.isDigit ? 22 : page == .numbers ? 26 : 24)
             case .shift: cap.setIcon(shift == .locked ? "capslock.fill" : shift == .once ? "shift.fill" : "shift")
             case .backspace: cap.setIcon("delete.left")
-            case .symbols: cap.setTitle("#+=", size: 16); cap.back = emoji == nil && page == .symbols ? lang.abc : nil
+            case .symbols: pageCap(cap, "#+=", on: !emojiOn && page == .symbols)
             case .letters: cap.setTitle(lang.abc, size: 16)
-            case .numbers: cap.setTitle("123", size: 16); cap.back = emoji == nil && page == .numbers ? lang.abc : nil
-            case .emoji: cap.setIcon("face.smiling"); cap.back = emoji != nil ? lang.abc : nil
+            case .numbers: pageCap(cap, "123", on: !emojiOn && page == .numbers)
+            case .emoji: if emojiOn { pageCap(cap, "🙂", on: true) } else { cap.caption = nil; cap.setIcon("face.smiling") }
             case .globe: cap.setIcon("globe")
             case .space: cap.setTitle("‹  \(lang.title)  ›", size: 15)
             case .ret: cap.setIcon("return")
@@ -402,7 +413,6 @@ final class KeyboardView: UIView {
             }
         }
         layoutEmoji()
-        searchStrip?.frame = bar.frame
     }
 
     /// The key under a finger: the row by height, then the nearest key in it (gaps and margins count too).
@@ -664,7 +674,7 @@ final class KeyboardView: UIView {
         case .symbols: pageKey(.symbols)
         case .letters: setPage(.letters)
         case .numbers: pageKey(.numbers)
-        case .emoji: if emoji == nil { openEmoji() } else { closeEmoji(); setPage(.letters) }
+        case .emoji: if emojiQuery != nil { endEmojiSearch() } else if emoji == nil { openEmoji() } else { closeEmoji(); setPage(.letters) }
         case .globe: if let e = event { controller?.handleInputModeList(from: cap, with: e) }
         default: break
         }
@@ -1158,6 +1168,7 @@ final class KeyboardView: UIView {
 
     /// "#+=" and "123": open the page, or bring the letters back when it is open already.
     private func pageKey(_ p: KeyboardPage) {
+        if emojiQuery != nil { endEmojiSearch() }
         if emoji != nil { closeEmoji(); setPage(p) } else { setPage(page == p ? .letters : p) }
     }
 
@@ -1240,36 +1251,17 @@ final class KeyboardView: UIView {
     /// brings the letters back) and the suggestion bar stay.
     private func openEmoji() {
         guard emoji == nil else { return }
-        let e = EmojiPanel(letters: lang.abc)
+        let t0 = CACurrentMediaTime()
+        let text = proxy?.documentContextBeforeInput ?? ""
+        let fit = EmojiNames.fitting(text) { w in KeyboardLang.enabled.map { Suggester.main.freq(w, $0) }.max() ?? 0 }
+        let e = EmojiPanel(fitting: fit)
         e.onPick = { [weak self] s in self?.tick(); self?.proxy?.insertText(s); self?.lastWasSpace = false }
         e.onBackspace = { [weak self] in self?.tick(); self?.deleteBackward() }
-        e.onLetters = { [weak self] in self?.closeEmoji(); self?.setPage(.letters) }
-        e.onSearch = { [weak self] in self?.startEmojiSearch() }
         addSubview(e)
         emoji = e
-        layoutEmoji()
-        refreshTitles()
-        KLog.write("emoji: open")
-    }
-
-    private func layoutEmoji() {
-        guard let e = emoji else { return }
-        caps.dropLast().flatMap { $0 }.forEach { $0.isHidden = true }
-        let bottom = caps.last?.first?.frame.minY ?? bounds.height
-        e.frame = CGRect(x: 0, y: Self.topHeight, width: bounds.width, height: max(0, bottom - Self.topHeight - 2))
-    }
-
-    // emoji search: the letter keys type the query, the matches are over the suggestion bar
-    private var emojiQuery: String?
-    private var searchStrip: EmojiSearchStrip?
-    /// The emoji offered in the bar for the word being typed ("кот" → 🐱)
-    private var emojiOffer: String?
-
-    private func startEmojiSearch() {
-        closeEmoji()
-        setPage(.letters)
-        emojiQuery = ""
         let s = EmojiSearchStrip()
+        s.idle = fit + EmojiPanel.recent.filter { !fit.contains($0) }
+        s.onStart = { [weak self] in if self?.emojiQuery == nil { self?.startEmojiSearch() } }
         s.onPick = { [weak self] e in
             self?.tick()
             self?.proxy?.insertText(e)
@@ -1280,9 +1272,37 @@ final class KeyboardView: UIView {
         s.onClose = { [weak self] in self?.endEmojiSearch() }
         addSubview(s)
         searchStrip = s
-        s.frame = bar.frame
-        s.update("")
-        DispatchQueue.global(qos: .userInitiated).async { EmojiNames.load() }
+        layoutEmoji()
+        refreshTitles()
+        KLog.write("emoji: open in \(Int((CACurrentMediaTime() - t0) * 1000))ms, \(fit.count) for the text")
+    }
+
+    private func layoutEmoji() {
+        // searching: the matches take the place of the digits
+        var f = bar.frame
+        if emojiQuery != nil, let digits = caps.first?.first { f.size.height = digits.frame.maxY + 4 - f.minY }
+        searchStrip?.frame = f
+        guard let e = emoji else { return }
+        caps.dropLast().flatMap { $0 }.forEach { $0.isHidden = true }
+        let bottom = caps.last?.first?.frame.minY ?? bounds.height
+        e.frame = CGRect(x: 0, y: Self.topHeight, width: bounds.width, height: max(0, bottom - Self.topHeight - 2))
+    }
+
+    // emoji search: the letter keys type the query, the matches are under the field
+    private var emojiQuery: String?
+    private var searchStrip: EmojiSearchStrip?
+    /// The emoji offered in the bar for the word being typed ("кот" → 🐱)
+    private var emojiOffer: String?
+
+    private func startEmojiSearch() {
+        guard let s = searchStrip else { return }
+        emojiQuery = ""
+        emoji?.removeFromSuperview()
+        emoji = nil
+        if page == .letters { caps.flatMap { $0 }.forEach { $0.isHidden = false }; refreshTitles() } else { setPage(.letters) }
+        s.begin()
+        bringSubviewToFront(s)
+        setNeedsLayout()
         KLog.write("emoji: search")
     }
 
@@ -1290,6 +1310,7 @@ final class KeyboardView: UIView {
         emojiQuery = nil
         searchStrip?.removeFromSuperview()
         searchStrip = nil
+        refreshTitles()
         scheduleRefresh()
     }
 
@@ -1304,6 +1325,7 @@ final class KeyboardView: UIView {
     }
 
     private func closeEmoji() {
+        searchStrip?.removeFromSuperview(); searchStrip = nil
         emoji?.removeFromSuperview()
         emoji = nil
         caps.flatMap { $0 }.forEach { $0.isHidden = false }
