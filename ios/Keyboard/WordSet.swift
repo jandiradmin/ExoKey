@@ -9,11 +9,7 @@ final class WordSet {
     init?(url: URL) {
         guard let d = try? Data(contentsOf: url, options: .alwaysMapped) else { return nil }
         data = d
-        d.withUnsafeBytes { (p: UnsafeRawBufferPointer) in
-            var s = 0
-            for i in 0..<p.count where p[i] == 10 { starts.append(Int32(s)); s = i + 1 }
-            if s < p.count { starts.append(Int32(s)) }
-        }
+        starts = lineStarts(d)
     }
 
     func contains(_ w: String) -> Bool {
@@ -65,24 +61,41 @@ final class WordSet {
         }
     }
 
-    private static let sets: [KeyboardLang: WordSet] = {
-        var r: [KeyboardLang: WordSet] = [:]
-        for l in KeyboardLang.allCases {
-            if let u = Bundle.main.url(forResource: l.rawValue, withExtension: "unv"), let s = WordSet(url: u) { r[l] = s }
-        }
-        return r
-    }()
-
+    private static let sets = PerLanguage { l in Bundle.main.url(forResource: l.rawValue, withExtension: "unv").flatMap(WordSet.init) }
     static func unverified(_ l: KeyboardLang) -> WordSet? { sets[l] }
 
     /// First names and place names (lower case, all forms: "даша", "дашу"), never "fixed" into other words.
-    private static let nameSets: [KeyboardLang: WordSet] = {
-        var r: [KeyboardLang: WordSet] = [:]
-        for l in KeyboardLang.allCases {
-            if let u = Bundle.main.url(forResource: l.rawValue, withExtension: "nam"), let s = WordSet(url: u) { r[l] = s }
-        }
-        return r
-    }()
-
+    private static let nameSets = PerLanguage { l in Bundle.main.url(forResource: l.rawValue, withExtension: "nam").flatMap(WordSet.init) }
     static func names(_ l: KeyboardLang) -> WordSet? { nameSets[l] }
+}
+
+/// Where the lines of a file begin.
+func lineStarts(_ d: Data) -> [Int32] {
+    d.withUnsafeBytes { (p: UnsafeRawBufferPointer) in
+        guard let base = p.baseAddress else { return [] }
+        var out: [Int32] = [], s = 0
+        out.reserveCapacity(p.count / 16)
+        while s < p.count {
+            out.append(Int32(s))
+            guard let e = memchr(base + s, 10, p.count - s) else { break }
+            s = base.distance(to: UnsafeRawPointer(e)) + 1
+        }
+        return out
+    }
+}
+
+/// A word file read the first time its language is needed (they used to be read for all languages at once, on the
+/// main thread, while the keyboard was opening).
+final class PerLanguage<T> {
+    private var ready: [KeyboardLang: T?] = [:]
+    private let lock = NSLock()
+    private let load: (KeyboardLang) -> T?
+    init(_ load: @escaping (KeyboardLang) -> T?) { self.load = load }
+    subscript(_ l: KeyboardLang) -> T? {
+        lock.lock(); defer { lock.unlock() }
+        if let t = ready[l] { return t }
+        let t = load(l)
+        ready[l] = .some(t)
+        return t
+    }
 }

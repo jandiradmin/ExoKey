@@ -157,6 +157,9 @@ xcodebuild -exportArchive -archivePath build/ExoKey.xcarchive -exportOptionsPlis
   brings the typed word back, the mark stays, the word is never fixed again (`keepAsTyped`). No model here: quick rules, then a search for two slips
   with the Mac's slip costs (`SpellChoice.cost` rules). Test on the Mac, no phone: `tools/test/ios-typo/run.sh` (`OLD=1` = quick rules only); robot:
   `testE_autocorrect`. In the simulator `testD_more` needs the languages ru + en only; its emoji check fails there (also before 2026-12-27).
+- `Decency` (Sources/ExoKey, only the iPhone uses it so far): obscene and sexual words are never suggested or put in by a fix; typed ones stay. What it hides: `tools/test/decency/main.swift`.
+- Word files are read per language in the background at the start (`PerLanguage`). A keyboard off the screen drops its keys and timer (`disappeared`): iOS kept 20 of them alive.
+  Log: "paused by iOS" is not a freeze, "MAIN STALL" is (before 2026-12-27 both were called MAIN STALL).
 - Haptics (`Haptics.swift`): weak 0.45, medium 0.83 (light generator), strong = medium generator 0.8.
 - Next (Yan, 2026-11-28): Ukrainian layout + dictionary; gender rules for uk differ (masc past -в: пішов/зробив, fem -ла).
 - Next (Yan, 2026-12-27): Spanish, then Portuguese and French; no Chinese, Japanese.

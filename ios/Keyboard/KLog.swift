@@ -65,6 +65,38 @@ enum KLog {
 
 import QuartzCore
 
+/// A beat on a background thread: when it stops together with the main one, iOS has paused the keyboard.
+enum Pulse {
+    private static let lock = NSLock()
+    private static var timer: DispatchSourceTimer?
+    private static var last: CFTimeInterval = 0
+    private static var gaps: [(end: CFTimeInterval, gap: CFTimeInterval)] = []
+
+    static func start() {
+        lock.lock(); defer { lock.unlock() }
+        guard timer == nil else { return }
+        last = CACurrentMediaTime()
+        gaps = []
+        let t = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "pulse", qos: .userInteractive))
+        t.schedule(deadline: .now(), repeating: 0.05)
+        t.setEventHandler { beat() }
+        t.resume()
+        timer = t
+    }
+    static func stop() { lock.lock(); timer?.cancel(); timer = nil; lock.unlock() }
+    private static func beat() {
+        lock.lock(); defer { lock.unlock() }
+        let now = CACurrentMediaTime()
+        if now - last > 0.1 { gaps = gaps.suffix(5) + [(now, now - last)] }
+        last = now
+    }
+    /// The longest stop that ended after `t` (one still going on counts too).
+    static func gap(since t: CFTimeInterval) -> CFTimeInterval {
+        lock.lock(); defer { lock.unlock() }
+        return max(CACurrentMediaTime() - last, gaps.filter { $0.end > t }.map(\.gap).max() ?? 0)
+    }
+}
+
 /// Key handling times, written to the log every 50 keys (avg / max, ms).
 enum Speed {
     enum Kind: String { case down, up, read, stall }

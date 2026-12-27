@@ -416,6 +416,17 @@ for _ in 0..<3 { check("a full stop inside", "ввв.хороошо.ком ", ru
         _ = run("скорсоть ")
         key("⌫").tap()
         check("⌫ after a space", "скорсоть", added(b))
+        // nothing indecent comes up by itself, a right word gets no "↩" button
+        _ = run(" она⏸")
+        func shown(_ start: String) -> String { "\(app.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] %@", start)).count)" }
+        check("no indecent suggestions", "0", shown("онан"))
+        _ = run(" опечатки ")
+        check("no button for a right word", "0", shown("↩"))
+        // the keyboard goes away and comes back with all its keys
+        XCUIDevice.shared.press(.home); sleep(2); app.activate(); sleep(2)
+        if !key("␣").exists { f.tap(); sleep(2) }
+        centers = [:]
+        check("typing after a return to the app", "привет ", run("привет "))
         print("ROBOT fix: \(all - bad) of \(all) ok")
     }
 

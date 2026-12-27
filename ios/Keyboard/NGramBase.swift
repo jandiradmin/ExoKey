@@ -9,11 +9,7 @@ final class NGramBase {
     init?(url: URL) {
         guard let d = try? Data(contentsOf: url, options: .alwaysMapped) else { return nil }
         data = d
-        d.withUnsafeBytes { (p: UnsafeRawBufferPointer) in
-            var s = 0
-            for i in 0..<p.count where p[i] == 10 { starts.append(Int32(s)); s = i + 1 }
-            if s < p.count { starts.append(Int32(s)) }
-        }
+        starts = lineStarts(d)
     }
 
     /// Next words after exactly this context (one word or two words with a space), most likely first.
@@ -48,13 +44,8 @@ final class NGramBase {
         }
     }
 
-    private static let bases: [KeyboardLang: NGramBase] = {
-        var r: [KeyboardLang: NGramBase] = [:]
-        for l in KeyboardLang.allCases {
-            if let u = Bundle.main.url(forResource: l.rawValue, withExtension: "ngr"), let b = NGramBase(url: u) { r[l] = b }
-        }
-        return r
-    }()
+    private static let bases = PerLanguage { l in Bundle.main.url(forResource: l.rawValue, withExtension: "ngr").flatMap(NGramBase.init) }
+    static func warmUp(_ l: KeyboardLang) { _ = bases[l] }
 
     /// The language of the sentence: by the letters of its last word.
     static func lang(of words: [String]) -> KeyboardLang { KeyboardLang.of(words.last ?? "") }

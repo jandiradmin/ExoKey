@@ -37,6 +37,7 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        keyboard.appeared()
         keyboard.fieldChanged()
         keyboard.autoShift()
         People.shared.reload(self)
@@ -53,6 +54,11 @@ final class KeyboardViewController: UIInputViewController {
             for g in cur.gestureRecognizers ?? [] where g.delaysTouchesBegan { g.delaysTouchesBegan = false }
             v = cur.superview
         }
+    }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        keyboard.disappeared()
     }
 
     override func selectionDidChange(_ textInput: UITextInput?) {

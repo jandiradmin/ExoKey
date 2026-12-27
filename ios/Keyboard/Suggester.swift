@@ -205,6 +205,13 @@ final class Suggester {
     /// First the quick rules above, then a search for two slips in one word; the same costs of a slip as on the Mac.
     func look(_ word: String, before: String, lang: KeyboardLang, near: Neighbors) -> (fix: String?, offers: [String]) {
         let key = norm(word, lang)
+        // a word the spelling dictionary confirms ("опечатки") is right, however rare: no "↩ отпечатки"
+        if isReal(key, lang), !unverified(key, lang) { return (nil, []) }
+        let r = search(word, key: key, before: before, lang: lang, near: near)
+        return (r.fix.flatMap { Decency.isRude($0) ? nil : $0 }, r.offers.filter { !Decency.isRude($0) })
+    }
+
+    private func search(_ word: String, key: String, before: String, lang: KeyboardLang, near: Neighbors) -> (fix: String?, offers: [String]) {
         let quick = fixes(key, lang: lang, near: near, final: true, deep: true)
         // only likely slips are offered (not "кей" → "ей": dropping the first letter)
         let offers = quick.filter { $0.p >= 0.25 || $0.w.contains(" ") }.map(\.w)
@@ -294,6 +301,7 @@ final class Suggester {
             let lift = (cands.map(\.f).max() ?? 0) + 1
             cands = fx.prefix(3).enumerated().map { (w: $0.element.w, f: lift + Int($0.element.s / top * 1000) - $0.offset) } + cands
         }
+        cands.removeAll { Decency.isRude($0.w) }
         // rare look-alikes and dictionary noise ("сегодн") next to a frequent word
         let top = cands.map(\.f).max() ?? 0
         cands.removeAll { $0.f * 200 < top }

@@ -196,21 +196,20 @@ final class KeyboardView: UIView {
         isMultipleTouchEnabled = true
         applyGapFill()
         controller.primaryLanguage = lang.locale
-        var expected = CACurrentMediaTime() + 0.05
-        stallTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { _ in
-            let now = CACurrentMediaTime()
-            let late = max(0, now - expected)
-            Speed.add(.stall, late)
-            // the keyboard froze: touches during a freeze can be thrown away by iOS
-            if late > 0.15, late < 30 { KLog.write("MAIN STALL \(Int(late * 1000))ms after \(Speed.lastAction)") }
-            expected = now + 0.05
+        Self.alive += 1
+        // the word files are read here, not on the main thread at the first key
+        DispatchQueue.global(qos: .userInitiated).async {
+            let t0 = CACurrentMediaTime()
+            _ = NGrams.shared
+            for l in KeyboardLang.enabled { _ = WordSet.unverified(l); _ = WordSet.names(l); NGramBase.warmUp(l) }
+            KLog.write("word files ready in \(Int((CACurrentMediaTime() - t0) * 1000))ms")
         }
         bar.onPick = { [weak self] in self?.pick($0) }
         bar.onChip = { [weak self] in self?.applyChip() }
         bar.onSettings = { [weak self] in self?.openSettings() }
         bar.onPhrase = { [weak self] in self?.pickPhrase($0) }
         KLog.removeOldLog()
-        KLog.write("start fullAccess=\(controller.hasFullAccess) group=\(FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: KLog.group) != nil)")
+        KLog.write("start keyboards=\(Self.alive) fullAccess=\(controller.hasFullAccess) group=\(FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: KLog.group) != nil)")
         KLog.defaults.removeObject(forKey: "logLines")      // the old log kept in settings (heavy)
         KLog.write("mode: \(Self.simple ? "simple" : "full")")
         addSubview(bar)
@@ -232,10 +231,42 @@ final class KeyboardView: UIView {
         backgroundColor = UIColor.black.withAlphaComponent(0.02)
     }
 
-    deinit { stallTimer?.invalidate() }
-    override func didMoveToWindow() {
-        super.didMoveToWindow()
-        if window == nil { stallTimer?.invalidate() }
+    /// Keyboards in memory: iOS keeps the ones of other apps for a while.
+    private static var alive = 0
+    deinit { stallTimer?.invalidate(); Self.alive -= 1 }
+
+    /// The keyboard came on the screen: watch for freezes (only in builds with the log).
+    func appeared() {
+        stallTimer?.invalidate()
+        if caps.isEmpty { rebuild() }
+        guard KLog.enabled else { return }
+        Pulse.start()
+        var expected = CACurrentMediaTime() + 0.05
+        stallTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { _ in
+            let now = CACurrentMediaTime()
+            let late = max(0, now - expected)
+            expected = now + 0.05
+            guard late > 0.15 else { Speed.add(.stall, late); return }
+            // the background stood still too: iOS paused the whole keyboard, nothing froze
+            if Pulse.gap(since: now - late) > late * 0.6 { KLog.write("paused by iOS \(Int(late * 1000))ms"); return }
+            Speed.add(.stall, late)
+            // the keyboard froze: touches during a freeze can be thrown away by iOS
+            KLog.write("MAIN STALL \(Int(late * 1000))ms after \(Speed.lastAction)")
+        }
+    }
+
+    /// Off the screen: iOS may keep this view for long (20 of them were counted), so it keeps no timer and no keys.
+    func disappeared() {
+        stallTimer?.invalidate(); stallTimer = nil
+        Pulse.stop()
+        refreshItem?.cancel(); translateItem?.cancel()
+        latest.bump()
+        for t in tracks.values { t.stop() }
+        tracks = [:]
+        card?.removeFromSuperview(); card = nil
+        emoji?.removeFromSuperview(); emoji = nil
+        caps.flatMap { $0 }.forEach { $0.removeFromSuperview() }
+        caps = []
     }
 
     // MARK: building
@@ -829,7 +860,7 @@ final class KeyboardView: UIView {
             lastCorrection = (typed, shown, " ", "")
             lastWasSpace = false
             KLog.write("autocorrect «\(typed)» → «\(shown)»")
-        } else if !tech, let r = ready, !r.fixes.isEmpty {
+        } else if !tech, !keepAsTyped.contains(typed.lowercased()), let r = ready, !r.fixes.isEmpty {
             // not sure which fix: keep offering them for the word just finished
             prevFix = (typed, r.fixes.map { Self.matchCase($0, typed) })
             setChip(typed, Self.matchCase(r.fixes[0], typed))
@@ -920,7 +951,7 @@ final class KeyboardView: UIView {
             DispatchQueue.main.async {
                 guard let self else { return }
                 if let sure, self.mayFix(typed, sure), self.applyLateFix(typed, Self.matchCase(sure, typed), end: end) { return }
-                if let best { self.setChip(typed, Self.matchCase(best, typed)) }
+                if let best, !self.keepAsTyped.contains(typed.lowercased()) { self.setChip(typed, Self.matchCase(best, typed)) }
             }
         }
     }
@@ -1402,8 +1433,8 @@ final class KeyboardView: UIView {
         if word.isEmpty, !symbolsMode, !Self.simple, ctx.last == " " {
             let words = NGrams.sentenceWords(ctx)
             // the user's own habits first, then the built-in base of common pairs ("доброе" → "утро")
-            let mine = NGrams.shared.predict(after: words, limit: 6).filter { knownWord($0) }
-            let common = words.isEmpty ? [] : NGramBase.predict(after: words).filter { w in !mine.contains(w) && knownWord(w) }
+            let mine = NGrams.shared.predict(after: words, limit: 6).filter { knownWord($0) && !Decency.isRude($0) }
+            let common = words.isEmpty ? [] : NGramBase.predict(after: words).filter { w in !mine.contains(w) && knownWord(w) && !Decency.isRude(w) }
             let fit = NGramBase.lang(of: words) == .ru ? Agreement.adjust(mine + common, after: words) { Suggester.main.freq($0, .ru) } : mine + common
             var next = Array(fit.prefix(SuggestionBar.slots)).map { w in
                 People.shared.names.first { $0.lowercased() == w } ?? w }.map { Self.matchCase($0, ctx.trimmingCharacters(in: .whitespaces).last.map { ".!?".contains($0) } == true ? "A" : "a") }
@@ -1525,7 +1556,7 @@ final class KeyboardView: UIView {
                     out = Array(([shown] + out).prefix(SuggestionBar.slots))
                 }
                 // the user's own frequent words go first ("прив" → "привет", "здр" → "здравствуйте")
-                for m in NGrams.shared.frequent(startingWith: word.lowercased()).reversed() where self.knownWord(m)
+                for m in NGrams.shared.frequent(startingWith: word.lowercased()).reversed() where self.knownWord(m) && !Decency.isRude(m)
                     && !out.contains(where: { $0.lowercased() == m }) {
                     out.insert(Self.matchCase(m, word), at: 0)
                 }
