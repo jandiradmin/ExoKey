@@ -302,7 +302,7 @@ footer a:hover { color: var(--fg); }
 <h2>What the app sees</h2>
 <ul>
 <li>Key presses and the text around the cursor.</li>
-<li>With AI suggestions on, the text of the active window. A local model processes it in memory.</li>
+<li>With AI suggestions on, the text of the active window, and for typo correction the current sentence. A local model processes it in memory.</li>
 <li>Text you copy, while the clipboard history is on.</li>
 <li>Protected fields and fields labeled password, PIN or verification code are skipped.</li>
 </ul>
@@ -310,11 +310,12 @@ footer a:hover { color: var(--fg); }
 <p>In <code>~/Library/Application Support/ExoKey/</code>:</p>
 <ul>
 <li><b>Dictionary:</b> words, exceptions, rules and phrases you added or the app learned.</li>
-<li><b>Counters:</b> how many times you typed a word or a pair of neighboring words. Your sentences are not kept. On by default; goes off together with “Learn from my actions”.</li>
+<li><b>Counters:</b> how many times you typed a word or a pair of neighboring words. Words missing from the dictionary are counted too, to learn them after a few uses. Your sentences are not kept. On by default; goes off together with “Learn from my actions”.</li>
 <li><b>Clipboard history:</b> up to 50 recent copies for 7 days. On by default. Copies from password managers and strings that look like a password, a key or a card number are left out, but the app can't recognize every secret.</li>
 <li><b>Your sentences,</b> only if you turn on learning your writing style. Off by default.</li>
 <li><b>Currency rates and the AI model,</b> if you use them.</li>
 <li><b>Ready texts, shortcuts and settings,</b> separately, in <code>~/Library/Preferences/app.exokey.ExoKey.plist</code>.</li>
+<li><b>Copies of the dictionary and counters</b> for the last 7 days, in <code>~/Library/Application Support/top.exo.dictionary-copies</code>, so that they survive if another app deletes the ExoKey folder. They don’t contain your sentences or clipboard history. They stay after you delete ExoKey.</li>
 </ul>
 <p>The log <code>~/Library/Logs/ExoKey.log</code> has no typed text unless you switch on a hidden debug mode.</p>
 <h2>When ExoKey goes online</h2>
@@ -329,7 +330,7 @@ footer a:hover { color: var(--fg); }
 <li>Read the <a href="https://github.com/jandiradmin/ExoKey">code on GitHub</a>.</li>
 </ol>
 <h2>How to delete your data</h2>
-<p>Settings has the buttons “Clear personalization”, “Reset learning” and “Clear clipboard history”. To erase everything, quit ExoKey and delete the folder <code>~/Library/Application Support/ExoKey</code> and the settings file.</p>
+<p>Settings has the buttons “Clear personalization”, “Reset learning” and “Clear clipboard history”. To erase everything, quit ExoKey and delete the folders <code>~/Library/Application Support/ExoKey</code> and <code>~/Library/Application Support/top.exo.dictionary-copies</code> and the settings file.</p>
 <h2>This website</h2>
 <p>Visits and button clicks are counted by Matomo on our own server, without cookies. It receives the page address, the language, the site you came from, browser details and your IP address. If your browser sends Do Not Track, the visit isn't counted. Fonts load from Google Fonts, so Google sees your IP address too.</p>
 <h2 id="cookies">Cookies on the pages of other Exo apps</h2>
