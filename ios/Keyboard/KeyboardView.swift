@@ -22,6 +22,19 @@ final class KeyCap: UIControl {
     private let hint = UILabel()
     var pressed = false { didSet { if KeyboardView.animations || !pressed { updateLook() } } }
 
+    /// The page key that is on ("123" while the number pad is open): lit, with the way back ("АБВ") written under it.
+    var back: String? {
+        didSet {
+            guard back != oldValue else { return }
+            hint.text = back
+            hint.textAlignment = .center
+            hint.textColor = .label
+            accessibilityTraits = back == nil ? .keyboardKey : [.keyboardKey, .selected]
+            updateLook()
+            setNeedsLayout()
+        }
+    }
+
     init(key: Key, row: Int) {
         self.key = key
         self.row = row
@@ -98,13 +111,18 @@ final class KeyCap: UIControl {
         label.frame = bounds.insetBy(dx: 2, dy: 0)
         icon.frame = bounds
         hint.frame = CGRect(x: 0, y: 2, width: bounds.width - 4, height: 12)
+        if back != nil {
+            label.frame = CGRect(x: 2, y: 0, width: bounds.width - 4, height: bounds.height - 12)
+            icon.frame = label.frame
+            hint.frame = CGRect(x: 0, y: bounds.height - 16, width: bounds.width, height: 12)
+        }
         layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: layer.cornerRadius).cgPath
     }
 
     private func updateLook() {
         let normal: UIColor = isSpecial ? KeyboardView.specialColor : KeyboardView.keyColor
         let down: UIColor = isSpecial ? KeyboardView.keyColor : KeyboardView.specialColor
-        backgroundColor = pressed ? down : normal
+        backgroundColor = pressed ? down : back != nil ? .systemOrange : normal
     }
 
     override func traitCollectionDidChange(_ previous: UITraitCollection?) {
@@ -307,10 +325,10 @@ final class KeyboardView: UIView {
             case .char(let s): cap.setTitle(upper && !symbolsMode ? s.uppercased() : s, size: cap.key.isDigit ? 22 : page == .numbers ? 26 : 24)
             case .shift: cap.setIcon(shift == .locked ? "capslock.fill" : shift == .once ? "shift.fill" : "shift")
             case .backspace: cap.setIcon("delete.left")
-            case .symbols: cap.setTitle("#+=", size: 16)
+            case .symbols: cap.setTitle("#+=", size: 16); cap.back = emoji == nil && page == .symbols ? lang.abc : nil
             case .letters: cap.setTitle(lang.abc, size: 16)
-            case .numbers: cap.setTitle("123", size: 16)
-            case .emoji: cap.setIcon("face.smiling")
+            case .numbers: cap.setTitle("123", size: 16); cap.back = emoji == nil && page == .numbers ? lang.abc : nil
+            case .emoji: cap.setIcon("face.smiling"); cap.back = emoji != nil ? lang.abc : nil
             case .globe: cap.setIcon("globe")
             case .space: cap.setTitle("‹  \(lang.title)  ›", size: 15)
             case .ret: cap.setIcon("return")
@@ -328,9 +346,12 @@ final class KeyboardView: UIView {
         let side: CGFloat = 3, top: CGFloat = Self.topHeight + 2, bottom: CGFloat = 4
         // row heights: the digits row is lower (as in SwiftKey)
         let weights = caps.map { $0.first?.key.isDigit == true ? Layouts.digitsRowWeight : 1 }
-        let rowH = (h - top - bottom) / max(1, weights.reduce(0, +))
+        // the bottom row is as high on the number pad as under the letters: its keys never move
+        let last = (h - top - bottom) / (Layouts.digitsRowWeight + 4)
+        let rowH = (h - top - bottom - last) / max(1, weights.dropLast().reduce(0, +))
         var ys: [CGFloat] = [top]
-        for wgt in weights { ys.append(ys.last! + wgt * rowH) }
+        for wgt in weights.dropLast() { ys.append(ys.last! + wgt * rowH) }
+        ys.append(h - bottom)
         rowTops = ys
         // the first layout pass is full-screen, before the keyboard gets its height: redo neighbours on resize
         if bounds.size != lastLayoutSize { lastLayoutSize = bounds.size; needNeighbors = true }
@@ -640,10 +661,10 @@ final class KeyboardView: UIView {
             } else {
                 space()
             }
-        case .symbols: setPage(.symbols)
+        case .symbols: pageKey(.symbols)
         case .letters: setPage(.letters)
-        case .numbers: setPage(.numbers)
-        case .emoji: if emoji == nil { openEmoji() } else { closeEmoji() }
+        case .numbers: pageKey(.numbers)
+        case .emoji: if emoji == nil { openEmoji() } else { closeEmoji(); setPage(.letters) }
         case .globe: if let e = event { controller?.handleInputModeList(from: cap, with: e) }
         default: break
         }
@@ -1135,6 +1156,11 @@ final class KeyboardView: UIView {
 
     // MARK: pages
 
+    /// "#+=" and "123": open the page, or bring the letters back when it is open already.
+    private func pageKey(_ p: KeyboardPage) {
+        if emoji != nil { closeEmoji(); setPage(p) } else { setPage(page == p ? .letters : p) }
+    }
+
     func setPage(_ p: KeyboardPage) {
         guard p != page else { return }
         page = p
@@ -1217,11 +1243,12 @@ final class KeyboardView: UIView {
         let e = EmojiPanel(letters: lang.abc)
         e.onPick = { [weak self] s in self?.tick(); self?.proxy?.insertText(s); self?.lastWasSpace = false }
         e.onBackspace = { [weak self] in self?.tick(); self?.deleteBackward() }
-        e.onLetters = { [weak self] in self?.closeEmoji() }
+        e.onLetters = { [weak self] in self?.closeEmoji(); self?.setPage(.letters) }
         e.onSearch = { [weak self] in self?.startEmojiSearch() }
         addSubview(e)
         emoji = e
         layoutEmoji()
+        refreshTitles()
         KLog.write("emoji: open")
     }
 
@@ -1240,6 +1267,7 @@ final class KeyboardView: UIView {
 
     private func startEmojiSearch() {
         closeEmoji()
+        setPage(.letters)
         emojiQuery = ""
         let s = EmojiSearchStrip()
         s.onPick = { [weak self] e in
@@ -1279,6 +1307,7 @@ final class KeyboardView: UIView {
         emoji?.removeFromSuperview()
         emoji = nil
         caps.flatMap { $0 }.forEach { $0.isHidden = false }
+        refreshTitles()
         scheduleRefresh()
     }
 

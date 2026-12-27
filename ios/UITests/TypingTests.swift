@@ -461,15 +461,28 @@ for _ in 0..<3 { check("a full stop inside", "ввв.хороошо.ком ", ru
         check("calculator 200+15%=", t.hasSuffix("=230"), t)
         t = run(" 5'5\"=")
         check("number pad signs", t.hasPrefix(" 5'5\"="), t)
-        page("letters")
+        page("numbers")          // the lit key brings the letters back
         t = run(" 33 ")
         check("digits on the letters page", t == " 33 ", t)
 
+        // "#+=", "123" and the emoji key never move, the one that is on is marked
+        func places() -> String { ["symbols", "numbers", "emoji", "⏎"].map { n in let r = key(n).frame; return "\(Int(r.minX)),\(Int(r.minY)),\(Int(r.width)),\(Int(r.height))" }.joined(separator: " ") }
+        func shot(_ n: String) { try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/exokey-page-\(n).png")) }
+        let home = places(); shot("letters")
+        for n in ["symbols", "numbers", "emoji"] {
+            key(n).tap(); sleep(1); shot(n)
+            check("keys in place on \(n)", places() == home && key(n).isSelected, "\(home) | \(places())")
+        }
+        key("numbers").tap(); usleep(500_000)
+        check("from emoji to numbers", key("numbers").isSelected && !key("emoji").isSelected && key("°").exists, "")
+        key("numbers").tap(); usleep(500_000)
+        check("letters again", key("й").exists && !key("numbers").isSelected, "")
+
         key("emoji").tap(); sleep(1)
-        // the first emoji of the panel by its place: above "return", at the left edge
+        // the first emoji of the panel by its place: above "return", in the first full column (the recent ones before it may be few)
         let was = text(f)
         let ret = key("⏎").frame
-        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 30, dy: ret.minY - ret.height * 2.5)).tap()
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 90, dy: ret.minY - ret.height * 2.5)).tap()
         usleep(500_000)
         print("ROBOT emoji: «\(text(f).suffix(4))»")
         let emojiShown = text(f) != was

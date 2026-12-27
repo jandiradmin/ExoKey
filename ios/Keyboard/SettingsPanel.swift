@@ -58,9 +58,9 @@ final class SettingsPanel: UIView {
         if KeyboardLang.enabled.contains(.ru) { genderCard() }
 
         section(tr("Клавиши", "Клавіші", "Keys"))
-        card([toggle(tr("Кнопка эмодзи", "Кнопка емодзі", "Emoji key"), "emojiKey", Layouts.emojiKey),
-              toggle(tr("Анимации", "Анімації", "Animations"), "animations", KeyboardView.animations)],
-             tr("Анимации: буква над пальцем и подсветка клавиши.", "Анімації: літера над пальцем і підсвітка клавіші.", "Animations: the letter above the finger and the key highlight."))
+        card([toggle(tr("Кнопка эмодзи", "Кнопка емодзі", "Emoji key"), "emojiKey", Layouts.emojiKey)], nil)
+        card([toggle(tr("Показывать нажатую букву", "Показувати натиснуту літеру", "Show the pressed letter"), "animations", KeyboardView.animations)],
+             tr("Буква всплывает над пальцем, а клавиша меняет цвет.", "Літера з'являється над пальцем, а клавіша змінює колір.", "The letter pops up above your finger and the key changes colour."))
         let strength = UISegmentedControl(items: [tr("слабая", "слабка", "light"), tr("средняя", "середня", "medium"), tr("сильная", "сильна", "strong")])
         strength.selectedSegmentIndex = d.object(forKey: "hapticStrength2") as? Int ?? 0
         strength.addAction(UIAction { [d] _ in d.set(strength.selectedSegmentIndex, forKey: "hapticStrength2") }, for: .valueChanged)
