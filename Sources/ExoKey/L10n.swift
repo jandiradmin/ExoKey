@@ -295,7 +295,7 @@ enum L {
         "set.data": ("Данные", "Дані", "Data"),
         "set.resetLearning": ("Сбросить обучение", "Скинути навчання", "Reset learning"),
         "set.deleteAll": ("Удалить все пользовательские данные", "Видалити всі дані користувача", "Delete all user data"),
-        "set.deleteAll.confirm": ("Удалить словарь, исключения, правила и обучение?", "Видалити словник, винятки, правила й навчання?", "Delete dictionary, exceptions, rules and learning?"),
+        "set.deleteAll.confirm": ("Удалить словарь, исключения, правила, привычки, образцы ваших предложений, историю буфера и копии словаря? Вернуть их будет нельзя.", "Видалити словник, винятки, правила, звички, зразки ваших речень, історію буфера й копії словника? Повернути їх буде неможливо.", "Delete the dictionary, exceptions, rules, habits, samples of your sentences, clipboard history and dictionary copies? This can't be undone."),
         "set.export": ("Экспорт…", "Експорт…", "Export…"),
         "set.import": ("Импорт…", "Імпорт…", "Import…"),
         "set.backup": ("Резервная копия…", "Резервна копія…", "Backup…"),

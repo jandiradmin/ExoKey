@@ -56,7 +56,11 @@ _ = s.checkFile(); s.deleteAll(); check(!s.isWord("alpha", .en), "deleted")
 try! s.restore(from: file); good(s, "restore")
 
 // "Delete all" reaches the copies too
-s.deleteAll(); s.clearPersonalization()
+s.styleAdd("Another private sentence.", app: "x", lang: .en); s.deleteAll()
+check(s.count("next:a b") == 0 && s.styleCount() == 0, "habits and sentences deleted")
+let raw = ["", "-wal"].compactMap { try? Data(contentsOf: URL(fileURLWithPath: UserStore.dbURL.path + $0)) }
+check(!raw.contains { $0.range(of: Data("private sentence".utf8)) != nil || $0.range(of: Data("alpha".utf8)) != nil }, "no traces in the file")
+check(((try? fm.contentsOfDirectory(atPath: UserStore.backupDir.path)) ?? []).isEmpty, "copies deleted")
 try! fm.removeItem(at: UserStore.dir)
 s = UserStore(); check(!s.isWord("alpha", .en) && s.count("next:a b") == 0, "cleared data stays cleared")
 print(failed == 0 ? "ok" : "\(failed) failed")

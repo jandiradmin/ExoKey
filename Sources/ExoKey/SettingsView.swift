@@ -278,7 +278,7 @@ struct SettingsView: View {
         }
         .frame(minWidth: 860, minHeight: 480)
         .confirmationDialog(L.t("set.deleteAll.confirm"), isPresented: $ui.confirmDelete) {
-            Button(L.t("dict.delete"), role: .destructive) { UserStore.shared.deleteAll(); ui.message = "✓" }
+            Button(L.t("dict.delete"), role: .destructive) { UserStore.shared.deleteAll(); StyleMemory.shared.clear(); ClipboardHistory.shared.clear(); ui.message = "✓" }
         }
     }
 

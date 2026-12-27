@@ -165,11 +165,12 @@ final class UserStore: ObservableObject {
         load()
     }
 
-    func deleteAll(kind: EntryKind? = nil, source: EntrySource? = nil) {
-        var conds: [String] = []
-        if let k = kind { conds.append("kind='\(k.rawValue)'") }
-        if let s = source { conds.append("source='\(s.rawValue)'") }
-        exec("DELETE FROM entries" + (conds.isEmpty ? "" : " WHERE " + conds.joined(separator: " AND ")))
+    /// Everything: words, rules, phrases, counters, the user's sentences; VACUUM leaves no traces of them in the file.
+    func deleteAll() {
+        lock.lock(); defer { lock.unlock() }
+        exec("DELETE FROM entries; DELETE FROM ngrams; DELETE FROM style;")
+        exec("VACUUM; PRAGMA wal_checkpoint(TRUNCATE);")
+        ngramCache = [:]
         load()
         renewBackups()
     }
@@ -483,6 +484,7 @@ final class UserStore: ObservableObject {
         let url = Self.backupDir.appendingPathComponent(f.string(from: Date()) + ".sqlite")
         let tmp = Self.backupDir.appendingPathComponent(".new.sqlite")
         try? fm.removeItem(at: tmp)
+        defer { for ext in ["-wal", "-shm", "-journal"] { try? fm.removeItem(atPath: tmp.path + ext) } }
         var ok = Self.copy(db, to: tmp)
         if ok {
             var c: OpaquePointer?
