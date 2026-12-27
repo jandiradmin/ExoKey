@@ -684,11 +684,12 @@ final class KeyboardView: UIView {
         if searchKey(s.lowercased()) { return }
         lastKeyAt = CACurrentMediaTime()
         revisit = nil
+        let fixed = fixAtMark(s)
         proxy?.insertText(s)
         if s == "=" { calculate() }
         lastWasSpace = false
         justPicked = false
-        lastCorrection = nil
+        lastCorrection = fixed
         prevFix = nil
         if s.count == 1, s.first!.isLetter || s == "'" || s == "-" { localWord += s } else { localWord = "" }
         prepareNext()
@@ -720,10 +721,12 @@ final class KeyboardView: UIView {
         if emojiQuery != nil { endEmojiSearch(); return }
         // the last word of a line is learned too ("утро всем⏎")
         let before = proxy?.documentContextBeforeInput ?? ""
-        if before.last?.isLetter == true { learnLastWord(before) }
+        // a new line, not "Send": a message must not change at the moment it goes out
+        let fixed = (proxy?.returnKeyType ?? .default) == .default ? fixLast(before, end: "\n") : nil
+        if before.last?.isLetter == true { learnLastWord(fixed.map { String(before.dropLast($0.typed.count)) + $0.fixed } ?? before) }
         proxy?.insertText("\n")
         localWord = ""
-        lastCorrection = nil
+        lastCorrection = fixed
         lastWasSpace = false
         justPicked = false
         scheduleRefresh()
@@ -785,6 +788,18 @@ final class KeyboardView: UIView {
         }
         justPicked = false
         var before = proxy?.documentContextBeforeInput ?? ""
+        // "првиет. ": the full stop itself fixes nothing (it may go on as "cnn.com"), the space after it does
+        if before.last == ".", let c = fixLast(String(before.dropLast()), end: ". ", minLetters: 5, tail: ".") {
+            before = String(before.dropLast(c.typed.count + 1)) + c.fixed + "."
+            learnLastWord(before)
+            proxy?.insertText(" ")
+            lastCorrection = c
+            lastWasSpace = true
+            localWord = ""
+            autoShift(before + " ")
+            scheduleRefresh()
+            return
+        }
         let typed = Self.word(before)
         if !typed.isEmpty { KLog.write("typed «\(typed)» shown \(lastShown)") }
         // the "↩" button for an earlier word lives for 3 more words (a newer typo replaces it at once)
@@ -807,12 +822,11 @@ final class KeyboardView: UIView {
         if ready == nil, shortcut == nil, !tech, typed.count >= 3, autocorrectOn, !Self.simple { offerPreviousFix(typed, before: String(before.dropLast(typed.count))) }
         if let m = shortcut, m.orig == typed {
             prevFix = (typed, m.expansions)               // still offered after the space
-        } else if autocorrectOn, !Self.simple, !typed.isEmpty, !keepAsTyped.contains(typed.lowercased()), let fix, !People.shared.isName(typed) || fix.lowercased() == typed.lowercased(),
-           fix.lowercased() != typed.lowercased() || capitalsAllowed {
+        } else if let fix, mayFix(typed, fix) {
             let shown = Self.matchCase(fix, typed)
             replaceTail(typed, with: shown)
             before = String(before.dropLast(typed.count)) + shown
-            lastCorrection = (typed, shown)
+            lastCorrection = (typed, shown, " ", "")
             lastWasSpace = false
             KLog.write("autocorrect «\(typed)» → «\(shown)»")
         } else if !tech, let r = ready, !r.fixes.isEmpty {
@@ -840,7 +854,43 @@ final class KeyboardView: UIView {
         if let pf = prevFix { bar.show(pf.fixes, typed: ""); lastShown = pf.fixes; latest.bump() } else { scheduleRefresh() }
     }
 
-    private var lastCorrection: (typed: String, fixed: String)?
+    /// `end`: what stands after the fixed word; `back`: what of it stays when ⌫ brings the typed word back (the mark).
+    private typealias Correction = (typed: String, fixed: String, end: String, back: String)
+    private var lastCorrection: Correction?
+
+    /// May this word be replaced without asking: not one the user took back, not a contact's name.
+    private func mayFix(_ typed: String, _ fix: String) -> Bool {
+        autocorrectOn && !Self.simple && !typed.isEmpty && !keepAsTyped.contains(typed.lowercased())
+            && (!People.shared.isName(typed) || fix.lowercased() == typed.lowercased())
+            && (fix.lowercased() != typed.lowercased() || capitalsAllowed)
+    }
+
+    /// Fixes the word `before` ends with, if its fix is ready; `tail`: what already stands after it in the text.
+    private func fixLast(_ before: String, end: String, minLetters: Int = 3, tail: String = "") -> Correction? {
+        let typed = Self.word(before)
+        guard typed.count >= minLetters, autocorrectOn, !Self.simple, ![.URL, .emailAddress, .webSearch].contains(proxy?.keyboardType ?? .default),
+              !(before.split(whereSeparator: \.isWhitespace).last.map(NGrams.isTech) ?? false),
+              abbrevMatch(typed, before: String(before.dropLast(typed.count))) == nil else { return nil }
+        guard let p = precomputed, p.word == typed else {
+            // typed too fast: worked out now, put in if nothing follows yet (not after a new line)
+            if end != "\n" { offerPreviousFix(typed, before: String(before.dropLast(typed.count)), end: end) }
+            return nil
+        }
+        guard let fix = p.fix, mayFix(typed, fix) else { return nil }
+        let shown = Self.matchCase(fix, typed)
+        replaceTail(typed + tail, with: shown + tail)
+        KLog.write("autocorrect at \(end.debugDescription) «\(typed)» → «\(shown)»")
+        return (typed, shown, end, end == "\n" ? "\n" : end.trimmingCharacters(in: .whitespaces))
+    }
+
+    /// ", ! ? ;" end a word as the space does: a clear typo before the mark is fixed.
+    private func fixAtMark(_ s: String) -> Correction? {
+        guard [",", "!", "?", ";"].contains(s) else { return nil }
+        let before = proxy?.documentContextBeforeInput ?? ""
+        // a long press changes one mark into another ("," → "?"): the fix made at the first one can still be undone
+        if let c = lastCorrection, c.back.count == 1, c.back != "\n", before.hasSuffix(c.fixed) { return (c.typed, c.fixed, s, s) }
+        return fixLast(before, end: s)
+    }
 
     // MARK: previous-word button
 
@@ -860,19 +910,16 @@ final class KeyboardView: UIView {
 
     /// Worked out in the background for a word finished before its fix was ready: a clear fix replaces the word
     /// if nothing was typed after it yet (Backspace still brings it back); otherwise the "↩" button offers it.
-    private func offerPreviousFix(_ typed: String, before: String) {
+    private func offerPreviousFix(_ typed: String, before: String, end: String? = nil) {
         let lang = self.lang, near = self.neighbors
         work.async { [weak self] in
             let sg = Suggester.shared
-            let ff = sg.fixes(sg.norm(typed, lang), lang: lang, near: near, final: true, deep: true)
-            let sure = sg.autocorrect(typed, before: before, lang: lang, near: near, finalFixes: ff) ?? sg.nameCase(typed, lang)
-            let best = ff.first(where: { $0.p >= 0.25 || $0.w.contains(" ") })?.w
+            let found = sg.look(typed, before: before, lang: lang, near: near)
+            let sure = found.fix ?? sg.nameCase(typed, lang)
+            let best = found.offers.first
             DispatchQueue.main.async {
                 guard let self else { return }
-                if let sure, !self.keepAsTyped.contains(typed.lowercased()),
-                   !People.shared.isName(typed) || sure.lowercased() == typed.lowercased(),
-                   sure.lowercased() != typed.lowercased() || self.capitalsAllowed,
-                   self.applyLateFix(typed, Self.matchCase(sure, typed)) { return }
+                if let sure, self.mayFix(typed, sure), self.applyLateFix(typed, Self.matchCase(sure, typed), end: end) { return }
                 if let best { self.setChip(typed, Self.matchCase(best, typed)) }
             }
         }
@@ -890,18 +937,18 @@ final class KeyboardView: UIView {
 
     /// A fix that came after the space: only while the text still ends with "word " (nothing typed after it),
     /// or with the sentence ended by a quick second space ("хорощо. " → "хорошо. ").
-    private func applyLateFix(_ typed: String, _ fixed: String) -> Bool {
+    private func applyLateFix(_ typed: String, _ fixed: String, end mark: String? = nil) -> Bool {
         let before = proxy?.documentContextBeforeInput ?? ""
-        guard let end = [" ", ". ", "? ", "! "].first(where: { before.hasSuffix(typed + $0) }) else { return false }
+        guard let end = (mark.map { [$0] } ?? [" ", ". ", "? ", "! "]).first(where: { before.hasSuffix(typed + $0) }) else { return false }
         let tail = typed + end
         guard localWord.isEmpty, chip == nil || chip?.word == typed else { return false }
         if let c = before.dropLast(tail.count).last, c.isLetter || c.isNumber { return false }
         // the mark may depend on the fixed word ("првиет." → "привет!")
-        let newEnd = end == " " ? " " : SentenceEnd.mark(before.dropLast(tail.count) + fixed)
+        let newEnd = end == " " || mark != nil ? end : SentenceEnd.mark(before.dropLast(tail.count) + fixed)
         for _ in 0..<tail.count { proxy?.deleteBackward() }
         proxy?.insertText(fixed + newEnd)
-        lastCorrection = (typed, fixed + newEnd.dropLast())
-        lastWasSpace = end == " "
+        lastCorrection = mark.map { (typed, fixed, $0, $0.trimmingCharacters(in: .whitespaces)) } ?? (typed, fixed + newEnd.dropLast(), " ", "")
+        lastWasSpace = end == " " || mark?.hasSuffix(" ") == true
         KLog.write("autocorrect (late) «\(typed)» → «\(fixed)»")
         scheduleRefresh()
         return true
@@ -970,11 +1017,12 @@ final class KeyboardView: UIView {
         guard let c = lastCorrection else { return false }
         lastCorrection = nil
         let before = proxy?.documentContextBeforeInput ?? ""
-        guard before.hasSuffix(c.fixed + " ") else { return false }
-        for _ in 0..<(c.fixed.count + 1) { proxy?.deleteBackward() }
-        proxy?.insertText(c.typed)
+        guard before.hasSuffix(c.fixed + c.end) else { return false }
+        for _ in 0..<(c.fixed.count + c.end.count) { proxy?.deleteBackward() }
+        proxy?.insertText(c.typed + c.back)
         keepAsTyped.insert(c.typed.lowercased())
-        localWord = c.typed
+        localWord = c.back.isEmpty ? c.typed : ""
+        lastWasSpace = false
         KLog.write("autocorrect undone «\(c.fixed)» → «\(c.typed)»")
         scheduleRefresh()
         return true
@@ -1450,10 +1498,9 @@ final class KeyboardView: UIView {
                 KLog.write("name for «\(word)» → \(n)")
             }
             // what space would do with this word: worked out here, never on the key press itself
-            let finalFixes = sg.fixes(key, lang: lang, near: near, final: true, deep: true)
-            var fix = sg.autocorrect(word, before: before, lang: lang, near: near, finalFixes: finalFixes)
-            // the "↩" button only for a likely slip (not "кей" → "ей": dropping the first letter)
-            var fixes = Array(finalFixes.filter { $0.p >= 0.25 || $0.w.contains(" ") }.prefix(3).map(\.w))
+            let found = sg.look(word, before: before, lang: lang, near: near)
+            var fix = found.fix
+            var fixes = Array(found.offers.prefix(3))
             // a contact name that isn't a dictionary word: written as in the contacts ("даша" → "Даша"), and
             // a slip with only one such name nearby is fixed to it
             if fix == nil, word.count >= 3, !wordIsReal {
@@ -1940,7 +1987,7 @@ final class SettingsPanel: UIView {
         note.textColor = .secondaryLabel
         note.numberOfLines = 2
         let log = row("Журнал для отладки", on: KLog.enabled) { d.set($0, forKey: "log") }
-        let auto = row(tr("Исправлять опечатки на пробел", "Виправляти помилки на пробіл", "Fix typos on space"), on: d.object(forKey: "autocorrect") as? Bool ?? true) { d.set($0, forKey: "autocorrect") }
+        let auto = row(tr("Автозамена опечаток (⌫ возвращает слово)", "Автозаміна помилок (⌫ повертає слово)", "Fix typos (⌫ brings the word back)"), on: d.object(forKey: "autocorrect") as? Bool ?? true) { d.set($0, forKey: "autocorrect") }
         let simple = row("Простой режим (тест)", on: d.bool(forKey: "simple")) { d.set($0, forKey: "simple") }
         let people = row(tr("Имена и e-mail из контактов", "Імена та e-mail з контактів", "Names and e-mail from contacts"), on: d.object(forKey: "contacts") as? Bool ?? true) { d.set($0, forKey: "contacts") }
         let calc = row(tr("Калькулятор (2+2=)", "Калькулятор (2+2=)", "Calculator (2+2=)"), on: d.object(forKey: "calculator") as? Bool ?? true) { d.set($0, forKey: "calculator") }

@@ -201,6 +201,77 @@ final class Suggester {
         return best.w
     }
 
+    /// What a finished word becomes: `fix` — replaced by itself (⌫ brings the typed word back), `offers` — for the "↩" button.
+    /// First the quick rules above, then a search for two slips in one word; the same costs of a slip as on the Mac.
+    func look(_ word: String, before: String, lang: KeyboardLang, near: Neighbors) -> (fix: String?, offers: [String]) {
+        let key = norm(word, lang)
+        let quick = fixes(key, lang: lang, near: near, final: true, deep: true)
+        // only likely slips are offered (not "кей" → "ей": dropping the first letter)
+        let offers = quick.filter { $0.p >= 0.25 || $0.w.contains(" ") }.map(\.w)
+        if let f = autocorrect(word, before: before, lang: lang, near: near, finalFixes: quick) { return (f, offers) }
+        guard key.count >= 4, word.allSatisfy({ $0.isLetter }), word.dropFirst().allSatisfy({ $0.isLowercase }),
+              !isReal(key, lang) || unverified(key, lang), !isName(key, lang) else { return (nil, offers) }
+        let next = Set(NGramBase.predict(after: NGrams.sentenceWords(before), lang: lang))
+        let own = Double(freq(key, lang))
+        // the likeliest first: a common word, a cheap slip, a usual word after the ones before it
+        let list = slips(key, lang).filter { !isJunk($0.w, lang) }
+            .map { (w: $0.w, f: $0.f, cost: $0.cost, s: log10(Double($0.f)) * 0.9 - $0.cost * 4 + (next.contains($0.w) ? 1.5 : 0)) }
+            .sorted { $0.s > $1.s }
+        guard let best = list.first else { return (nil, offers) }
+        var seen = Set<String>()
+        // in a short word the search finds something near any slang word: the button only for what it would fix
+        let all = ((key.count >= 8 && own == 0 ? list.prefix(3).map(\.w) : []) + offers).filter { seen.insert($0).inserted }
+        let margin = best.s - (list.dropFirst().first?.s ?? -99)
+        // a form met in texts that no spelling dictionary has is slang or a term ("докер") as often as a typo
+        // ("просиходит"): fixed only in a long word, by the plainest slip, into a far more common word
+        // two slips are trusted only in a long word ("Рустаму" is not "Густаву"), a short word has many neighbours
+        let sure = own == 0 ? margin >= (key.count <= 5 ? 1.5 : Self.sureMargin) && best.cost <= (key.count <= 7 ? 1 : 2)
+                && best.f >= (key.count <= 5 ? 1000 : key.count <= 6 ? 400 : 100)
+            : key.count >= 6 && best.cost <= 0.65 && Double(best.f) >= 50 * own && margin >= Self.sureMargin
+        if word.first?.isUppercase == true, Self.isMidSentence(before), !isName(best.w, lang) { return (nil, all) }
+        return (sure ? best.w : nil, all)
+    }
+    private static let sureMargin = 1.0
+
+    /// Dictionary words that `key` may be a slip of, up to the cost allowed for its length (one usual slip, two in a
+    /// long word). Goes letter by letter only through beginnings that real words have, so it takes a few milliseconds.
+    private func slips(_ key: String, _ lang: KeyboardLang) -> [(w: String, f: Int, cost: Double)] {
+        guard let d = dict(lang), let abc = Self.alphabet[lang], let near = Self.keyNeighbors[lang] else { return [] }
+        let c = Array(key), limit = SpellChoice.autoCost(c.count), minF = 100
+        var live: [String: Bool] = [:], best: [String: (f: Int, cost: Double)] = [:], seen: [String: Double] = [:]
+        var steps = 0
+        func alive(_ p: String) -> Bool {
+            if let l = live[p] { return l }
+            let l = d.prefixFreq(p) >= minF
+            live[p] = l
+            return l
+        }
+        func go(_ i: Int, _ p: String, _ cost: Double) {
+            guard cost <= limit, steps < 6000, p.isEmpty || alive(p) else { return }
+            let id = "\(i) \(p)"
+            if let s = seen[id], s <= cost { return }
+            seen[id] = cost
+            steps += 1
+            if i == c.count {
+                let f = d.freq(p)
+                if f >= minF, p != key, cost < best[p]?.cost ?? 99 { best[p] = (f, cost) }
+            } else {
+                go(i + 1, p + String(c[i]), cost)
+                if i + 1 < c.count, c[i] != c[i + 1] { go(i + 2, p + String(c[i + 1]) + String(c[i]), cost + 0.6) }
+                let beside = i > 0 && (c[i] == c[i - 1] || near[c[i - 1]]?.contains(c[i]) == true)
+                    || i + 1 < c.count && (c[i] == c[i + 1] || near[c[i + 1]]?.contains(c[i]) == true)
+                go(i + 1, p, cost + (beside ? 0.6 : 1) + (i == 0 ? 0.3 : 0))
+                for a in abc where a != c[i] {
+                    let close = near[c[i]]?.contains(a) == true
+                    go(i + 1, p + String(a), cost + (close ? 0.55 : i == 0 ? 1.5 : 1.2))
+                }
+            }
+            for a in abc where cost + 0.6 <= limit { go(i, p + String(a), cost + (p.last == a ? 0.6 : 0.9) + (i == 0 ? 0.3 : 0)) }
+        }
+        go(0, "", 0)
+        return best.map { ($0.key, $0.value.f, $0.value.cost) }
+    }
+
     /// "оля" → "Оля", "париж" → "Париж": a word that is only ever a name or a place (never an ordinary word,
     /// so not "вера", "роман", "лена"), typed in lower case.
     func nameCase(_ word: String, _ lang: KeyboardLang) -> String? {

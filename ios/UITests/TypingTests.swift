@@ -380,6 +380,45 @@ final class TypingTests: XCTestCase {
         }
     }
 
+    /// A typo is fixed by itself at a space, a mark and a new line; ⌫ right after brings the typed word back with its mark.
+    func testE_autocorrect() {
+        let f = field()
+        ensureRussian()
+        var bad = 0, all = 0
+        func check(_ name: String, _ want: String, _ got: String) {
+            all += 1
+            if got.lowercased() != want { bad += 1 }
+            print("ROBOT fix \(got.lowercased() == want ? "ok" : "FAILED") \(name): «\(got)» want «\(want)»")
+        }
+        func run(_ script: String) -> String { let b = text(f); return String(play(script + "⏸", f, every: 0.13).dropFirst(b.count)) }
+        func added(_ from: String) -> String { usleep(500_000); return String(text(f).dropFirst(from.count)) }
+        check("space", "сообщение ", run("сообщнеие "))
+        check("two slips", "клавиатура ", run("клаиватцра "))
+        check("full stop and space", "хорошо. ", run("хороошо. "))
+for _ in 0..<3 { check("a full stop inside", "ввв.хороошо.ком ", run("ввв.хороошо.ком ")) }
+        // the question mark: a long press on the full stop
+        var b = text(f)
+        _ = run("сегодян")
+        key(".").press(forDuration: 0.9)
+        var t = added(b)
+        check("mark by a long press", "сегодня" + t.suffix(1), t)
+        key("⌫").tap()
+        t = added(b)
+        check("⌫ brings the word back, the mark stays", "сегодян" + t.suffix(1), t)
+        check("then it is left alone", " сегодян ", run(" сегодян "))
+        // a new line
+        b = text(f)
+        _ = run("рабоатет")
+        key("⏎").tap()
+        check("new line", "работает\n", added(b))
+        // ⌫ after the space
+        b = text(f)
+        _ = run("скорсоть ")
+        key("⌫").tap()
+        check("⌫ after a space", "скорсоть", added(b))
+        print("ROBOT fix: \(all - bad) of \(all) ok")
+    }
+
     /// The other functions: number pad, calculator, long press, emoji, addresses, English, undo, settings.
     func testD_more() {
         let f = field()

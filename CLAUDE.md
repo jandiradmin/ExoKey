@@ -151,9 +151,13 @@ xcodebuild -exportArchive -archivePath build/ExoKey.xcarchive -exportOptionsPlis
   (SwiftKey had none). Fix: `KeyboardView.applyGapFill()` — 2% black fill. **Never make the keyboard background clear.**
   Not the cause (checked): main-thread stalls, the "repeat of the same touch" filter, vibration.
 - Space held 0.45 s → cursor mode (slide moves the cursor, 9 pt per character); a quick swipe on space switches the language.
+- Automatic correction (`Suggester.look`, on by default): at a space, `, ! ? ;`, a full stop + space and a new line (not "Send"); ⌫ right after
+  brings the typed word back, the mark stays, the word is never fixed again (`keepAsTyped`). No model here: quick rules, then a search for two slips
+  with the Mac's slip costs (`SpellChoice.cost` rules). Test on the Mac, no phone: `tools/test/ios-typo/run.sh` (`OLD=1` = quick rules only); robot:
+  `testE_autocorrect`. In the simulator `testD_more` needs the languages ru + en only; its emoji check fails there (also before 2026-12-27).
 - Haptics (`Haptics.swift`): weak 0.45, medium 0.83 (light generator), strong = medium generator 0.8.
 - Next (Yan, 2026-11-28): Ukrainian layout + dictionary; gender rules for uk differ (masc past -в: пішов/зробив, fem -ла).
-- Next: autocorrect that knows neighbouring keys ("подьзоватлб" → "пользователю" found nothing).
+- Next (Yan, 2026-12-27): Spanish, then Portuguese and French; no Chinese, Japanese.
 - Next (Yan, 2026-11-10): after "name@" also offer the domain — the most frequent domains among the contacts'
   e-mails ("@gmail.com" …), not a fixed list.
 

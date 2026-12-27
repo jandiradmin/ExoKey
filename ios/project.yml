@@ -67,6 +67,7 @@ targets:
       - Shared
       - path: ../Sources/ExoKey/WordDictionary.swift
       - path: ../Sources/ExoKey/SentenceEnd.swift
+      - path: ../Sources/ExoKey/SpellChoice.swift
       - path: ../Sources/ExoKey/Abbreviations.swift
       - path: ../Sources/ExoKey/SmartCalc.swift
       - path: ../data/dict/ru.exd
