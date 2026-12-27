@@ -588,7 +588,7 @@ final class Predictor {
         // right after "?" the model tends to answer the question itself — nothing to suggest there
         if text.trimmingCharacters(in: .whitespaces).hasSuffix("?") { return }
         let lang = LayoutManager.shared.currentLang ?? .en
-        let partial = Self.currentWord(text)
+        let partial = Self.currentWord(text), typed = SuggestionText.token(text)
         let s = Settings.shared
         let debug = UserDefaults.standard.bool(forKey: "aiDebug")
 
@@ -611,11 +611,11 @@ final class Predictor {
             streamTask = AIModel.shared.stream(prompt, maxTokens: min(48, 4 + maxWords * 3)) { [weak self] raw, done, cut in
                 guard let self = self, gen == self.generation else { return }
                 // while streaming the last word may be unfinished
-                var out = SuggestionText.extract(raw, afterSpace: afterSpace, midWord: !partial.isEmpty, maxWords: maxWords, cut: !done || cut)
+                var out = SuggestionText.extract(raw, afterSpace: afterSpace, midWord: !partial.isEmpty, maxWords: maxWords, cut: !done || cut, typed: typed)
                 out = SuggestionText.joined(out, to: text)
-                out = self.preferUserWord(out, partial: partial, lang: lang)
+                if !SuggestionText.isAddress(typed) { out = self.preferUserWord(out, partial: partial, lang: lang) }
                 out = self.removeBanned(out, partial: partial, lang: lang)
-                out = self.knownWordsOnly(out, partial: partial, lang: lang, final: done, seen: seen)   // spelling control
+                out = self.knownWordsOnly(out, partial: partial, lang: lang, final: done, seen: seen, typed: typed)   // spelling control
                 if done, out.isEmpty, let f = self.fallback(text, partial: partial, lang: lang) {
                     out = f
                     if debug { Log.write("ai: model had nothing, fallback word") }
@@ -714,17 +714,17 @@ final class Predictor {
             return
         }
         variants!.starts!.removeFirst()
-        let partial = Self.currentWord(v.base), afterSpace = v.base.last == " "
+        let typed = SuggestionText.token(v.base), partial = Self.currentWord(v.base), afterSpace = v.base.last == " "
         let maxWords = Settings.shared.aiPhrases ? max(1, Settings.shared.aiMaxWords) : 1
         let seen = seenWords(v.base)
         var skipped = false             // a repeat: the next beginning is being tried
         var at: Int?                    // where this variant went in the list, once it has a whole word
         streamTask = AIModel.shared.stream(prompt, start: start, maxTokens: min(48, 4 + maxWords * 3)) { [weak self] raw, done, cut in
             guard let self, !skipped, gen == self.generation, self.variants?.base == v.base, self.shownText + self.consumed == v.base else { return }
-            var out = SuggestionText.extract(raw, afterSpace: afterSpace, midWord: !partial.isEmpty, maxWords: maxWords, cut: !done || cut)
+            var out = SuggestionText.extract(raw, afterSpace: afterSpace, midWord: !partial.isEmpty, maxWords: maxWords, cut: !done || cut, typed: typed)
             out = SuggestionText.joined(out, to: v.base)
             out = self.removeBanned(out, partial: partial, lang: lang)
-            out = self.knownWordsOnly(out, partial: partial, lang: lang, final: done, seen: seen)
+            out = self.knownWordsOnly(out, partial: partial, lang: lang, final: done, seen: seen, typed: typed)
             out = self.consumed.isEmpty ? self.applyNames(out, partial: partial, lang: lang) : NameCase.shared.fixWords(out, lang)
             if let i = at {
                 if !out.isEmpty, out != self.variants!.shown[i] {
@@ -764,6 +764,8 @@ final class Predictor {
     /// clearly dominates, or the word the user usually writes next.
     private func fallback(_ text: String, partial: String, lang: Lang) -> String? {
         if Settings.shared.aiWindowContext, let c = contextCompletion(text, partial: partial) { return c }
+        // a word of the dictionary is no part of an address ("admin@site.u" + "ntil")
+        if SuggestionText.isAddress(SuggestionText.token(text)) { return nil }
         if !partial.isEmpty {
             let d = removeBanned(dictCompletion(partial, lang), partial: partial, lang: lang)
             return d.isEmpty ? nil : d
@@ -985,7 +987,7 @@ final class Predictor {
     /// Cuts a suggestion before its first misspelled word. The first word is checked together with what is typed
     /// of it ("соотв" + "етствуют"); a word still being streamed is not shown until it is complete and checked
     /// (showing it and taking it back made suggestions blink and vanish).
-    private func knownWordsOnly(_ s: String, partial: String, lang: Lang, final: Bool, seen: Set<String>) -> String {
+    private func knownWordsOnly(_ s: String, partial: String, lang: Lang, final: Bool, seen: Set<String>, typed: String) -> String {
         var out = ""
         var word = partial
         var pending = ""
@@ -995,7 +997,7 @@ final class Predictor {
                 word.append(ch); pending.append(ch)
             } else {
                 if !word.isEmpty {
-                    guard joined || isKnownWord(word, lang, seen: seen) else { return trimmedEnd(out) }
+                    guard joined || isKnownWord(word, lang, seen: seen) else { return trimmedEnd(Self.withoutPieceOfAddress(out, typed)) }
                     out += pending
                 }
                 word = ""; pending = ""
@@ -1005,8 +1007,16 @@ final class Predictor {
             }
         }
         if !pending.isEmpty, final, joined || isKnownWord(word, lang, seen: seen) { out += pending }
-        else if !pending.isEmpty, joined, out.last == "." { out.removeLast() }     // "site." of "site.us"
+        else if !pending.isEmpty { out = Self.withoutPieceOfAddress(out, typed) }
         return trimmedEnd(out)
+    }
+
+    /// A word of an address is not known (the model made it up, or it is still being written): the whole address goes,
+    /// not "admin@" of "admin@site.us". The same for the "site." of "site.us" in the text.
+    private static func withoutPieceOfAddress(_ s: String, _ typed: String) -> String {
+        let end = SuggestionText.token(s)
+        if SuggestionText.isAddress(end.count == s.count ? typed + end : end) { return String(s.dropLast(end.count)) }
+        return end.last == "." ? String(s.dropLast()) : s
     }
 
     private func trimmedEnd(_ s: String) -> String {
