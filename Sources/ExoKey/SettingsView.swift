@@ -384,6 +384,7 @@ struct SettingsView: View {
                 Text(L.t("set.spell.2")).tag(2)
             }
             .pickerStyle(.segmented)
+            if s.spellMode == 2 { Text(L.t("set.spell.hint")).font(.caption).foregroundStyle(.secondary) }
             Toggle(L.t("set.doubleSpace"), isOn: $s.doubleSpacePeriod)
             Toggle(L.t("set.fixNameCase"), isOn: $s.fixNameCase)
             Toggle(L.t("set.calculator"), isOn: $s.calculator)
@@ -391,7 +392,6 @@ struct SettingsView: View {
         Section(L.t("set.contactsTitle")) {
             Toggle(L.t("set.contacts"), isOn: Binding(get: { s.contactsEnabled },
                                                       set: { s.contactsEnabled = $0; if $0 { ContactPicker.shared.ensureLoaded() } }))
-            Toggle(L.t("set.learnNames"), isOn: $s.learnNames)
         }
         Section(L.t("set.clipboardTitle")) {
             Toggle(L.t("set.clipboard"), isOn: $s.clipboardHistory)
@@ -529,6 +529,7 @@ struct SettingsView: View {
                 Button(L.t("set.deleteAll"), role: .destructive) { ui.confirmDelete = true }
             }
             if !ui.message.isEmpty { Text(ui.message).foregroundStyle(.secondary) }
+            Text(L.t("set.copies")).foregroundStyle(.secondary).font(.caption)
         }
     }
 

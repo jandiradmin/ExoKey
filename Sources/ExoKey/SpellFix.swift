@@ -19,6 +19,9 @@ final class SpellFix {
     // last applied fix, for ⌃⌥Z
     private var applied: (orig: String, fix: String, boundary: String)?
     private var keysSinceApply = 0
+    /// After a replacement made without asking: its layout and the letters typed after it (nil = Backspace is just Backspace)
+    private var autoLang: Lang?
+    private var typedSince: String?
     /// Shortcuts: the other expansions (Tab again takes the next), the words finished in a row with their
     /// boundaries ("и тд"), and the letters typed after the last finished word when the next key came
     private var abbrevRest: [String] = []
@@ -66,9 +69,34 @@ final class SpellFix {
                 guard let d = dicts[l] else { continue }
                 let ix = SpellIndex(lang: l)
                 ix.build(d)
-                DispatchQueue.main.async { self.indexes[l] = ix }
+                DispatchQueue.main.async { self.indexes[l] = ix; self.forgetTypos() }
             }
         }
+    }
+
+    /// A word of the dictionary or one the user added; "по-моему": every part of it. Not a typo or a word not learned yet.
+    func isKnown(_ word: String, _ lang: Lang) -> Bool {
+        if UserStore.shared.isWord(word, lang) { return true }
+        let f = Engine.shared.dicts[lang]?.freq(word) ?? 0
+        if f > 0, f >= 2000 || indexes[lang]?.isUnverified(word) != true { return true }
+        let parts = word.split(separator: "-").map(String.init)
+        return parts.count > 1 && parts.allSatisfy { isKnown($0, lang) }
+    }
+
+    /// Once: typos that earlier versions wrote down (as candidates, word counts, phrases) go away.
+    private func forgetTypos() {
+        let key = "typosForgotten"
+        guard !UserDefaults.standard.bool(forKey: key), indexes.count == Engine.shared.dicts.count else { return }
+        UserDefaults.standard.set(true, forKey: key)
+        let n = UserStore.shared.forget(entry: { e in
+            e.source == .learned && (e.kind == .candidate && self.indexes[e.lang]?.looksLikeTypo(e.word) == true
+                || e.kind == .phrase && !e.word.split(separator: " ").allSatisfy { self.isKnown(String($0), e.lang) })
+        }, counter: { k in
+            let p = k.split(separator: ":", maxSplits: 2).map(String.init)
+            guard p.count == 3, ["uw", "ub", "p"].contains(p[0]), let l = Lang(rawValue: p[1]) else { return false }
+            return !p[2].split(separator: " ").allSatisfy { self.isKnown(String($0), l) }
+        })
+        Log.write("learn: forgot \(n.entries) entries and \(n.counters) counters with typos")
     }
 
     /// Before an unknown word is learned. ALL CAPS abbreviations have no spelling to compare. The answer comes on the main thread.
@@ -83,21 +111,34 @@ final class SpellFix {
 
     // MARK: decision
 
-    /// Correction for a finished word as typed (with case), or nil. Runs on the spell queue.
-    private func correction(_ typed: String, _ lang: Lang, auto: Bool) -> String? {
+    /// The word in lowercase and its frequency when it may be a typo; nil for real words and the user's own.
+    private func suspect(_ typed: String, _ lang: Lang) -> (word: String, freq: Int)? {
         guard let ix = indexes[lang], ix.ready else { return nil }
         let lower = TextNorm.normalize(typed, lang)
         guard lower.count >= 3, lower.allSatisfy({ TextNorm.isLetter($0, lang) || $0 == "-" || $0 == "'" }) else { return nil }
         if UserStore.shared.isWord(lower, lang) || UserStore.shared.isException(lower, lang) { return nil }
-        // written so in something the user copied (a name, a term): maybe not a typo — never replaced by itself,
-        // only offered (the plaque costs nothing to ignore)
-        if auto && ClipboardHistory.shared.contains(word: lower) { return nil }
+        // the user brought it back after a correction: meant so
+        if UserStore.shared.count(Self.keepKey(lower, lang)) > 0 { return nil }
         let wf = Engine.shared.dicts[lang]?.freq(lower) ?? 0
         // a real word stays; a frequency-list word unknown to Hunspell may be a typo
-        if wf > 0 && (!ix.isUnverified(lower) || wf >= 2000) { return nil }
-        guard let (d, cand, cf) = ix.best(for: lower) else { return nil }
-        if wf > 0 && cf < wf * (auto ? 3000 : 100) { return nil }
-        if auto && (d > 2 || cf < 1000) { return nil }
+        return wf > 0 && (!ix.isUnverified(lower) || wf >= 2000) ? nil : (lower, wf)
+    }
+
+    private static func keepKey(_ word: String, _ lang: Lang) -> String { "keep:\(lang.rawValue):\(word)" }
+
+    /// What the word may have been: the typed one first, then the likeliest. Runs on the spell queue.
+    private func options(_ typed: String, _ lang: Lang) -> (list: [String], rare: Bool)? {
+        guard let ix = indexes[lang], let (lower, wf) = suspect(typed, lang) else { return nil }
+        var list = [lower] + SpellChoice.ranked(lower, ix.candidates(for: lower), lang)
+        if let s = split(lower, lang) { list.append(s.fix) }
+        return list.count > 1 ? (list, wf > 0) : nil
+    }
+
+    /// Correction for a finished word as typed (with case), or nil. Runs on the spell queue.
+    private func correction(_ typed: String, _ lang: Lang) -> String? {
+        guard let ix = indexes[lang], let (lower, wf) = suspect(typed, lang),
+              let (d, cand, cf) = ix.best(for: lower) else { return nil }
+        if wf > 0 && cf < wf * 100 { return nil }
         if d >= 3 && cf < 50 { return nil }
         // keep the case the user typed
         var out = cand
@@ -176,12 +217,14 @@ final class SpellFix {
 
     // MARK: entry points from Engine
 
-    /// Word finished with a space or punctuation. Mode 1: offer a plaque; mode 2: replace right away.
+    /// Word finished with a space or punctuation. Mode 1: offer a plaque; mode 2: replace right away when the model is
+    /// sure (`mayReplace`: nothing else speaks against it), else offer. `before`: the sentence up to the word.
     /// `others`: the same keys in the other active layouts. A word that is no word in any layout may be a typo in
     /// another one ("vt;levbh" → "между мир"): that is only offered, and Tab also switches the layout.
     /// `afterReturn`: the word ended a line. In a chat Return sent it, so it is offered only if it is still in the
     /// field, and Tab replaces it there by its position (never by erasing back over the line break).
-    func wordFinished(_ typed: String, lang: Lang, boundary: String, others: [Lang: String] = [:], afterReturn: Bool = false) {
+    func wordFinished(_ typed: String, lang: Lang, boundary: String, others: [Lang: String] = [:], afterReturn: Bool = false,
+                      before: String = "", mayReplace: Bool = false) {
         let mode = Settings.shared.spellMode
         guard mode > 0, !Engine.shared.formula, !Snippets.shared.isAsking else { return }
         if indexes.isEmpty { warmUp(); return }
@@ -193,36 +236,100 @@ final class SpellFix {
             texts[lang] = typed
             let any = others.isEmpty ? nil : self.anyLayoutCorrection(texts, typedLang: lang)
             let cross = any.map { $0.lang != lang } ?? false
-            let fix = cross || (any != nil && mode == 1) ? any!.fix : self.correction(typed, lang, auto: mode == 2)
-            guard let fix = fix else { return }
-            DispatchQueue.main.async {
-                guard gen == self.generation else { return }        // user typed further
-                guard let after = self.typedAfter else { return }
-                if afterReturn {
-                    guard let rv = self.wordBeforeLineBreak(typed) else {
-                        Log.write("spell: the word is no longer in the field after Return — nothing offered"); return
+            // the dictionary's own answer: another layout, a word after Return, no model
+            let byDictionary = { (cross ? any!.fix : self.correction(typed, lang) ?? any?.fix) }
+            guard !cross, !afterReturn, AIModel.shared.state == .ready else {
+                guard let fix = byDictionary() else { return }
+                DispatchQueue.main.async { self.show(typed, fix, gen, boundary, cross ? any!.lang : nil, lang, afterReturn) }
+                return
+            }
+            guard let o = self.options(typed, lang) else { return }
+            let copied = ClipboardHistory.shared.contains(word: o.list[0])     // written so in something copied: a name, a term
+            let prompt = SpellChoice.prompt(before: before, typed: typed, options: o.list)
+            AIModel.shared.choose(prompt, count: o.list.count) { p in
+                guard gen == self.generation else { return }
+                guard let p else {
+                    Log.write("spell: no answer from the model")
+                    self.queue.async {
+                        guard let fix = byDictionary() else { return }
+                        DispatchQueue.main.async { self.show(typed, fix, gen, boundary, nil, lang, false) }
                     }
-                    // the app's capital letter stays
-                    let fix = rv.shown.first?.isUppercase == true && fix.first?.isLowercase == true ? NameCase.capitalize(fix) : fix
-                    self.offer = (rv.shown, fix, "")
-                    self.offerLang = cross ? any!.lang : nil
-                    self.revisit = (rv.element, rv.range, fix)
-                    let placed = self.showPanel(fix)
-                    Stats.add(.spellShown)
-                    Log.write("spell: offered after Return (\(placed))" + (cross ? " \(lang.rawValue)→\(any!.lang.rawValue)" : "") + Log.words("\(typed) → \(fix)"))
-                } else if mode == 2 && !cross {
-                    guard after.isEmpty else { return }          // the user already typed on: don't touch
-                    self.replace(orig: typed, fix: fix, boundary: boundary)
-                    Stats.add(.spellAccepted)
-                    Log.write("spell: auto" + Log.words("\(typed) → \(fix)"))
-                } else {
-                    self.offer = (typed, fix, boundary)
-                    self.offerLang = cross ? any!.lang : nil
-                    let placed = self.showPanel(fix)
-                    Stats.add(.spellShown)
-                    Log.write("spell: offered (\(placed))" + (cross ? " \(lang.rawValue)→\(any!.lang.rawValue)" : "") + Log.words("\(typed) → \(fix)") + " app=\(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "-")")
+                    return
+                }
+                switch SpellChoice.verdict(typed: o.list[0], options: o.list, p: p, rare: o.rare, lang) {
+                case .keep: Log.write("spell: the model keeps the word" + Log.words(typed))
+                case .offer(let w): self.show(typed, self.withCase(w, typed: typed, lang), gen, boundary, nil, lang, false)
+                case .replace(let w):
+                    let fix = self.withCase(w, typed: typed, lang)
+                    let app = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? ""
+                    // code editors and terminals: a changed name breaks the code
+                    if mode == 2, mayReplace, !copied, !Settings.shared.aiExcludedApps.contains(app),
+                       let after = self.typedAfter, after == Engine.shared.wordOnScreen {
+                        self.replaceByItself(typed, fix, boundary, after, lang)
+                    } else { self.show(typed, fix, gen, boundary, nil, lang, false) }
                 }
             }
+        }
+    }
+
+    private func replaceByItself(_ typed: String, _ fix: String, _ boundary: String, _ after: String, _ lang: Lang) {
+        guard fix != typed else { return }
+        Injector.backspaces(typed.count + boundary.count + after.count)
+        Injector.type(fix + boundary + after)
+        Predictor.shared.noteInserted(fix + boundary + after, erased: typed.count + boundary.count + after.count)
+        applied = (typed, fix, boundary)
+        appliedAbbrev = false
+        keysSinceApply = 0
+        autoLang = lang
+        typedSince = after
+        UserStore.shared.unlearn(TextNorm.normalize(typed, lang), lang)
+        Engine.shared.wordReplaced(typed, fix, lang)
+        Stats.add(.spellAccepted)
+        Log.write("spell: auto after=\(after.count)" + Log.words("\(typed) → \(fix)"))
+        Predictor.shared.hide()
+        Predictor.shared.schedule()
+    }
+
+    /// A click, an arrow, another field: Backspace there has nothing to do with the last replacement, and an answer
+    /// of the model still on its way must not change the text there.
+    func caretElsewhere() { typedSince = nil; autoLang = nil; generation += 1 }
+
+    /// Backspace right after a replacement, or after erasing back to it: the user's word returns and is left alone from now on.
+    private func bringBack() {
+        guard let a = applied, let lang = autoLang, let since = typedSince else { return }
+        applied = nil; autoLang = nil; typedSince = nil
+        Injector.backspaces(a.fix.count + a.boundary.count + since.count)
+        Injector.type(a.orig + a.boundary + since)
+        Predictor.shared.noteInserted(a.orig + a.boundary + since, erased: a.fix.count + a.boundary.count + since.count)
+        let w = TextNorm.normalize(a.orig, lang)
+        _ = UserStore.shared.bump(Self.keepKey(w, lang))
+        _ = UserStore.shared.bump("seen:\(lang.rawValue):\(w)")
+        Stats.add(.spellUndone)
+        Log.write("spell: brought back with Backspace" + Log.words(a.orig))
+    }
+
+    /// The plaque, unless the user typed further.
+    private func show(_ typed: String, _ fix: String, _ gen: Int, _ boundary: String, _ other: Lang?, _ lang: Lang, _ afterReturn: Bool) {
+        let cross = other != nil
+        guard gen == self.generation, self.typedAfter != nil, fix != typed else { return }
+        if afterReturn {
+            guard let rv = self.wordBeforeLineBreak(typed) else {
+                Log.write("spell: the word is no longer in the field after Return — nothing offered"); return
+            }
+            // the app's capital letter stays
+            let fix = rv.shown.first?.isUppercase == true && fix.first?.isLowercase == true ? NameCase.capitalize(fix) : fix
+            self.offer = (rv.shown, fix, "")
+            self.offerLang = other
+            self.revisit = (rv.element, rv.range, fix)
+            let placed = self.showPanel(fix)
+            Stats.add(.spellShown)
+            Log.write("spell: offered after Return (\(placed))" + (cross ? " \(lang.rawValue)→\(other!.rawValue)" : "") + Log.words("\(typed) → \(fix)"))
+        } else {
+            self.offer = (typed, fix, boundary)
+            self.offerLang = other
+            let placed = self.showPanel(fix)
+            Stats.add(.spellShown)
+            Log.write("spell: offered (\(placed))" + (cross ? " \(lang.rawValue)→\(other!.rawValue)" : "") + Log.words("\(typed) → \(fix)") + " app=\(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "-")")
         }
     }
 
@@ -256,6 +363,13 @@ final class SpellFix {
     func keyDown(code: UInt16, flags: CGEventFlags, char: String?) -> Bool {
         keysSinceApply += 1
         let plain = flags.intersection([.maskCommand, .maskControl, .maskAlternate]).isEmpty
+        if autoLang != nil, let since = typedSince {
+            if plain, code == 51 {
+                if keysSinceApply == 1 || since.isEmpty { bringBack(); dismiss(); return true }
+                typedSince!.removeLast()
+            } else if plain, let c = char, c.count == 1, c.first!.isLetter { typedSince! += c }
+            else if !Settings.shared.hkUndo.matches(code: code, flags: flags) { caretElsewhere() }
+        }
         // Tab / Esc belong to the AI suggestion when one is on screen: accepting a typo fix instead of the phrase
         // the user is looking at was confusing (and a revisited-word fix could replace the wrong text)
         if isOffering && plain && !flags.contains(.maskShift) && !Predictor.shared.isVisible {
@@ -330,6 +444,8 @@ final class SpellFix {
         Injector.backspaces(o.orig.count + o.boundary.count + after.count)
         Injector.type(o.fix + o.boundary + after)
         applied = (o.orig, o.fix, o.boundary)
+        autoLang = nil; typedSince = nil
+        for l in Lang.allCases { UserStore.shared.unlearn(TextNorm.normalize(o.orig, l), l) }
         keysSinceApply = 0
         Stats.add(.spellAccepted)
         // the fix is in another layout and nothing of the next word is typed yet: continue in that layout
@@ -350,12 +466,14 @@ final class SpellFix {
         Injector.backspaces(orig.count + boundary.count)
         Injector.type(fix + boundary)
         applied = (orig, fix, boundary)
+        autoLang = nil; typedSince = nil
         keysSinceApply = 0
     }
 
     /// ⌃⌥Z right after a fix: brings back what was typed and remembers the word.
     func undoLast() -> Bool {
         guard let a = applied, keysSinceApply <= 1 else { return false }
+        if autoLang != nil, typedSince != nil { bringBack(); return true }
         applied = nil
         Injector.backspaces(a.fix.count + a.boundary.count)
         Injector.type(a.orig + a.boundary)
@@ -372,7 +490,7 @@ final class SpellFix {
     func fixNow(_ typed: String, lang: Lang, boundary: String) {
         if indexes.isEmpty { warmUp() }
         queue.async {
-            let fix = self.correction(typed, lang, auto: false)
+            let fix = self.correction(typed, lang)
             DispatchQueue.main.async {
                 guard let fix = fix else { Notifier.show(L.t("spell.none")); return }
                 self.replace(orig: typed, fix: fix, boundary: boundary)
@@ -427,7 +545,7 @@ final class SpellFix {
         let cur = LayoutManager.shared.currentLang
         let lang: Lang = cyr ? (cur == .uk || cur == .ru ? cur! : .ru) : .en
         queue.async {
-            guard let fix = self.correction(word, lang, auto: false) else { return }
+            guard let fix = self.correction(word, lang) else { return }
             DispatchQueue.main.async {
                 self.generation += 1
                 self.offer = (word, fix, "")

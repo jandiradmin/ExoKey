@@ -181,6 +181,7 @@ final class Engine {
     private func code(_ k: KeyStroke) -> UInt16 { k.code }
 
     func reset() {
+        SpellFix.shared.caretElsewhere()
         snippetKeys = []
         Snippets.shared.forget()
         lastBoundary = nil
@@ -688,7 +689,8 @@ final class Engine {
                     for a in active where a.lang != screen { others[a.lang] = a.text(keys) }
                 }
                 SpellFix.shared.wordFinished(l.text(keys), lang: screen, boundary: ret ? "" : cur.char(ks) ?? "", others: others,
-                                             afterReturn: ret)
+                                             afterReturn: ret, before: typedSentence,
+                                             mayReplace: !continuation && !startedAfterErase && (sentenceStart || !startsUpper(keys)))
             } else if kind != .control, continuation, let l = layouts.layouts[screen], !untouchableCase(keys, final: true),
                       let w = Self.wordBeforeCaret(endingWith: l.text(keys)) {
                 // the word continues text typed earlier (after a suggestion, backspace, a click): check the whole word
@@ -719,6 +721,8 @@ final class Engine {
     private func learnPhrase(word: String, lang: Lang, sentenceEnd: Bool) {
         guard settings.learnPhrases, settings.aiPersonalization else { sentence = []; return }
         if sentenceLang != lang { sentence = []; sentenceLang = lang }
+        // a phrase with a typo in it is no phrase to offer later
+        guard word.isEmpty || SpellFix.shared.isKnown(word, lang) else { sentence = []; return }
         if !word.isEmpty { sentence.append(word) }
         if sentence.count > 4 { sentence.removeFirst() }
         for n in [3, 4] where sentence.count >= n {
@@ -763,7 +767,8 @@ final class Engine {
             learnPhrase(word: core(keys, lang), lang: lang, sentenceEnd: false)
             // the user's own vocabulary (word counts only) — completes their words first ("земсн" → "земснаряд")
             let w = core(keys, lang)
-            if settings.learning, w.count >= 3, w.count <= 32, w.allSatisfy({ TextNorm.isLetter($0, lang) || $0 == "-" || $0 == "'" }) {
+            // only real words: a typo counted here once came back as a suggestion. A new word counts after it was learned
+            if settings.learning, w.count >= 3, w.count <= 32, SpellFix.shared.isKnown(w, lang) {
                 _ = store.bump("uw:\(lang.rawValue):\(w)")
                 // word pairs within a sentence: after "external" this user writes "power"
                 if let p = prevTyped, p.lang == lang, !sentenceStart || p.word != w { _ = store.bump("ub:\(lang.rawValue):\(p.word) \(w)") }
@@ -956,6 +961,20 @@ final class Engine {
         onStateChange?()
     }
 
+    /// A capital letter inside a sentence: a name, never corrected without asking.
+    private func startsUpper(_ keys: [KeyStroke]) -> Bool { keys.first.map { $0.shift != $0.caps } ?? false }
+
+    /// The letters of the word being typed, as they are on screen.
+    var wordOnScreen: String { screenLang.flatMap { layouts.layouts[$0]?.text(keys) } ?? "" }
+
+    /// The word before the caret was corrected by itself (or put back): what is remembered of the text follows.
+    func wordReplaced(_ old: String, _ new: String, _ lang: Lang) {
+        let a = TextNorm.normalize(old, lang), b = TextNorm.normalize(new, lang)
+        if let r = typedSentence.range(of: a, options: .backwards) { typedSentence.replaceSubrange(r, with: b) }
+        last = nil
+        prevTyped = SpellFix.shared.isKnown(b, lang) ? (b, lang) : nil
+    }
+
     // MARK: - Undo
 
     private var canUndoAutoFix: Bool {
@@ -1124,8 +1143,7 @@ final class Engine {
         if wordScore(word, to) == 0, isLearnable(word, to) {
             // converting by hand says which layout was meant, not that the word is spelled right
             SpellFix.shared.looksLikeTypo(word, to, abbreviation: isAbbreviation(keys)) { [store] typo in
-                if typo { Log.write("learn: converted word looks like a typo, stays a candidate len=\(word.count)") }
-                _ = store.touch(typo ? .candidate : .word, to, word, uses: 1)
+                if !typo { _ = store.touch(.word, to, word, uses: 1) }
             }
         }
     }
@@ -1148,27 +1166,27 @@ final class Engine {
         guard settings.learning, correction.map({ $0.manual }) ?? !disabled, let l = layouts.layouts[lang] else { return }
         guard let w = candidate(keys, l), isLearnable(w, lang), wordScore(w, lang) == 0 else { return }
         if store.isException(w, lang) { return }
-        // Names, places (Capitalized) and abbreviations (ALL CAPS) are learned faster
-        let ups = keys.map { $0.shift != $0.caps }
-        let isName = ups.first == true && !ups.dropFirst().contains(true)
         let isAbbr = isAbbreviation(keys)
-        let threshold = settings.learnNames && (isName || isAbbr) ? min(2, settings.repeatCount) : settings.repeatCount
+        let threshold = settings.repeatCount
         switch settings.addMode {
         case .immediate:
             SpellFix.shared.looksLikeTypo(w, lang, abbreviation: isAbbr) { [store] typo in
-                _ = store.touch(typo ? .candidate : .word, lang, w, uses: 1)
+                if !typo { _ = store.touch(.word, lang, w, uses: 1) }
             }
         case .confirm:
-            _ = store.touch(.candidate, lang, w, uses: 1)
-        case .repeated:
-            let e = store.touch(.candidate, lang, w, uses: 1)
-            guard e.uses >= threshold else { return }
-            // a slip repeated is still a slip: it stays a candidate until the user confirms it in the dictionary
             SpellFix.shared.looksLikeTypo(w, lang, abbreviation: isAbbr) { [store] typo in
-                if typo { Log.write("learn: looks like a typo, stays a candidate len=\(w.count)"); return }
-                guard let c = store.find(.candidate, lang, w) else { return }
-                store.delete(c)
-                _ = store.touch(.word, lang, w, uses: e.uses)
+                if !typo { _ = store.touch(.candidate, lang, w, uses: 1) }
+            }
+        case .repeated:
+            // written that many times and never corrected, it is the user's word, a slip or not. Until then what looks
+            // like a slip is only counted: the list of candidates is no list of the user's typos
+            SpellFix.shared.looksLikeTypo(w, lang, abbreviation: isAbbr) { [store] typo in
+                let k = "seen:\(lang.rawValue):\(w)"
+                let n = typo ? store.bump(k) : store.touch(.candidate, lang, w, uses: 1).uses
+                guard n >= threshold else { return }
+                store.setCount(k, 0)
+                if let c = store.find(.candidate, lang, w) { store.delete(c) }
+                _ = store.touch(.word, lang, w, uses: n)
                 Notifier.show(L.t("notif.learned", w))
                 Log.write("learn: new word len=\(w.count)")
             }

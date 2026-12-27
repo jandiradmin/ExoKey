@@ -132,7 +132,6 @@ final class Settings: ObservableObject {
     @Published var aiTextbook: Bool { didSet { d.set(aiTextbook, forKey: "aiTextbook") } }
     @Published var aiMyStyle: Bool { didSet { d.set(aiMyStyle, forKey: "aiMyStyle") } }
     @Published var checkUpdates: Bool { didSet { d.set(checkUpdates, forKey: "checkUpdates"); if checkUpdates { Updater.shared.start() } } }
-    @Published var learnNames: Bool { didSet { d.set(learnNames, forKey: "learnNames") } }
     @Published var implicitUndo: Bool { didSet { d.set(implicitUndo, forKey: "implicitUndo") } }
     /// bundle id -> layout language to switch to when the app becomes active
     @Published var appLayouts: [String: String] { didSet { d.set(appLayouts, forKey: "appLayouts") } }
@@ -162,13 +161,13 @@ final class Settings: ObservableObject {
             "repeatCount": 3, "undosToException": 2, "notifications": true, "uiLang": UILang.system.rawValue,
             "excludedApps": ["com.apple.Terminal", "com.googlecode.iterm2", "com.apple.keychainaccess"],
             "activeLangs": ["en", "ru", "uk"],
-            "aiEnabled": false, "aiMode": AIMode.model.rawValue, "aiPhrases": true, "badgeMode": 1, "spellMode": 1, "abbreviations": Abbreviations.defaultText, "fixNameCase": false, "aiLearnStyle": false, "aiVariant": AIVariant.fast.rawValue, "aiWindowContext": true, "aiMaxWords": 10, "aiDelay": 80, "aiConfidence": 1,
+            "aiEnabled": false, "aiMode": AIMode.model.rawValue, "aiPhrases": true, "badgeMode": 1, "spellMode": 2, "abbreviations": Abbreviations.defaultText, "fixNameCase": false, "aiLearnStyle": false, "aiVariant": AIVariant.fast.rawValue, "aiWindowContext": true, "aiMaxWords": 10, "aiDelay": 80, "aiConfidence": 1,
             "aiLangs": ["en", "ru", "uk"], "aiPersonalization": true, "learnPhrases": false,
             "aiExcludedApps": ["com.apple.Terminal", "com.googlecode.iterm2", "com.microsoft.VSCode",
                                "com.todesktop.230313mzl4w4u92", "com.apple.dt.Xcode", "dev.zed.Zed", "dev.warp.Warp-Stable",
                                "com.mitchellh.ghostty", "net.kovidgoyal.kitty", "org.alacritty", "com.sublimetext.4",
                                "com.jetbrains.*", "com.apple.keychainaccess"], "skipAllCaps": true,
-            "calculator": true, "contactsEnabled": true, "checkUpdates": true, "aiTextbook": false, "aiMyStyle": false, "learnNames": true, "implicitUndo": true,
+            "calculator": true, "contactsEnabled": true, "checkUpdates": true, "aiTextbook": false, "aiMyStyle": false, "implicitUndo": true,
             "clipboardHistory": true, "clipboardAssist": true,
         ])
         enabled = d.bool(forKey: "enabled")
@@ -210,7 +209,6 @@ final class Settings: ObservableObject {
         checkUpdates = d.bool(forKey: "checkUpdates")
         aiTextbook = d.bool(forKey: "aiTextbook")
         aiMyStyle = d.bool(forKey: "aiMyStyle")
-        learnNames = d.bool(forKey: "learnNames")
         implicitUndo = d.bool(forKey: "implicitUndo")
         clipboardHistory = d.bool(forKey: "clipboardHistory")
         clipboardAssist = d.bool(forKey: "clipboardAssist")

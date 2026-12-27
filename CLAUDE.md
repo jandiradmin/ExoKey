@@ -62,6 +62,12 @@ scripts/build_app.sh --install     # swift build (release, arm64) → build/ExoK
 - `Layouts` (LayoutManager) — TIS input sources; `select()` marks expected switches; external switches go to `Engine` via `onChange`.
 - `KeyLayout` — UCKeyTranslate key→char per layout.
 - `WordDictionary` — EXD2 binary dictionaries (mmap, prefix frequencies, `topK`). `SpellIndex` + `SpellFix` — typo hints (plaque, Tab/Esc), revisit-word check.
+- `SpellChoice` — typos by meaning: `SpellIndex.candidates` (up to 8, keyboard distance) → the model picks a number (`AIModel.choose`, ~0.1 s) →
+  keep / offer (Tab) / replace. `spellMode` 2 (replace) is the default for new installs; without the model (`aiEnabled` is off until the user
+  downloads it), in `aiExcludedApps` and for a capital inside a sentence it only offers. Backspace right after = the typed word returns and is
+  left alone (`keep:` counter). Test on 101 sentences with the running app: `tools/test/typo/run.sh`.
+- Learning: a new word joins the dictionary after `repeatCount` (3) uses, typos too (`seen:` counters; a corrected use doesn't count).
+  Habits (`uw:`, `ub:`, `p:`) count only known words (`SpellFix.isKnown`): typos used to come back as suggestions.
 - `Predictor` — AI ghost text: `readContext`, prompt, stream from `AIModel`, filters (`extract`, `knownWordsOnly`, `repeatsTyped`…), `fallback()`.
   Current behaviour = the early "model leads" logic (Yan rejected dictionary-led suggestions and partial-word ghosts).
 - `Subtitle` — translation line under the text after a 1 s pause: ru/uk → en, en → corrected en + meaning in the user's
@@ -78,6 +84,9 @@ scripts/build_app.sh --install     # swift build (release, arm64) → build/ExoK
   Models in `~/Library/Application Support/ExoKey/`: `model-fast.gguf` (Qwen3-4B-Instruct-2507 Q4_K_M, default), `model-base.gguf` (experimental).
 - `WindowContext` — conversation text around the field (AX tree, pruned; per-pid cache), `ScreenText` — OCR fallback (ScreenCaptureKit + Vision).
 - `UserStore` — SQLite: words, exceptions, rules, candidates, phrases, banned, n-gram counts (`NSRecursiveLock`!).
+  The data folder was deleted three times by AppCleaner's SmartDelete (deleting a second ExoKey.app takes the data along). SQLite can read
+  nothing from a deleted file on macOS (error 6922), so `checkFile` rewrites the database from memory; daily copies (7) are in
+  `~/Library/Application Support/top.exo.dictionary-copies`, `restoreIfLost` brings the newest back. Test: `tools/test/store/main.swift` (command inside).
 - `SmartCalc` — inline calculator on the ExoCalc engine (SwiftPM dependency `ExoCalcCore` from github.com/jandiradmin/ExoCalc, branch main;
   `swift package update ExoCalc` pulls engine changes): finds the longest expression at the end of the line before "="
   ("купим 1 btc in usd ="), rates (open.er-api, NBU, CoinGecko) cached in App Support `rates.json`, refreshed on "=" when >4 h.
@@ -103,6 +112,7 @@ scripts/build_app.sh --install     # swift build (release, arm64) → build/ExoK
 - Checks: `tools/.venv/bin/python tools/test/site/check.py [folder]` (all pages in Chrome, statistics blocked), `node tools/test/site/layouts.mjs` (converter).
 - Statistics on the ExoKey pages: only our Matomo without cookies, `docs/js/site.js` (events `download_github`, `download_site`, `brew_copy`, `github_open`, `converter_use`,
   `donate_open`, `other_app_open`). No Google Analytics, no Impact there. Other projects' pages still have their own scripts.
+- Next release: `/privacy/` must name the folder with the dictionary copies (it stays after ExoKey is deleted); the guide must describe automatic correction and Backspace.
 - `/privacy/` and the trust block describe what the code does: recheck them on every release (0.3.2 has no Google translator, the next one does).
 - `exokey.top/download/`: copies of releases, outside git, `server/site/fetch-release.sh` (called by `release.sh`); nginx rules: `server/site/nginx.conf`.
 - `docs/guide/{,uk/,ru/}index.html` user guide.

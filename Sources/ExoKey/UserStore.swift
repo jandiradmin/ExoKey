@@ -34,21 +34,27 @@ final class UserStore: ObservableObject {
     private let lock = NSRecursiveLock()
     private var index: [String: Int] = [:]   // key(kind,lang,word) -> entries index
 
+    /// Application Support (a test points it somewhere else).
+    static var base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+
     static var dir: URL {
-        let u = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let u = base
             .appendingPathComponent("ExoKey", isDirectory: true)
         try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
         return u
     }
     static var dbURL: URL { dir.appendingPathComponent("user.sqlite") }
 
-    private init() {
+    init() {
+        restoreIfLost()
         open()
         load()
+        loadNgrams()
     }
 
     private func open() {
         guard sqlite3_open(Self.dbURL.path, &db) == SQLITE_OK else { db = nil; return }
+        defer { fileID = Self.inode(Self.dbURL) }
         exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")
         exec("""
         CREATE TABLE IF NOT EXISTS entries(
@@ -77,9 +83,12 @@ final class UserStore: ObservableObject {
         lock.lock(); defer { lock.unlock() }
         var out: [UserEntry] = []
         var st: OpaquePointer?
+        var whole = false       // a failed read (the file was deleted) must not empty the memory: it is the last copy
         let sql = "SELECT id,word,lang,kind,target,target_lang,uses,undos,created,last_used,source FROM entries"
         if sqlite3_prepare_v2(db, sql, -1, &st, nil) == SQLITE_OK {
-            while sqlite3_step(st) == SQLITE_ROW {
+            while true {
+                let step = sqlite3_step(st)
+                guard step == SQLITE_ROW else { whole = step == SQLITE_DONE; break }
                 func s(_ i: Int32) -> String? { sqlite3_column_text(st, i).map { String(cString: $0) } }
                 guard let w = s(1), let l = Lang(rawValue: s(2) ?? ""), let k = EntryKind(rawValue: s(3) ?? "") else { continue }
                 out.append(UserEntry(id: sqlite3_column_int64(st, 0), word: w, lang: l, kind: k,
@@ -91,6 +100,7 @@ final class UserStore: ObservableObject {
             }
         }
         sqlite3_finalize(st)
+        guard whole else { Log.write("store: read failed, the words in memory stay"); return }
         entries = out
         rebuildIndex()
     }
@@ -161,12 +171,14 @@ final class UserStore: ObservableObject {
         if let s = source { conds.append("source='\(s.rawValue)'") }
         exec("DELETE FROM entries" + (conds.isEmpty ? "" : " WHERE " + conds.joined(separator: " AND ")))
         load()
+        renewBackups()
     }
 
     /// Learning: reset counters of learned rules/candidates.
     func resetLearning() {
         exec("DELETE FROM entries WHERE source='learned'; UPDATE entries SET uses=0, undos=0;")
         load()
+        renewBackups()
     }
 
     // MARK: n-gram counters (phrases typed / suggestions accepted / rejected) — no reload, cheap
@@ -189,10 +201,35 @@ final class UserStore: ObservableObject {
         return n
     }
 
+    func setCount(_ key: String, _ n: Int) {
+        lock.lock(); defer { lock.unlock() }
+        if ngramCache == nil { loadNgrams() }
+        ngramCache?[key] = n > 0 ? n : nil
+        var st: OpaquePointer?
+        let sql = n > 0 ? "INSERT OR REPLACE INTO ngrams(key,count) VALUES(?,?)" : "DELETE FROM ngrams WHERE key=?"
+        if sqlite3_prepare_v2(db, sql, -1, &st, nil) == SQLITE_OK {
+            bind(st, 1, key)
+            if n > 0 { sqlite3_bind_int(st, 2, Int32(clamping: n)) }
+            sqlite3_step(st)
+        }
+        sqlite3_finalize(st)
+    }
+
+    /// The word was corrected: this time doesn't count towards learning it.
+    func unlearn(_ word: String, _ lang: Lang) {
+        let k = "seen:\(lang.rawValue):\(word)", n = count(k)
+        if n > 0 { setCount(k, n - 1) }
+        if var c = find(.candidate, lang, word), c.source == .learned {
+            c.uses -= 1
+            if c.uses > 0 { upsert(c) } else { delete(c) }
+        }
+    }
+
     func clearStats() {
         lock.lock(); defer { lock.unlock() }
         exec("DELETE FROM ngrams WHERE key LIKE 'stat:%'")
         ngramCache = nil
+        renewBackups()
     }
 
     func count(_ key: String) -> Int {
@@ -205,13 +242,41 @@ final class UserStore: ObservableObject {
         lock.lock(); defer { lock.unlock() }
         var m: [String: Int] = [:]
         var st: OpaquePointer?
+        var whole = false
         if sqlite3_prepare_v2(db, "SELECT key,count FROM ngrams", -1, &st, nil) == SQLITE_OK {
-            while sqlite3_step(st) == SQLITE_ROW {
+            while true {
+                let step = sqlite3_step(st)
+                guard step == SQLITE_ROW else { whole = step == SQLITE_DONE; break }
                 if let k = sqlite3_column_text(st, 0) { m[String(cString: k)] = Int(sqlite3_column_int(st, 1)) }
             }
         }
         sqlite3_finalize(st)
-        ngramCache = m
+        if whole || ngramCache == nil { ngramCache = m }
+    }
+
+    /// Removes the entries and counters picked by the caller, from the copies too.
+    func forget(entry: (UserEntry) -> Bool, counter: (String) -> Bool) -> (entries: Int, counters: Int) {
+        lock.lock(); defer { lock.unlock() }
+        if ngramCache == nil { loadNgrams() }
+        let es = entries.filter(entry), ks = (ngramCache ?? [:]).keys.filter(counter)
+        guard !es.isEmpty || !ks.isEmpty else { return (0, 0) }
+        exec("BEGIN")
+        var st: OpaquePointer?
+        if sqlite3_prepare_v2(db, "DELETE FROM entries WHERE kind=? AND lang=? AND word=?", -1, &st, nil) == SQLITE_OK {
+            for e in es {
+                bind(st, 1, e.kind.rawValue); bind(st, 2, e.lang.rawValue); bind(st, 3, e.word)
+                sqlite3_step(st); sqlite3_reset(st)
+            }
+        }
+        sqlite3_finalize(st); st = nil
+        if sqlite3_prepare_v2(db, "DELETE FROM ngrams WHERE key=?", -1, &st, nil) == SQLITE_OK {
+            for k in ks { bind(st, 1, k); sqlite3_step(st); sqlite3_reset(st); ngramCache?[k] = nil }
+        }
+        sqlite3_finalize(st)
+        exec("COMMIT")
+        load()
+        renewBackups()
+        return (es.count, ks.count)
     }
 
     /// Clears personalization of autocomplete: learned/accepted phrases and counters.
@@ -220,6 +285,7 @@ final class UserStore: ObservableObject {
         exec("DELETE FROM ngrams; DELETE FROM entries WHERE kind IN ('phrase','banned') AND source != 'manual';")
         ngramCache = [:]
         load()
+        renewBackups()
     }
 
     var phrases: [UserEntry] { entries.filter { $0.kind == .phrase } }
@@ -350,9 +416,17 @@ final class UserStore: ObservableObject {
     }
 
     func backup(to url: URL) throws {
-        exec("PRAGMA wal_checkpoint(FULL)")
-        if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
-        try FileManager.default.copyItem(at: Self.dbURL, to: url)
+        lock.lock(); defer { lock.unlock() }
+        _ = checkFile()
+        let fm = FileManager.default
+        let tmp = url.deletingLastPathComponent().appendingPathComponent(".\(url.lastPathComponent).new")
+        try? fm.removeItem(at: tmp)
+        guard Self.copy(db, to: tmp) else {
+            try? fm.removeItem(at: tmp)
+            throw NSError(domain: "ExoKey", code: 1, userInfo: [NSLocalizedDescriptionKey: lastError])
+        }
+        if fm.fileExists(atPath: url.path) { try fm.removeItem(at: url) }
+        try fm.moveItem(at: tmp, to: url)
     }
 
     func restore(from url: URL) throws {
@@ -362,7 +436,113 @@ final class UserStore: ObservableObject {
             try? FileManager.default.removeItem(at: p)
         }
         try FileManager.default.copyItem(at: url, to: Self.dbURL)
+        ngramCache = nil
         open()
         load()
+    }
+
+    // MARK: protection against a deleted data folder
+
+    /// Uninstallers (AppCleaner's SmartDelete) take the data folder away together with a deleted second copy of ExoKey.
+    /// The open file goes on working then, and everything is lost at the next start: seen on 2026-12-11, -24 and -26.
+    /// So: copies in a folder of their own, a check of the file, and the newest copy comes back by itself.
+    static var backupDir: URL { base.appendingPathComponent("top.exo.dictionary-copies", isDirectory: true) }
+    private static let keptBackups = 7
+    private var fileID: UInt64?
+    /// Set when the data was lost and came back; the app tells the user.
+    private(set) var restoredFromCopy = false
+
+    private static func inode(_ u: URL) -> UInt64? {
+        ((try? FileManager.default.attributesOfItem(atPath: u.path))?[.systemFileNumber] as? NSNumber)?.uint64Value
+    }
+
+    /// Copies the open database (not the file at its path, which may be gone).
+    private static func copy(_ from: OpaquePointer?, to url: URL) -> Bool {
+        var out: OpaquePointer?
+        defer { sqlite3_close(out) }
+        guard let from, sqlite3_open(url.path, &out) == SQLITE_OK,
+              let b = sqlite3_backup_init(out, "main", from, "main") else { return false }
+        let done = sqlite3_backup_step(b, -1) == SQLITE_DONE
+        return sqlite3_backup_finish(b) == SQLITE_OK && done
+    }
+
+    private static var backups: [URL] {      // newest first; the names are dates
+        ((try? FileManager.default.contentsOfDirectory(at: backupDir, includingPropertiesForKeys: nil)) ?? [])
+            .filter { $0.pathExtension == "sqlite" && !$0.lastPathComponent.hasPrefix(".") }
+            .sorted { $0.lastPathComponent > $1.lastPathComponent }
+    }
+
+    /// One copy a day, the last seven. An empty store is not copied. The user's sentences (`style`) are left out.
+    func autoBackup() {
+        lock.lock(); defer { lock.unlock() }
+        if ngramCache == nil { loadNgrams() }
+        guard !entries.isEmpty || !(ngramCache ?? [:]).isEmpty else { return }
+        let fm = FileManager.default
+        try? fm.createDirectory(at: Self.backupDir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
+        let url = Self.backupDir.appendingPathComponent(f.string(from: Date()) + ".sqlite")
+        let tmp = Self.backupDir.appendingPathComponent(".new.sqlite")
+        try? fm.removeItem(at: tmp)
+        var ok = Self.copy(db, to: tmp)
+        if ok {
+            var c: OpaquePointer?
+            ok = sqlite3_open(tmp.path, &c) == SQLITE_OK
+                && sqlite3_exec(c, "PRAGMA journal_mode=DELETE; DELETE FROM style; VACUUM;", nil, nil, nil) == SQLITE_OK
+            sqlite3_close(c)
+        }
+        // rename() replaces today's copy in one step: there is always a whole one
+        guard ok, rename(tmp.path, url.path) == 0 else {
+            try? fm.removeItem(at: tmp)
+            Log.write("store: copy failed")
+            return
+        }
+        for old in Self.backups.dropFirst(Self.keptBackups) { try? fm.removeItem(at: old) }
+    }
+
+    /// The user cleared something: the old copies must not keep it.
+    private func renewBackups() {
+        for u in Self.backups { try? FileManager.default.removeItem(at: u) }
+        autoBackup()
+    }
+
+    private func restoreIfLost() {
+        guard Self.inode(Self.dbURL) == nil, let last = Self.backups.first else { return }
+        for ext in ["-wal", "-shm"] { try? FileManager.default.removeItem(atPath: Self.dbURL.path + ext) }
+        do {
+            try FileManager.default.copyItem(at: last, to: Self.dbURL)
+            restoredFromCopy = true
+            Log.write("store: the database was gone, back from the copy \(last.lastPathComponent)")
+        } catch { Log.write("store: the copy did not come back: \(error.localizedDescription)") }
+    }
+
+    /// The file was deleted or moved away while ExoKey runs: written again from memory. True when that happened.
+    /// (macOS lets SQLite read nothing from a deleted file, error 6922, so its own copy function is no help here.)
+    func checkFile() -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        guard let id = fileID, Self.inode(Self.dbURL) != id else { return false }
+        let words = entries, counts = ngramCache ?? [:]
+        sqlite3_close_v2(db); db = nil
+        let other = Self.inode(Self.dbURL) != nil      // somebody put another database there: it counts
+        if !other {
+            for ext in ["-wal", "-shm"] { try? FileManager.default.removeItem(atPath: Self.dbURL.path + ext) }
+        }
+        open()
+        if !other {
+            exec("BEGIN")
+            for e in words { _ = upsertNoReload(e) }
+            var st: OpaquePointer?
+            if sqlite3_prepare_v2(db, "INSERT OR REPLACE INTO ngrams(key,count) VALUES(?,?)", -1, &st, nil) == SQLITE_OK {
+                for (k, n) in counts {
+                    bind(st, 1, k); sqlite3_bind_int(st, 2, Int32(clamping: n))
+                    sqlite3_step(st); sqlite3_reset(st)
+                }
+            }
+            sqlite3_finalize(st)
+            exec("COMMIT")
+        }
+        load()
+        loadNgrams()
+        Log.write("store: the database was gone; now \(entries.count) entries, \(ngramCache?.count ?? 0) counters")
+        return true
     }
 }

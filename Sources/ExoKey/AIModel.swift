@@ -84,6 +84,7 @@ final class AIModel: NSObject, ObservableObject, URLSessionDownloadDelegate {
     func download() {
         if case .downloading = state { return }
         state = .downloading(0)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         Log.write("ai: download start")
         if serverBinary == nil {
             phase = 1
@@ -104,6 +105,7 @@ final class AIModel: NSObject, ObservableObject, URLSessionDownloadDelegate {
     /// Deletes the chosen model only; the engine goes too when no other model is left.
     func remove() {
         stop()
+        knownModel = nil
         let fm = FileManager.default
         try? fm.removeItem(at: modelFile)
         if !Self.variants.values.contains(where: { fm.fileExists(atPath: dir.appendingPathComponent($0.file).path) }) {
@@ -183,8 +185,27 @@ final class AIModel: NSObject, ObservableObject, URLSessionDownloadDelegate {
         return loadedAdapters.enumerated().map { ["id": $0.offset, "scale": $0.element == on ? 1.0 : 0.0] }
     }
 
+    /// The model that worked before; its files gone without the user's "remove" is worth telling.
+    private var knownModel: String? {
+        get { UserDefaults.standard.string(forKey: "aiModelSeen") }
+        set { UserDefaults.standard.set(newValue, forKey: "aiModelSeen") }
+    }
+
+    /// The files were deleted from outside: suggestions would silently shrink to words from the dictionary.
+    func checkFiles() {
+        guard Settings.shared.aiEnabled, Settings.shared.aiMode == .model, !isInstalled else { return }
+        if case .downloading = state { return }
+        if process != nil { stop() }
+        if case .failed = state {} else { state = .notInstalled }
+        guard knownModel == Self.current.file else { return }
+        knownModel = nil        // told once
+        Log.write("ai: the model files are gone")
+        Notifier.show(L.t("ai.lost"))
+    }
+
     func start() {
-        guard Settings.shared.aiMode == .model, isInstalled, process == nil, let bin = serverBinary else { return }
+        guard Settings.shared.aiMode == .model, process == nil else { return }
+        guard isInstalled, let bin = serverBinary else { checkFiles(); return }
         state = .starting
         // kill a server left over from a previous ExoKey run
         let k = Process()
@@ -240,6 +261,7 @@ final class AIModel: NSObject, ObservableObject, URLSessionDownloadDelegate {
                 guard let self = self else { return }
                 if (resp as? HTTPURLResponse)?.statusCode == 200 {
                     self.state = .ready
+                    self.knownModel = Self.current.file
                     Log.write("ai: ready")
                 } else if attempt < 120 {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.waitHealthy(attempt: attempt + 1) }
@@ -407,6 +429,22 @@ final class AIModel: NSObject, ObservableObject, URLSessionDownloadDelegate {
             let text = obj?["content"] as? String
             let limit = (obj?["stopped_limit"] as? Bool) == true || (obj?["stop_type"] as? String) == "limit"
             DispatchQueue.main.async { completion(text, limit) }
+        }.resume()
+    }
+
+    /// Which of the options the user meant (SpellChoice): their probabilities, nil when there is no answer in time.
+    func choose(_ prompt: String, count: Int, completion: @escaping ([Double]?) -> Void) {
+        guard state == .ready else { completion(nil); return }
+        var req = URLRequest(url: URL(string: "http://127.0.0.1:\(Self.port)/completion")!)
+        req.httpMethod = "POST"
+        req.timeoutInterval = 1
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        var body = SpellChoice.request(prompt, slot: Self.chatSlot)
+        body["lora"] = loadedAdapters.indices.map { ["id": $0, "scale": 0.0] as [String: Any] }
+        req.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        URLSession.shared.dataTask(with: req) { data, _, _ in
+            let p = data.map { SpellChoice.answer($0, count: count) } ?? []
+            DispatchQueue.main.async { completion(p.isEmpty ? nil : p) }
         }.resume()
     }
 

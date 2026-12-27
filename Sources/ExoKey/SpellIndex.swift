@@ -115,6 +115,24 @@ final class SpellIndex {
         return (bb.d, String(decoding: chars[a..<b], as: UTF16.self), Int(freqs[bb.idx]))
     }
 
+    /// Every word close to this one, for the model to choose from; the first key may be a neighbouring one ("зочу" → "хочу").
+    func candidates(for word: String) -> [(word: String, freq: Int)] {
+        let w = Array(word.utf16)
+        guard ready, w.count >= 3, w.count < 63 else { return [] }
+        let k = Self.maxDist(w.count)
+        var out: [(String, Int)] = []
+        var prev2 = [Int](repeating: 0, count: 64), prev = prev2, cur = prev2
+        for first in Set([w[0], w[1]] + SpellChoice.neighbours(w[0], lang)) {
+            for idx in buckets[first] ?? 0..<0 {
+                let a = Int(starts[idx]), m = Int(starts[idx + 1]) - a
+                if abs(m - w.count) > k || m >= 63 { continue }
+                let d = chars.withUnsafeBufferPointer { Self.osa(w, $0, a, m, k, &prev2, &prev, &cur) }
+                if d > 0, d <= k { out.append((String(decoding: chars[a..<a + m], as: UTF16.self), Int(freqs[idx]))) }
+            }
+        }
+        return out
+    }
+
     /// Optimal string alignment distance with early cutoff.
     private static func osa(_ s: [UInt16], _ c: UnsafeBufferPointer<UInt16>, _ off: Int, _ m: Int, _ k: Int,
                             _ p2: inout [Int], _ p1: inout [Int], _ cur: inout [Int]) -> Int {

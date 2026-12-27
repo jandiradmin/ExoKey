@@ -93,6 +93,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         Translate.shared.start()
         let t = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.checkSecureInput() }
         t.tolerance = 2
+        if UserStore.shared.restoredFromCopy { Notifier.show(L.t("store.lost")) }
+        UserStore.shared.autoBackup()
+        let files = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { _ in
+            if UserStore.shared.checkFile() { Notifier.show(L.t("store.lost")) }
+            AIModel.shared.checkFiles()
+        }
+        files.tolerance = 10
+        Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { _ in UserStore.shared.autoBackup() }.tolerance = 300
         if !settings.firstRunDone {
             settings.firstRunDone = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.openSettings() }
