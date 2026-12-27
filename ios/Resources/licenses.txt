@@ -28,7 +28,7 @@ SOFTWARE.
 
 
 ────────────────────
-Word frequencies (Russian, Ukrainian, English) and Russian next words
+Word frequencies (Russian, Ukrainian, English, Spanish) and Russian next words
 
 FrequencyWords by Hermit Dave, https://github.com/hermitdave/FrequencyWords
 License: CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/
@@ -47,6 +47,13 @@ Emoji names
 
 Unicode CLDR, Copyright © Unicode, Inc., Unicode License v3, https://www.unicode.org/license.txt
 Changes: merged for three languages into one list.
+
+────────────────────
+Spanish word forms (downloaded with the language; modified version: expanded to word forms and converted to ExoKey's own format)
+
+LibreOffice dictionaries es_ES and es_MX by Santiago Bosio and contributors (RLA-ES), https://github.com/sbosio/rla-es
+Source: https://github.com/LibreOffice/dictionaries/tree/master/es
+License (one of the three offered): Mozilla Public License 1.1 or later, https://www.mozilla.org/MPL/1.1/
 
 ────────────────────
 Ukrainian word forms

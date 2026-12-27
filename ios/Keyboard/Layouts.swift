@@ -1,19 +1,30 @@
 import UIKit
 
 enum KeyboardLang: String, CaseIterable {
-    case en, ru, uk
-    var title: String { switch self { case .en: return "English"; case .ru: return "Русский"; case .uk: return "Українська" } }
-    var locale: String { switch self { case .en: return "en-US"; case .ru: return "ru-RU"; case .uk: return "uk-UA" } }
+    case en, ru, uk, es
+    var title: String { switch self { case .en: return "English"; case .ru: return "Русский"; case .uk: return "Українська"; case .es: return "Español" } }
+    var locale: String { switch self { case .en: return "en-US"; case .ru: return "ru-RU"; case .uk: return "uk-UA"; case .es: return "es-ES" } }
     /// The language for the dictionaries and text rules
-    var dict: Lang { Lang(rawValue: rawValue)! }
+    var dict: Lang { Lang(rawValue: rawValue) ?? .en }          // the Mac app doesn't know the newer ones: Latin rules
     /// The key that brings the letters back
-    var abc: String { self == .en ? "ABC" : "АБВ" }
-    var isCyrillic: Bool { self != .en }
+    var abc: String { isCyrillic ? "АБВ" : "ABC" }
+    var isCyrillic: Bool { self == .ru || self == .uk }
+    /// Letters with a mark that people leave out or mistake ("cancion" → "canción").
+    var marks: [Character: String] { self == .es ? ["a": "á", "e": "é", "i": "í", "o": "ó", "u": "úü", "n": "ñ"] : [:] }
+
+    /// The word file of a language ("exd" words, "unv" unconfirmed forms, "nam" names, "ngr" next words): inside the
+    /// app, or downloaded by the ExoKey app into the shared folder.
+    func file(_ ext: String) -> URL? {
+        if let u = Bundle.main.url(forResource: rawValue, withExtension: ext) { return u }
+        guard let u = LanguagePack.folder?.appendingPathComponent("\(rawValue).\(ext)"), FileManager.default.fileExists(atPath: u.path) else { return nil }
+        return u
+    }
+    var installed: Bool { file("exd") != nil }
 
     /// The languages switched on in the settings (at least one), in the order the space swipe goes through them.
     static var enabled: [KeyboardLang] {
         let on = KLog.defaults.stringArray(forKey: "langs") ?? ["ru", "en"]
-        let l = [KeyboardLang.ru, .uk, .en].filter { on.contains($0.rawValue) }
+        let l = [KeyboardLang.ru, .uk, .en, .es].filter { on.contains($0.rawValue) && $0.installed }
         return l.isEmpty ? [.ru, .en] : l
     }
     var next: KeyboardLang {
@@ -24,11 +35,15 @@ enum KeyboardLang: String, CaseIterable {
     /// The keyboard's language now (set by the keyboard), for words whose letters fit both Cyrillic languages.
     static var current: KeyboardLang = .ru
 
-    /// The language of a word by its letters: Latin → en; "і ї є ґ" → uk, "ы э ъ ё" → ru; other Cyrillic words
+    /// The language of a word by its letters: "ñ á é í ó ú" → es, other Latin words go with the keyboard's Latin language; "і ї є ґ" → uk, "ы э ъ ё" → ru; other Cyrillic words
     /// go with the keyboard's Cyrillic language (or the first one switched on).
     static func of(_ w: String) -> KeyboardLang {
         let s = w.lowercased()
-        guard s.unicodeScalars.contains(where: { (0x400...0x4FF).contains($0.value) }) else { return .en }
+        guard s.unicodeScalars.contains(where: { (0x400...0x4FF).contains($0.value) }) else {
+            let e = enabled
+            if e.contains(.es), s.contains(where: { "ñáéíóú".contains($0) }) { return .es }
+            return !current.isCyrillic ? current : e.first { !$0.isCyrillic } ?? .en
+        }
         if s.contains(where: { "іїєґ".contains($0) }) { return .uk }
         if s.contains(where: { "ыэъё".contains($0) }) { return .ru }
         if current.isCyrillic { return current }
@@ -60,7 +75,7 @@ enum Layouts {
     /// Letter rows fill the width, as in SwiftKey: English has 10 keys in a row, Russian 11.
     static func grid(_ rows: [[Key]]) -> CGFloat { rows.map { $0.reduce(0) { $0 + $1.width } }.max() ?? grid }
     /// ⇧ and ⌫: as wide as a letter in Russian (9 letters between them), 1.5 letters in English (7 letters).
-    static func edge(_ lang: KeyboardLang) -> CGFloat { lang == .en ? 1.5 : 1.0 }
+    static func edge(_ lang: KeyboardLang) -> CGFloat { lang.isCyrillic ? 1.0 : 1.5 }
     /// The digits row is lower than the letter rows.
     static let digitsRowWeight: CGFloat = 0.82
 
@@ -87,6 +102,12 @@ enum Layouts {
                 row("qwertyuiop", alts: ["e": ["é", "è", "ê", "ë"], "u": ["ú", "ü"], "i": ["í", "ï"], "o": ["ó", "ö"]]),
                 row("asdfghjkl", alts: ["a": ["á", "à", "ä"], "s": ["ß"]]),
                 [Key(kind: .shift, width: edge)] + row("zxcvbnm", alts: ["c": ["ç"], "n": ["ñ"]]) + [Key(kind: .backspace, width: edge)],
+            ]
+        case .es:
+            return [
+                row("qwertyuiop", alts: ["e": ["é"], "u": ["ú", "ü"], "i": ["í"], "o": ["ó"]]),
+                row("asdfghjklñ", alts: ["a": ["á"]]),
+                [Key(kind: .shift, width: edge)] + row("zxcvbnm", alts: ["c": ["ç"]]) + [Key(kind: .backspace, width: edge)],
             ]
         case .ru:
             return [
@@ -139,7 +160,7 @@ enum Layouts {
     /// The emoji key on the letters page (a setting, on by default).
     static var emojiKey: Bool { KLog.defaults.object(forKey: "emojiKey") as? Bool ?? true }
 
-    static func bottom(_ page: KeyboardPage, globe: Bool) -> [Key] {
+    static func bottom(_ page: KeyboardPage, globe: Bool, lang: KeyboardLang) -> [Key] {
         // proportions of SwiftKey's bottom row (11-key grid)
         // [#+=][123][🙂] stand in the same place on every page; the one that is on is lit, a tap on it brings the letters back
         var r = [Key(kind: .symbols, width: 1.3), Key(kind: .numbers, width: 1.1)]
@@ -147,7 +168,7 @@ enum Layouts {
         if emojiKey { r.append(Key(kind: .emoji, width: 1.1)) }
         r.append(Key(kind: .space))
         if page != .numbers {          // the pad has "." and the signs of its own
-            r.append(Key(kind: .char("."), alts: ["?", ",", "!", "/", "'", "\"", "-", ":", ";"], width: 1.2))
+            r.append(Key(kind: .char("."), alts: lang == .es ? ["?", "¿", ",", "!", "¡", "/", "\"", "-", ":", ";"] : ["?", ",", "!", "/", "'", "\"", "-", ":", ";"], width: 1.2))
         }
         r.append(Key(kind: .ret, width: 1.3))
         return r

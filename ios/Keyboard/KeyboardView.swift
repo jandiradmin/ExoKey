@@ -303,7 +303,7 @@ final class KeyboardView: UIView {
         case .symbols: rows = [Layouts.digits] + Layouts.symbols
         case .numbers: rows = Layouts.numbers          // the pad has its own digits: no digits row on top
         }
-        rows.append(Layouts.bottom(page, globe: showGlobe))
+        rows.append(Layouts.bottom(page, globe: showGlobe, lang: lang))
         rows = Layouts.dedupe(rows)
         caps = rows.enumerated().map { r, row in row.map { KeyCap(key: $0, row: r) } }
         for cap in caps.flatMap({ $0 }) {
@@ -460,7 +460,10 @@ final class KeyboardView: UIView {
         nextQueue.async { [weak self] in
             let sg = Suggester.next
             var next: [Character: Int] = [:]
-            for ch in letters { next[ch] = sg.prefixFreq(prefix + String(ch), lang) }
+            for ch in letters {
+                // "canci" goes on with "ó": the key is "o"
+                next[ch] = ([ch] + Array(lang.marks[ch] ?? "")).reduce(0) { $0 + sg.prefixFreq(prefix + String($1), lang) }
+            }
             let base = prefix.isEmpty ? Int.max : sg.prefixFreq(prefix, lang)
             DispatchQueue.main.async { self?.nextTable = (prefix, lang, base, next) }
         }

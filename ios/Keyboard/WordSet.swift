@@ -61,11 +61,11 @@ final class WordSet {
         }
     }
 
-    private static let sets = PerLanguage { l in Bundle.main.url(forResource: l.rawValue, withExtension: "unv").flatMap(WordSet.init) }
+    private static let sets = PerLanguage { l in l.file("unv").flatMap(WordSet.init) }
     static func unverified(_ l: KeyboardLang) -> WordSet? { sets[l] }
 
     /// First names and place names (lower case, all forms: "даша", "дашу"), never "fixed" into other words.
-    private static let nameSets = PerLanguage { l in Bundle.main.url(forResource: l.rawValue, withExtension: "nam").flatMap(WordSet.init) }
+    private static let nameSets = PerLanguage { l in l.file("nam").flatMap(WordSet.init) }
     static func names(_ l: KeyboardLang) -> WordSet? { nameSets[l] }
 }
 

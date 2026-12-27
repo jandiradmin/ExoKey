@@ -1,7 +1,7 @@
 import Foundation
 
 /// How a sentence ends when the user presses space twice: "? " for a question ("А как прошло", "Где ты"),
-/// "! " for a greeting or thanks ("Привет, Саша", "Дякую"), else ". ". Russian, Ukrainian, English.
+/// "! " for a greeting or thanks ("Привет, Саша", "Дякую"), else ". ". Russian, Ukrainian, English, Spanish.
 /// Shared by the Mac app and the iPhone keyboard.
 enum SentenceEnd {
     /// The words of a piece of text (lower case, letters only).
@@ -18,6 +18,7 @@ enum SentenceEnd {
         "who", "what", "where", "when", "why", "how", "which", "whose", "whom",
         "do", "does", "did", "is", "are", "am", "was", "were", "can", "could", "will", "would", "should", "shall", "may",
         "have", "has",
+        "qué", "quién", "quiénes", "cuándo", "dónde", "adónde", "cómo", "cuál", "cuáles", "cuánto", "cuánta", "cuántos", "cuántas",
     ]
     /// "когда приду, позвоню" / "when I come, I'll call" / "как только…" are not questions
     private static let clauseStarts: Set<String> = ["когда", "коли", "when", "как", "як", "если", "якщо", "if"]
@@ -25,7 +26,8 @@ enum SentenceEnd {
     /// Words a question may start with before the question word: "А как прошло", "Ну что", "И где он"
     /// ("так" is not one: "так что я пошёл" is not a question).
     private static let leadIns: Set<String> = ["а", "и", "но", "ну", "кстати", "слушай", "скажи", "скажите",
-                                               "і", "й", "але", "до", "речі", "слухай", "and", "but", "oh", "so"]
+                                               "і", "й", "але", "до", "речі", "слухай", "and", "but", "oh", "so",
+                                               "y", "pero", "entonces", "oye", "por", "para", "de", "con", "en", "desde", "hasta"]
 
     /// Greetings, thanks, wishes: the sentence ends with "!" ("Привет!", "Добрый день, Саша!", "Спасибо большое!").
     private static let exclaims: [[String]] = [
@@ -40,6 +42,8 @@ enum SentenceEnd {
         ["зі", "святом"], ["з", "новим", "роком"], ["гарного", "дня"], ["бажаю"],
         ["hi"], ["hello"], ["hey"], ["good", "morning"], ["good", "evening"], ["good", "night"], ["thanks"],
         ["thank", "you"], ["congratulations"], ["happy", "birthday"], ["happy", "new", "year"], ["great"], ["awesome"],
+        ["hola"], ["gracias"], ["muchas", "gracias"], ["buenos", "días"], ["buenas", "tardes"], ["buenas", "noches"], ["felicidades"],
+        ["feliz", "cumpleaños"], ["feliz", "navidad"], ["feliz", "año", "nuevo"], ["enhorabuena"], ["adiós"], ["bienvenido"], ["bienvenida"],
     ]
     /// Said alone only: "Пока!" but "пока я дома".
     private static let exclaimsAlone: Set<String> = ["пока", "бувай", "bye", "ок", "ok"]
@@ -70,7 +74,7 @@ enum SentenceEnd {
             }
             ws.removeFirst(g.count)
         }
-        if ws.dropFirst().contains("ли") { return true }
+        if sentence.contains("¿") || ws.dropFirst().contains("ли") { return true }
         // "А ты завтра придёшь", "А вы" — asking back
         if ws.count >= 2, ws[0] == "а", ["ты", "вы", "you"].contains(ws[1]) { return true }
         while ws.count > 1, leadIns.contains(ws[0]) { ws.removeFirst() }

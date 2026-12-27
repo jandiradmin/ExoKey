@@ -220,6 +220,7 @@ enum Greeting {
         case .ru: return ["Привет", ["Доброе утро", "Добрый день", "Добрый вечер"][part], "Здравствуйте"]
         case .uk: return ["Привіт", ["Доброго ранку", "Добрий день", "Добрий вечір"][part], "Вітаю"]
         case .en: return ["Hi", ["Good morning", "Good afternoon", "Good evening"][part], "Hello"]
+        case .es: return ["Hola", ["Buenos días", "Buenas tardes", "Buenas noches"][part], "Qué tal"]
         }
     }
 }

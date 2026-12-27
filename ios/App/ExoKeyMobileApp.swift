@@ -154,10 +154,10 @@ struct TranslationSection: View {
         .onAppear { check() }
     }
 
-    /// The Cyrillic languages switched on for the keyboard: each is translated to and from English.
-    private var cyrillic: [String] {
+    /// The languages switched on for the keyboard, but English: each is translated to and from English.
+    private var others: [String] {
         let on = Shared.defaults.stringArray(forKey: "langs") ?? ["ru", "en"]
-        let c = ["ru", "uk"].filter { on.contains($0) }
+        let c = ["ru", "uk", "es"].filter { on.contains($0) }
         return c.isEmpty ? ["ru"] : c
     }
 
@@ -166,7 +166,7 @@ struct TranslationSection: View {
         guard #available(iOS 26.0, *) else { return }
         Task {
             let a = LanguageAvailability()
-            for l in cyrillic {
+            for l in others {
                 let st = await a.status(from: Locale.Language(identifier: l), to: Locale.Language(identifier: "en"))
                 if st == .supported {
                     status = tr("Скачивание", "Завантаження", "Downloading") + " (\(l.uppercased()) ↔ EN)…"
@@ -184,7 +184,7 @@ struct TranslationSection: View {
         Task {
             let a = LanguageAvailability()
             var missing: [String] = [], unsupported = false
-            for l in cyrillic {
+            for l in others {
                 let st = await a.status(from: Locale.Language(identifier: l), to: Locale.Language(identifier: "en"))
                 if st == .unsupported { unsupported = true } else if st != .installed { missing.append(l.uppercased()) }
             }
@@ -211,24 +211,94 @@ private struct Download: ViewModifier {
     }
 }
 
-/// The keyboard's languages: the space swipe goes through the ones switched on.
+/// The keyboard's languages: the space swipe goes through the ones switched on. The ones that don't come with the app
+/// are downloaded here, only at a tap.
 struct LanguagesSection: View {
     @State private var on = Set(Shared.defaults.stringArray(forKey: "langs") ?? ["ru", "en"])
-    private let all = [("ru", "Русский"), ("uk", "Українська"), ("en", "English")]
+    @State private var loading: String?
+    @State private var problem = ""
+    @State private var installed = Set(LanguagePack.all.filter { $0.installedVersion != nil }.map(\.id))
+    private let builtIn = [("ru", "Русский"), ("uk", "Українська"), ("en", "English")]
 
     var body: some View {
         Section {
-            ForEach(all, id: \.0) { code, title in
-                Toggle(title, isOn: Binding(get: { on.contains(code) }, set: { v in
-                    if v { on.insert(code) } else if on.count > 1 { on.remove(code) }
-                    Shared.defaults.set(Array(on), forKey: "langs")
-                }))
+            ForEach(builtIn, id: \.0) { code, title in toggle(code, title) }
+            ForEach(LanguagePack.all) { p in
+                if installed.contains(p.id) {
+                    toggle(p.id, p.title)
+                        .swipeActions {
+                            Button(tr("Удалить", "Видалити", "Delete"), role: .destructive) { remove(p) }
+                        }
+                    if let v = p.installedVersion, v < p.version { downloadRow(p, tr("Обновить словарь", "Оновити словник", "Update the dictionary")) }
+                } else {
+                    downloadRow(p, p.title)
+                }
             }
+            if !problem.isEmpty { Text(problem).foregroundStyle(.red) }
         } header: {
             Text(tr("Языки клавиатуры", "Мови клавіатури", "Keyboard languages"))
         } footer: {
-            Text(tr("Свайп по пробелу переключает включённые языки. Хотя бы один остаётся включённым. Клавиатура видит изменения, когда открывается заново.", "Свайп по пробілу перемикає увімкнені мови. Принаймні одна залишається увімкненою. Клавіатура бачить зміни, коли відкривається знову.", "A swipe on the space bar goes through the languages that are on. At least one stays on. The keyboard sees the changes when it opens again."))
+            Text(tr("Свайп по пробелу переключает включённые языки. Хотя бы один остаётся включённым. Словари новых языков скачиваются с exokey.top один раз и дальше работают без интернета. Удалить скачанный язык: свайп влево. Клавиатура видит изменения, когда открывается заново.", "Свайп по пробілу перемикає увімкнені мови. Принаймні одна залишається увімкненою. Словники нових мов завантажуються з exokey.top один раз і далі працюють без інтернету. Видалити завантажену мову: свайп ліворуч. Клавіатура бачить зміни, коли відкривається знову.", "A swipe on the space bar goes through the languages that are on. At least one stays on. The dictionaries of new languages are downloaded from exokey.top once and then work without the internet. To delete a downloaded language, swipe it left. The keyboard sees the changes when it opens again."))
         }
+    }
+
+    private func toggle(_ code: String, _ title: String) -> some View {
+        Toggle(title, isOn: Binding(get: { on.contains(code) }, set: { v in
+            if v { on.insert(code) } else if on.count > 1 { on.remove(code) }
+            save()
+        }))
+    }
+
+    private func downloadRow(_ p: LanguagePack, _ title: String) -> some View {
+        HStack {
+            Text(title)
+            Spacer()
+            if loading == p.id { ProgressView() } else {
+                Button(tr("Скачать", "Завантажити", "Download") + " · " + ByteCountFormatter.string(fromByteCount: Int64(p.bytes), countStyle: .file)) { download(p) }
+                    .disabled(loading != nil)
+                    .accessibilityIdentifier("download-\(p.id)")
+            }
+        }
+    }
+
+    private func save() { Shared.defaults.set(Array(on), forKey: "langs") }
+
+    private func remove(_ p: LanguagePack) {
+        on.remove(p.id)
+        if on.isEmpty { on.insert("en") }
+        save()
+        installed.remove(p.id)
+        p.remove()
+    }
+
+    private func download(_ p: LanguagePack) {
+        loading = p.id
+        problem = ""
+        Task {
+            do {
+                // nothing about the user goes along: a plain request for the file
+                let c = URLSessionConfiguration.ephemeral
+                c.timeoutIntervalForRequest = 30
+                let (data, answer) = try await URLSession(configuration: c).data(from: source(p))
+                if let h = answer as? HTTPURLResponse, h.statusCode != 200 { throw URLError(.badServerResponse) }
+                try await Task.detached { try p.install(data) }.value
+                installed.insert(p.id)
+                on.insert(p.id)
+                save()
+            } catch LanguagePack.Failure.damaged {
+                problem = tr("Файл повреждён, попробуйте ещё раз", "Файл пошкоджено, спробуйте ще раз", "The file is damaged, try again")
+            } catch {
+                problem = tr("Не скачалось: ", "Не завантажилося: ", "Download failed: ") + error.localizedDescription
+            }
+            loading = nil
+        }
+    }
+
+    /// In builds made on the Mac the test robot gives a file of its own.
+    private func source(_ p: LanguagePack) -> URL {
+        if Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String == "1000",
+           let s = ProcessInfo.processInfo.environment["EXO_LANGUAGES"], let u = URL(string: s) { return u.appendingPathComponent(p.url.lastPathComponent) }
+        return p.url
     }
 }
 

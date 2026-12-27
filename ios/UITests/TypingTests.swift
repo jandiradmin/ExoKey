@@ -526,6 +526,39 @@ for _ in 0..<3 { check("a full stop inside", "ввв.хороошо.ком ", ru
         print("ROBOT more: \(all - bad) of \(all) ok")
     }
 
+    /// Spanish: downloaded in the app (from a file on the Mac: EXO_LANGUAGES), then typed with.
+    func testG_spanish() {
+        var bad = 0, all = 0
+        func check(_ name: String, _ ok: Bool, _ got: String) { all += 1; if !ok { bad += 1 }; print("ROBOT es \(ok ? "ok" : "FAILED") \(name): «\(got)»") }
+        app.terminate()
+        app.launchEnvironment["EXO_LANGUAGES"] = "file:///Users/yanoheka/exokey/build/languages/"
+        app.launch()
+        let get = app.buttons["download-es"].firstMatch, toggle = app.switches["Español"].firstMatch
+        for _ in 0..<8 where !(get.exists && get.isHittable) && !(toggle.exists && toggle.isHittable) { app.swipeUp() }
+        check("offered for download", get.exists, get.exists ? get.label : "-")
+        if get.exists { get.tap() }
+        check("downloaded and on", toggle.waitForExistence(timeout: 15) && toggle.value as? String == "1", "")
+        let f = field()
+        for _ in 0..<5 where !key("ñ").exists {
+            let sp = key("␣")
+            sp.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).press(forDuration: 0.01, thenDragTo: sp.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)), withVelocity: .fast, thenHoldForDuration: 0)
+            sleep(1)
+        }
+        check("the layout has ñ", key("ñ").exists, "")
+        centers = [:]
+        func run(_ script: String) -> String { let b = text(f); return String(play(script + "⏸", f, every: 0.13).dropFirst(b.count)) }
+        for (typed, want) in [("rapido ", "rápido "), ("la cancion ", "la canción "), ("manana ", "mañana "), ("gracais ", "gracias "), ("esta ", "esta "), ("los niños ", "los niños ")] {
+            let t = run(typed)
+            check(typed, t.lowercased() == want, t)
+        }
+        _ = run("₂")
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/exokey-es.png"))
+        let t = run("dónde estas₂".replacingOccurrences(of: "ó", with: "o"))
+        check("typed without marks", t.lowercased().hasPrefix("dónde") || t.lowercased().hasPrefix("donde"), t)
+        key(".").press(forDuration: 0.9)
+        print("ROBOT es: \(all - bad) of \(all) ok")
+    }
+
     /// The settings alone (quick).
     func testF_settings() {
         let f = field()

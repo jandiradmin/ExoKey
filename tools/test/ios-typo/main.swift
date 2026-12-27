@@ -5,7 +5,7 @@ enum SuggestionBar { static let slots = 3 }
 enum KLog { static let defaults = UserDefaults(suiteName: "exokey.ios-typo-test")!; static func write(_ s: String) {} }
 
 let rows: [KeyboardLang: [String]] = [.ru: ["йцукенгшщзх", "фывапролджэ", "ячсмитьбю"], .uk: ["йцукенгшщзх", "фівапролджє", "ячсмитьбю"],
-                                      .en: ["qwertyuiop", "asdfghjkl", "zxcvbnm"]]
+                                      .en: ["qwertyuiop", "asdfghjkl", "zxcvbnm"], .es: ["qwertyuiop", "asdfghjklñ", "zxcvbnm"]]
 /// As KeyboardView.updateNeighbors: keys around each letter on the screen (rows are centred).
 func neighbors(_ l: KeyboardLang) -> Suggester.Neighbors {
     var at: [Character: (Double, Double)] = [:]
@@ -47,6 +47,19 @@ print(); for (k, v) in n.sorted(by: { $0.key < $1.key }) { print(v, k) }
 print("time \(Int(ms.sorted()[ms.count / 2])) ms (max \(Int(ms.max()!))) on the Mac")
 }
 if part == "cases" { cases(); exit(0) }
+if let l = KeyboardLang(rawValue: part), !l.marks.isEmpty {
+    // common words written without their marks ("rapido"): what becomes of them
+    let sg = Suggester.shared, base = Dictionary(uniqueKeysWithValues: l.marks.flatMap { p in p.value.map { ($0, p.key) } })
+    var n = [0, 0, 0, 0], bad: [String] = []
+    WordDictionary(url: l.file("exd")!, lang: l.dict)!.forEach(minFreq: 5000) { b, f in
+        let w = String(decoding: b, as: UTF8.self), plain = String(w.map { base[$0] ?? $0 })
+        guard plain != w, w.count >= 3, WordSet.unverified(l)?.contains(w) != true else { return }
+        if sg.isReal(plain, l) { n[3] += 1; return }
+        let r = sg.result(plain, before: "", lang: l, near: near[l]!)
+        if r.fix == w { n[0] += 1 } else { n[r.fix == nil ? 2 : 1] += 1; bad.append("\(plain)→\(r.fix ?? "-") (\(w))") }
+    }
+    print("\(l.rawValue): without marks: right \(n[0]), wrong \(n[1]), left as typed \(n[2]); a word of its own \(n[3])\n   ", bad.prefix(20).joined(separator: ", "))
+}
 
 // Words not chosen by hand: slips made at random in common words, and forms no spelling dictionary has (slang, terms,
 // names and real typos), without the text around them.
@@ -66,7 +79,7 @@ func slip(_ w: [Character], _ l: KeyboardLang) -> [Character] {
 for l in KeyboardLang.allCases where l.rawValue == part {
     KeyboardLang.current = l
     let sg = Suggester.shared
-    let d = WordDictionary(url: Bundle.main.url(forResource: l.rawValue, withExtension: "exd")!, lang: l.dict)!
+    let d = WordDictionary(url: l.file("exd")!, lang: l.dict)!
     var words: [String] = [], odd: [String] = []
     d.forEach(minFreq: 3) { b, f in
         let w = String(decoding: b, as: UTF8.self)

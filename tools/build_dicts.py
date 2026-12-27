@@ -12,7 +12,7 @@ Format EXD2 (little-endian):
   data: block = word0(varint len, bytes, varint freq) + rest(u8 shared, varint sufLen, bytes, varint freq)
 Words: normalized, lowercase, sorted by UTF-8 bytes. Frequency: parts per billion (min 1).
 """
-import os, re, struct, sys
+import os, re, shutil, struct, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW = os.path.join(ROOT, 'data', 'raw')
@@ -23,9 +23,10 @@ ALPHA = {
     'en': set("abcdefghijklmnopqrstuvwxyz'-"),
     'ru': set("абвгдежзийклмнопрстуфхцчшщъыьэюя-"),
     'uk': set("абвгґдеєжзиіїйклмнопрстуфхцчшщьюя'-"),
+    'es': set("abcdefghijklmnopqrstuvwxyzñáéíóúü-"),
 }
-HUN = {'en': 'en_US', 'ru': 'ru_RU', 'uk': 'uk_UA'}
-MINCOUNT = {'en': 5, 'ru': 3, 'uk': 2}   # for words absent from hunspell
+HUN = {'en': ['en_US'], 'ru': ['ru_RU'], 'uk': ['uk_UA'], 'es': ['es_ES', 'es_MX']}
+MINCOUNT = {'en': 5, 'ru': 3, 'uk': 2, 'es': 5}   # for words absent from hunspell
 REPEAT3 = re.compile(r'(.)\1\1')
 REPEAT4 = re.compile(r'(.)\1\1\1')
 COLLAPSE = re.compile(r'(.)\1+')
@@ -33,7 +34,9 @@ COLLAPSE = re.compile(r'(.)\1+')
 # keep only Hunspell words with a vowel and at least SHORT_MIN ppb, plus tools/dict_rules/<lang>.keep;
 # tools/dict_rules/<lang>.ban removes words of any length.
 RULES = os.path.join(ROOT, 'tools', 'dict_rules')
-VOWELS = {'en': set('aeiouy'), 'ru': set('аеиоуыэюя'), 'uk': set('аеєиіїоуюя')}
+VOWELS = {'en': set('aeiouy'), 'ru': set('аеиоуыэюя'), 'uk': set('аеєиіїоуюя'), 'es': set('aeiouyáéíóú')}
+# letters people leave without their mark: "cancion" is "canción" (a letter of its own, ñ, too: "manana")
+ACCENTS = {'es': {'a': 'á', 'e': 'é', 'i': 'í', 'o': 'ó', 'u': 'úü', 'n': 'ñ'}}
 SHORT_MIN = 1000
 APOS = str.maketrans({'\u2019': "'", '\u02bc': "'", '`': "'", '\u00b4': "'"})
 
@@ -73,11 +76,46 @@ def varint(n):
             return bytes(out)
 
 
+def merge_unaccented(counts, hun, marks):
+    """A word no spelling dictionary has, which becomes one of its words with one or two marks added, is that word
+    written without them: it goes, its count is added to the right word (the most frequent one)."""
+    def marked(w):
+        for i, c in enumerate(w):
+            for m in marks.get(c, ''):
+                yield w[:i] + m + w[i + 1:]
+    n = 0
+    for w in [w for w in counts if w not in hun]:
+        one = list(marked(w))
+        good = [v for v in one if v in hun] or [v for o in one for v in marked(o) if v in hun]
+        if good:
+            best = max(good, key=lambda v: counts.get(v, 0))
+            counts[best] = counts.get(best, 0) + counts.pop(w)
+            n += 1
+    print('without marks', n, end=' | ')
+
+
+# unmunch leaves out forms with two endings ("pasta" → "pastilla" → "pastillas"): Hunspell itself is asked about them
+CHECK = {'es'}
+
+
+def accepted(lang, words):
+    """Those of the words that Hunspell takes, in lower case."""
+    exe = shutil.which('hunspell') or sys.exit('hunspell is needed: brew install hunspell')
+    good = set()
+    for h in HUN[lang]:
+        out = subprocess.run([exe, '-i', 'utf-8', '-l', '-d', os.path.join(RAW, h)], input='\n'.join(words) + '\n',
+                             capture_output=True, text=True, check=True).stdout
+        bad = set(out.split('\n'))
+        good |= {w.lower() for w in words if w not in bad}
+    return good
+
+
 def build(lang):
     hun = set()
     caps = set()     # forms that appear capitalized in Hunspell (proper names)
-    p = os.path.join(RAW, HUN[lang] + '_forms.txt')
-    if os.path.exists(p):
+    for p in [os.path.join(RAW, h + '_forms.txt') for h in HUN[lang]]:
+        if not os.path.exists(p):
+            continue
         with open(p, encoding='utf-8', errors='ignore') as f:
             for line in f:
                 t = line.split('/')[0].split('\t')[0].strip()
@@ -91,8 +129,6 @@ def build(lang):
                     caps.add(t)
                 else:
                     hun.add(t)
-    names = caps - hun          # only ever written with a capital letter
-    hun |= caps
     counts = {}
     with open(os.path.join(RAW, lang + '_full.txt'), encoding='utf-8', errors='ignore') as f:
         for line in f:
@@ -106,12 +142,19 @@ def build(lang):
                 continue
             if not ok(w, lang):
                 continue
-            if c < MINCOUNT[lang] and w not in hun:
+            if c < MINCOUNT[lang] and w not in hun and w not in caps:
                 continue
             # subtitle noise: "дааа", "нееет", "mmm", "chffffff" (3+ same letters in a row)
-            if w not in hun and REPEAT3.search(w):
+            if w not in hun and w not in caps and REPEAT3.search(w):
                 continue
             counts[w] = counts.get(w, 0) + c
+    if lang in CHECK:
+        hun |= accepted(lang, [w for w in counts if w not in hun])
+        caps |= {w for w in accepted(lang, [w.capitalize() for w in counts if w not in hun and w not in caps])}
+    names = caps - hun          # only ever written with a capital letter
+    hun |= caps
+    if lang in ACCENTS:
+        merge_unaccented(counts, hun, ACCENTS[lang])
     total = sum(counts.values()) or 1
     freq = {w: max(1, round(c * 1e9 / total)) for w, c in counts.items()}
     for w in hun:

@@ -164,9 +164,14 @@ xcodebuild -exportArchive -archivePath build/ExoKey.xcarchive -exportOptionsPlis
   `Stats`: numbers per day and presses per letter, never words, only on the device; `/ios/privacy/` must mention it before the release that has it.
 - Emoji page (`EmojiPanel`, `EmojiNames`): the search field always on top, first the emoji for the typed text (`fitting`: CLDR names, word forms, the commonest words
   left out by dictionary frequency), then the recent ones. What a text or a search gives: `tools/test/emoji/main.swift`. Short robot test of the settings: `testF_settings`.
+- Spanish (2026-12-27): a downloaded language (`Shared/LanguagePack.swift`: size + SHA-256 in the code; the app downloads `exokey.top/download/languages/es-1.exolang` into the
+  app group, `KeyboardLang.file` finds it). Make a pack: `tools/build_dicts.py es`, `tools/pack_language.py es <version>` → `build/languages/`. Words without marks ("cancion") are
+  merged into the right ones at build time; `Suggester.markTwins` fixes them. No next words (needs a corpus) and no Spanish emoji names (CLDR) yet. Robot: `testG_spanish`.
+  A new language: `KeyboardLang` (+ `marks`), `Layouts.letters`, `keyNeighbors`, `alphabet`, `Greeting`, `SentenceEnd`, `Decency`, `LanguagePack.all`, `ACCENTS`/`HUN` in build_dicts, licenses.txt.
+  Not on the server yet; `/ios/privacy/` must mention the download when the file is published.
 - Haptics (`Haptics.swift`): weak 0.45, medium 0.83 (light generator), strong = medium generator 0.8.
 - Next (Yan, 2026-11-28): Ukrainian layout + dictionary; gender rules for uk differ (masc past -в: пішов/зробив, fem -ла).
-- Next (Yan, 2026-12-27): Spanish, then Portuguese and French; no Chinese, Japanese.
+- Next (Yan, 2026-12-27): Portuguese and French after Spanish; no Chinese, Japanese.
 - Next (Yan, 2026-11-10): after "name@" also offer the domain — the most frequent domains among the contacts'
   e-mails ("@gmail.com" …), not a fixed list.
 

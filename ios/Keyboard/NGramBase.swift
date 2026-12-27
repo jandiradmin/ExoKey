@@ -44,7 +44,7 @@ final class NGramBase {
         }
     }
 
-    private static let bases = PerLanguage { l in Bundle.main.url(forResource: l.rawValue, withExtension: "ngr").flatMap(NGramBase.init) }
+    private static let bases = PerLanguage { l in l.file("ngr").flatMap(NGramBase.init) }
     static func warmUp(_ l: KeyboardLang) { _ = bases[l] }
 
     /// The language of the sentence: by the letters of its last word.

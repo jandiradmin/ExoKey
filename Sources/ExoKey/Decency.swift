@@ -22,6 +22,9 @@ enum Decency {
         "fuck", "motherf", "shit", "bullshit", "cunt", "bitch", "whor", "slut", "dick(?:s|head.*|less|wad)?$", "cock(?:s|y|suck.*|head)?$", "puss(?:y|ies)$", "asshol", "bastard", "nigg",
         "fagg", "masturb", "porn", "sex(?!t)", "orgasm", "penis", "vagin", "clitor", "blowjob", "handjob", "ejacul", "dildo", "wank", "jerkoff", "boner", "boob(?:s|ies)?$", "tits?$",
         "rapist", "pedophil", "onani",
+        // Spanish
+        "put(?:a|as|o|os|ita|itas|ada|adas|ero|on|ón|illa)$", "hijoput", "hijueput", "mierd", "jod(?:er|id|as?$|e$|ete)", "coño", "follar", "foll(?:ada|ando|ado|amos|e|o)$",
+        "gilipoll", "pendej", "chinga", "vergas?$", "cabr(?:on|ón)", "polla(?:s|zo)?$", "maric(?:a|on|ón)", "culos?$", "culazo", "cojon", "zorras?$", "tetas?$", "tetona", "mamada", "orgías?$",
     ]
     private static let re = try! NSRegularExpression(pattern: "^(?:" + prefixes + "(?:" + cyr.joined(separator: "|") + ")|(?:" + cyrStart.joined(separator: "|") + ")|(?:" + lat.joined(separator: "|") + "))")
 

@@ -12,7 +12,7 @@ final class Suggester {
 
     private func dict(_ l: KeyboardLang) -> WordDictionary? {
         if let d = dicts[l] { return d }
-        guard let url = Bundle.main.url(forResource: l.rawValue, withExtension: "exd"),
+        guard let url = l.file("exd"),
               let d = WordDictionary(url: url, lang: l.dict) else { return nil }
         dicts[l] = d
         return d
@@ -58,7 +58,8 @@ final class Suggester {
     private static let keyNeighbors: [KeyboardLang: Neighbors] = {
         let rows: [KeyboardLang: [String]] = [.ru: ["йцукенгшщзх", "фывапролджэ", "ячсмитьбю"],
                                               .uk: ["йцукенгшщзх", "фівапролджє", "ячсмитьбю"],
-                                              .en: ["qwertyuiop", "asdfghjkl", "zxcvbnm"]]
+                                              .en: ["qwertyuiop", "asdfghjkl", "zxcvbnm"],
+                                              .es: ["qwertyuiop", "asdfghjklñ", "zxcvbnm"]]
         return rows.mapValues { rows in
             let r = rows.map(Array.init)
             var out: Neighbors = [:]
@@ -207,8 +208,27 @@ final class Suggester {
         let key = norm(word, lang)
         // a word the spelling dictionary confirms ("опечатки") is right, however rare: no "↩ отпечатки"
         if isReal(key, lang), !unverified(key, lang) { return (nil, []) }
+        // the same letters without a mark ("comio") are that word ("comió"), not a common look-alike ("como")
+        let twins = markTwins(key, lang)
+        if let best = twins.first, freq(key, lang) == 0, word.dropFirst().allSatisfy({ $0.isLowercase }), !Decency.isRude(best.w) {
+            let sure = twins.count < 2 || best.f >= 2 * twins[1].f
+            return (sure ? best.w : nil, twins.prefix(3).map(\.w))
+        }
         let r = search(word, key: key, before: before, lang: lang, near: near)
         return (r.fix.flatMap { Decency.isRude($0) ? nil : $0 }, r.offers.filter { !Decency.isRude($0) })
+    }
+
+    /// Confirmed words that differ from `key` only by marks (one or two), the most frequent first.
+    private func markTwins(_ key: String, _ lang: KeyboardLang) -> [(w: String, f: Int)] {
+        guard let twin = Self.sameButMark[lang], !twin.isEmpty, key.count >= 3 else { return [] }
+        func variants(_ c: [Character], from: Int) -> [(c: [Character], at: Int)] {
+            (from..<c.count).flatMap { i in (twin[c[i]] ?? []).map { a in var t = c; t[i] = a; return (t, i) } }
+        }
+        func good(_ vs: [(c: [Character], at: Int)]) -> [(w: String, f: Int)] {
+            vs.map { String($0.c) }.map { ($0, freq($0, lang)) }.filter { $0.1 >= 20 && !unverified($0.0, lang) }.sorted { $0.1 > $1.1 }
+        }
+        let one = variants(Array(key), from: 0), found = good(one)
+        return found.isEmpty ? good(one.flatMap { variants($0.c, from: $0.at + 1) }) : found
     }
 
     private func search(_ word: String, key: String, before: String, lang: KeyboardLang, near: Neighbors) -> (fix: String?, offers: [String]) {
@@ -244,7 +264,7 @@ final class Suggester {
     /// long word). Goes letter by letter only through beginnings that real words have, so it takes a few milliseconds.
     private func slips(_ key: String, _ lang: KeyboardLang) -> [(w: String, f: Int, cost: Double)] {
         guard let d = dict(lang), let abc = Self.alphabet[lang], let near = Self.keyNeighbors[lang] else { return [] }
-        let c = Array(key), limit = SpellChoice.autoCost(c.count), minF = 100
+        let c = Array(key), limit = SpellChoice.autoCost(c.count), minF = 100, twin = Self.sameButMark[lang]!
         var live: [String: Bool] = [:], best: [String: (f: Int, cost: Double)] = [:], seen: [String: Double] = [:]
         var steps = 0
         func alive(_ p: String) -> Bool {
@@ -270,7 +290,7 @@ final class Suggester {
                 go(i + 1, p, cost + (beside ? 0.6 : 1) + (i == 0 ? 0.3 : 0))
                 for a in abc where a != c[i] {
                     let close = near[c[i]]?.contains(a) == true
-                    go(i + 1, p + String(a), cost + (close ? 0.55 : i == 0 ? 1.5 : 1.2))
+                    go(i + 1, p + String(a), cost + (twin[c[i]]?.contains(a) == true ? 0.15 : close ? 0.55 : i == 0 ? 1.5 : 1.2))
                 }
             }
             for a in abc where cost + 0.6 <= limit { go(i, p + String(a), cost + (p.last == a ? 0.6 : 0.9) + (i == 0 ? 0.3 : 0)) }
@@ -328,15 +348,22 @@ final class Suggester {
 
     private static let alphabet: [KeyboardLang: [Character]] = [
         .ru: Array("абвгдежзийклмнопрстуфхцчшщъыьэюя"), .en: Array("abcdefghijklmnopqrstuvwxyz'"),
-        .uk: Array("абвгґдеєжзиіїйклмнопрстуфхцчшщьюя'"),
+        .uk: Array("абвгґдеєжзиіїйклмнопрстуфхцчшщьюя'"), .es: Array("abcdefghijklmnopqrstuvwxyzñáéíóúü"),
     ]
+
+    /// "o" and "ó", "n" and "ñ": the same letter but for its mark, the cheapest slip of all.
+    private static let sameButMark: [KeyboardLang: [Character: Set<Character>]] = Dictionary(uniqueKeysWithValues: KeyboardLang.allCases.map { l in
+        var m: [Character: Set<Character>] = [:]
+        for (a, bs) in l.marks { for b in bs { m[a, default: []].insert(b); m[b, default: []].insert(a) } }
+        return (l, m)
+    })
 
     /// All strings one typing slip away from `w`, with how likely that slip is.
     private func oneSlip(_ w: String, _ lang: KeyboardLang, _ near: Neighbors) -> [String: Double] {
         let c = Array(w), abc = Self.alphabet[lang]!
         var out: [String: Double] = [:]
         func put(_ s: [Character], _ p: Double) { let k = String(s); out[k] = max(out[k] ?? 0, p) }
-        let unknownLayout = near.isEmpty
+        let unknownLayout = near.isEmpty, twin = Self.sameButMark[lang]!
         for i in 0..<c.count {
             // extra letter: likely when it sits next to its neighbour on screen or doubles it
             let adj = (i > 0 && (c[i - 1] == c[i] || near[c[i - 1]]?.contains(c[i]) == true))
@@ -347,7 +374,7 @@ final class Suggester {
             if i + 1 < c.count { var t = c; t.swapAt(i, i + 1); put(t, 0.6) }                 // swapped
             for a in abc where a != c[i] {                                                       // wrong letter
                 var t = c; t[i] = a
-                put(t, unknownLayout ? 0.5 : (near[c[i]]?.contains(a) == true ? 1.0 : 0.12))
+                put(t, twin[c[i]]?.contains(a) == true ? 4 : unknownLayout ? 0.5 : (near[c[i]]?.contains(a) == true ? 1.0 : 0.12))
             }
         }
         for i in 0...c.count { for a in abc { var t = c; t.insert(a, at: i); put(t, 0.6) } }    // missed letter

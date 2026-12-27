@@ -38,13 +38,18 @@ final class SettingsPanel: UIView {
 
         section(tr("Языки", "Мови", "Languages"))
         card(KeyboardLang.allCases.map { l in
-            row(l.title, on: KeyboardLang.enabled.contains(l)) { [d] on in
+            guard l.installed else {
+                let h = UIStackView(arrangedSubviews: [label(l.title), label(tr("скачать в приложении", "завантажити в застосунку", "download in the app"), 14, .secondaryLabel)])
+                h.distribution = .equalSpacing
+                return h
+            }
+            return row(l.title, on: KeyboardLang.enabled.contains(l)) { [d] on in
                 var s = Set(KeyboardLang.enabled.map(\.rawValue))
                 if on { s.insert(l.rawValue) } else { s.remove(l.rawValue) }
                 if s.isEmpty { s.insert(l.rawValue) }
                 d.set(Array(s), forKey: "langs")
             }
-        }, tr("Свайп по пробелу переключает включённые языки.", "Свайп по пробілу перемикає увімкнені мови.", "Swipe the space bar to change the language."))
+        }, tr("Свайп по пробелу переключает включённые языки. Новые языки скачиваются в приложении ExoKey.", "Свайп по пробілу перемикає увімкнені мови. Нові мови завантажуються в застосунку ExoKey.", "Swipe the space bar to change the language. New languages are downloaded in the ExoKey app."))
 
         section(tr("Набор текста", "Набір тексту", "Typing"))
         card([toggle(tr("Автозамена опечаток", "Автозаміна помилок", "Fix typos"), "autocorrect")],
