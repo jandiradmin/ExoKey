@@ -1,7 +1,7 @@
 // Cookie banner of the Exo project pages. Google Analytics and Impact are loaded only after "Accept"; until then nothing is
 // asked from them. Our own Matomo counts visits without cookies and needs no consent.
 // <script src="/js/consent.js" data-ga="G-…" data-impact="https://…js" data-matomo="2" defer></script>
-// data-ga, data-impact and data-matomo are optional; data-noquery: the address is counted without what follows "?" and "#".
+// data-ga, data-impact and data-matomo are optional (with data-matomo alone there is no banner); data-noquery: the address is counted without what follows "?" and "#".
 (function () {
   var me = document.currentScript.dataset, KEY = "exo-consent", YEAR = 365 * 864e5, root = document.documentElement;
   var T = {
@@ -62,6 +62,7 @@
     q.push(["disableCookies"], ["setDoNotTrack", true], ["trackPageView"], ["enableLinkTracking"], ["setTrackerUrl", u + "matomo.php"], ["setSiteId", me.matomo]);
     script(u + "matomo.js");
   }
+  if (!me.ga && !me.impact) return;       // only Matomo: nothing to ask about
 
   var box = null;
   function texts() {
