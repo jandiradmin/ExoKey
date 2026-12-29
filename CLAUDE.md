@@ -102,7 +102,7 @@ scripts/build_app.sh --install     # swift build (release, arm64) → build/ExoK
 - `tools/test/spellcheck/main.swift` — standalone SpellIndex check:
   `xcrun swiftc -O -o /tmp/sc tools/test/spellcheck/main.swift Sources/ExoKey/SpellIndex.swift Sources/ExoKey/WordDictionary.swift Sources/ExoKey/Log.swift && /tmp/sc data/dict`
 - `tools/.venv/bin/python tools/icon/exo_icons.py OUT` — icons of all Exo apps (iPhone and Mac): the white frame repeats the shape of the tile, dark edge 3.5 %.
-  Copies for the other apps: `design/icon-2027/` in each project (2026-12-27). `tools/icon/make_icon.swift` draws the old amber icon. The site still has the old one: change it with the release.
+  Copies for the other apps: `design/icon-2027/` in each project (2026-12-27). `tools/icon/make_icon.swift` draws the old amber icon. The site has the new one since 2026-12-28: `tools/icon/site_icons.py` (favicons and the logo in all headers), then `build.mjs`.
 - `tools/dict_rules/{ru,uk,en}.{ban,keep}` — short-word dictionary cleanup; `tools/dump_short.py`.
 - LoRA fine-tuning (MLX) was tried and made suggestions worse; removed 2026-12-04 (see git history).
 
