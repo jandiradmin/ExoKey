@@ -169,9 +169,13 @@ xcodebuild -exportArchive -archivePath build/ExoKey.xcarchive -exportOptionsPlis
   merged into the right ones at build time; `Suggester.markTwins` fixes them. No next words (needs a corpus) and no Spanish emoji names (CLDR) yet. Robot: `testG_spanish`.
   A new language: `KeyboardLang` (+ `marks`), `Layouts.letters`, `keyNeighbors`, `alphabet`, `Greeting`, `SentenceEnd`, `Decency`, `LanguagePack.all`, `ACCENTS`/`HUN` in build_dicts, licenses.txt.
   On the server since 2026-12-27: `/var/www/exokey-download/languages/` (outside git; a published file is never changed: new dictionary = new version number).
+- Portuguese and French (2026-12-29), made like Spanish. One Portuguese for Brazil and Portugal (`FREQ`, both spellings right; "idéia", "acção" → the new spelling). Forms: `tools/expand_hunspell.py`
+  (unmunch can't read their flags). French: AZERTY with "'" next to "n"; `Suggester.elided` takes "l'homme" apart (the dictionary has "homme"), `missedApostrophe` ("jai" → "j'ai"), "soeur" → "sœur";
+  two spaces put a no-break space before "?" and "!" (not in Canada). A rare word 20 times rarer than the same word with its mark is fixed too ("voila", "anos"), also in Spanish.
+  Tests: `tools/test/ios-typo/{es,pt,fr}.tsv`, robots `testH_portuguese`, `testI_french` (first delete `Library/Languages/*` in the simulator's app group).
 - Haptics (`Haptics.swift`): weak 0.45, medium 0.83 (light generator), strong = medium generator 0.8.
 - Next (Yan, 2026-11-28): Ukrainian layout + dictionary; gender rules for uk differ (masc past -в: пішов/зробив, fem -ла).
-- Next (Yan, 2026-12-27): Portuguese and French after Spanish; no Chinese, Japanese.
+- No Chinese, Japanese (Yan, 2026-12-27).
 - Next (Yan, 2026-11-10): after "name@" also offer the domain — the most frequent domains among the contacts'
   e-mails ("@gmail.com" …), not a fixed list.
 

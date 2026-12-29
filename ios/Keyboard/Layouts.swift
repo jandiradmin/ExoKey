@@ -1,16 +1,25 @@
 import UIKit
 
 enum KeyboardLang: String, CaseIterable {
-    case en, ru, uk, es
-    var title: String { switch self { case .en: return "English"; case .ru: return "Русский"; case .uk: return "Українська"; case .es: return "Español" } }
-    var locale: String { switch self { case .en: return "en-US"; case .ru: return "ru-RU"; case .uk: return "uk-UA"; case .es: return "es-ES" } }
+    case en, ru, uk, es, pt, fr
+    var title: String { switch self { case .en: return "English"; case .ru: return "Русский"; case .uk: return "Українська"; case .es: return "Español"; case .pt: return "Português"; case .fr: return "Français" } }
+    var locale: String { switch self { case .en: return "en-US"; case .ru: return "ru-RU"; case .uk: return "uk-UA"; case .es: return "es-ES"; case .pt: return "pt-BR"; case .fr: return "fr-FR" } }
     /// The language for the dictionaries and text rules
     var dict: Lang { Lang(rawValue: rawValue) ?? .en }          // the Mac app doesn't know the newer ones: Latin rules
     /// The key that brings the letters back
     var abc: String { isCyrillic ? "АБВ" : "ABC" }
     var isCyrillic: Bool { self == .ru || self == .uk }
     /// Letters with a mark that people leave out or mistake ("cancion" → "canción").
-    var marks: [Character: String] { self == .es ? ["a": "á", "e": "é", "i": "í", "o": "ó", "u": "úü", "n": "ñ"] : [:] }
+    var marks: [Character: String] {
+        switch self {
+        case .es: return ["a": "á", "e": "é", "i": "í", "o": "ó", "u": "úü", "n": "ñ"]
+        case .pt: return ["a": "ãáàâ", "e": "éê", "i": "í", "o": "óõô", "u": "úü", "c": "ç"]
+        case .fr: return ["a": "àâ", "e": "éèêë", "i": "îï", "o": "ô", "u": "ùûü", "c": "ç", "y": "ÿ"]
+        default: return [:]
+        }
+    }
+    /// Its own letters outside a–z.
+    private var ownLetters: String { marks.values.joined() + (self == .fr ? "œæ" : "") }
 
     /// The word file of a language ("exd" words, "unv" unconfirmed forms, "nam" names, "ngr" next words): inside the
     /// app, or downloaded by the ExoKey app into the shared folder.
@@ -24,7 +33,7 @@ enum KeyboardLang: String, CaseIterable {
     /// The languages switched on in the settings (at least one), in the order the space swipe goes through them.
     static var enabled: [KeyboardLang] {
         let on = KLog.defaults.stringArray(forKey: "langs") ?? ["ru", "en"]
-        let l = [KeyboardLang.ru, .uk, .en, .es].filter { on.contains($0.rawValue) && $0.installed }
+        let l = [KeyboardLang.ru, .uk, .en, .es, .pt, .fr].filter { on.contains($0.rawValue) && $0.installed }
         return l.isEmpty ? [.ru, .en] : l
     }
     var next: KeyboardLang {
@@ -35,13 +44,14 @@ enum KeyboardLang: String, CaseIterable {
     /// The keyboard's language now (set by the keyboard), for words whose letters fit both Cyrillic languages.
     static var current: KeyboardLang = .ru
 
-    /// The language of a word by its letters: "ñ á é í ó ú" → es, other Latin words go with the keyboard's Latin language; "і ї є ґ" → uk, "ы э ъ ё" → ru; other Cyrillic words
+    /// The language of a word by its letters: "ñ" → es, "ã" → pt, "è" → fr (the keyboard's language first, if it has them); other Latin words go with the keyboard's Latin language; "і ї є ґ" → uk, "ы э ъ ё" → ru; other Cyrillic words
     /// go with the keyboard's Cyrillic language (or the first one switched on).
     static func of(_ w: String) -> KeyboardLang {
         let s = w.lowercased()
         guard s.unicodeScalars.contains(where: { (0x400...0x4FF).contains($0.value) }) else {
             let e = enabled
-            if e.contains(.es), s.contains(where: { "ñáéíóú".contains($0) }) { return .es }
+            let marked = s.filter { $0.isLetter && !$0.isASCII }
+            if !marked.isEmpty, let l = ([current] + e).first(where: { l in marked.allSatisfy { l.ownLetters.contains($0) } }) { return l }
             return !current.isCyrillic ? current : e.first { !$0.isCyrillic } ?? .en
         }
         if s.contains(where: { "іїєґ".contains($0) }) { return .uk }
@@ -108,6 +118,19 @@ enum Layouts {
                 row("qwertyuiop", alts: ["e": ["é"], "u": ["ú", "ü"], "i": ["í"], "o": ["ó"]]),
                 row("asdfghjklñ", alts: ["a": ["á"]]),
                 [Key(kind: .shift, width: edge)] + row("zxcvbnm", alts: ["c": ["ç"]]) + [Key(kind: .backspace, width: edge)],
+            ]
+        case .pt:
+            return [
+                row("qwertyuiop", alts: ["e": ["é", "ê"], "u": ["ú", "ü"], "i": ["í"], "o": ["õ", "ó", "ô"]]),
+                row("asdfghjkl", alts: ["a": ["ã", "á", "à", "â"]]),
+                [Key(kind: .shift, width: edge)] + row("zxcvbnm", alts: ["c": ["ç"]]) + [Key(kind: .backspace, width: edge)],
+            ]
+        case .fr:
+            // AZERTY as on Apple's keyboard, with the apostrophe of "l'homme" next to "n"
+            return [
+                row("azertyuiop", alts: ["a": ["à", "â", "æ"], "e": ["é", "è", "ê", "ë"], "y": ["ÿ"], "u": ["ù", "û", "ü"], "i": ["î", "ï"], "o": ["ô", "œ"]]),
+                row("qsdfghjklm"),
+                [Key(kind: .shift, width: edge)] + row("wxcvbn'", alts: ["c": ["ç"]]) + [Key(kind: .backspace, width: edge)],
             ]
         case .ru:
             return [

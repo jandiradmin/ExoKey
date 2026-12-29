@@ -23,8 +23,14 @@ enum Decency {
         "fagg", "masturb", "porn", "sex(?!t)", "orgasm", "penis", "vagin", "clitor", "blowjob", "handjob", "ejacul", "dildo", "wank", "jerkoff", "boner", "boob(?:s|ies)?$", "tits?$",
         "rapist", "pedophil", "onani",
         // Spanish
-        "put(?:a|as|o|os|ita|itas|ada|adas|ero|on|ón|illa)$", "hijoput", "hijueput", "mierd", "jod(?:er|id|as?$|e$|ete)", "coño", "follar", "foll(?:ada|ando|ado|amos|e|o)$",
+        "put(?:a|as|o|os|ita|itas|ada|adas|ero|on|ón|illa)$", "hijoput", "hijueput", "mierd", "jod(?:er|id|as?$|e$|ete)", "coño", "follar", "foll(?:ada|ando|ado|amos|o)$",
         "gilipoll", "pendej", "chinga", "vergas?$", "cabr(?:on|ón)", "polla(?:s|zo)?$", "maric(?:a|on|ón)", "culos?$", "culazo", "cojon", "zorras?$", "tetas?$", "tetona", "mamada", "orgías?$",
+        // Portuguese
+        "caralh", "porra", "buceta", "boceta", "fod(?:a|as|am|er|e|em|eu|ido|ida|endo|ase|a-se)$", "foda-se", "fudid", "merda", "viad(?:o|os|inho)$", "cuzão", "cuzao", "punhet", "piroca", "xoxota",
+        "bichas?$", "cona$", "paneleir", "vadias?$", "putaria", "putinh", "put(?:ão|ões)$",
+        // French
+        "put(?:ain|ains|e|es)$", "merd(?:e|es|ique|eux|euse|ier)$", "emmerd", "démerd", "connard", "connass", "connes?$", "enculé?", "encul", "salop(?:e|es|ard|ards|erie|eries)$", "bais(?:er|é|ée|ent|ez|es|ait|ais)$",
+        "couill", "chattes?$", "nichons?$", "branl", "foutre$", "pétasse", "pouffiass", "chi(?:er|é|ant|ante|ants|asse)$", "niqu(?:er|é|ez)", "enfoir", "pédés?$", "tapettes?$", "culs?$", "trouduc", "bordels?$", "suce(?:r|s|z|use)?$", "gouines?$", "sodomi", "éjacul",
     ]
     private static let re = try! NSRegularExpression(pattern: "^(?:" + prefixes + "(?:" + cyr.joined(separator: "|") + ")|(?:" + cyrStart.joined(separator: "|") + ")|(?:" + lat.joined(separator: "|") + "))")
 

@@ -10,12 +10,12 @@ final class Translator {
 
     private var sessions: [String: AnyObject] = [:]
 
-    /// Russian, Ukrainian or Spanish text goes to English; English to the first Cyrillic language switched on.
+    /// Text in any other language goes to English; English to the first Cyrillic language switched on.
     static func target(for text: String) -> (from: String, to: String) {
         let letters = text.unicodeScalars.filter { CharacterSet.letters.contains($0) }
         let cyr = letters.filter { (0x400...0x4FF).contains($0.value) }.count
         if cyr * 2 >= letters.count { return (KeyboardLang.of(text) == .uk ? "uk" : "ru", "en") }
-        if KeyboardLang.current == .es { return ("es", "en") }
+        if !KeyboardLang.current.isCyrillic, KeyboardLang.current != .en { return (KeyboardLang.current.rawValue, "en") }
         return ("en", (KeyboardLang.enabled.first(where: \.isCyrillic) ?? .ru).rawValue)
     }
 

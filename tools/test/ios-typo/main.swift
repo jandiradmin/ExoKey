@@ -5,7 +5,8 @@ enum SuggestionBar { static let slots = 3 }
 enum KLog { static let defaults = UserDefaults(suiteName: "exokey.ios-typo-test")!; static func write(_ s: String) {} }
 
 let rows: [KeyboardLang: [String]] = [.ru: ["йцукенгшщзх", "фывапролджэ", "ячсмитьбю"], .uk: ["йцукенгшщзх", "фівапролджє", "ячсмитьбю"],
-                                      .en: ["qwertyuiop", "asdfghjkl", "zxcvbnm"], .es: ["qwertyuiop", "asdfghjklñ", "zxcvbnm"]]
+                                      .en: ["qwertyuiop", "asdfghjkl", "zxcvbnm"], .es: ["qwertyuiop", "asdfghjklñ", "zxcvbnm"],
+                                      .pt: ["qwertyuiop", "asdfghjkl", "zxcvbnm"], .fr: ["azertyuiop", "qsdfghjklm", "wxcvbn"]]
 /// As KeyboardView.updateNeighbors: keys around each letter on the screen (rows are centred).
 func neighbors(_ l: KeyboardLang) -> Suggester.Neighbors {
     var at: [Character: (Double, Double)] = [:]
@@ -53,7 +54,7 @@ if let l = KeyboardLang(rawValue: part), !l.marks.isEmpty {
     var n = [0, 0, 0, 0], bad: [String] = []
     WordDictionary(url: l.file("exd")!, lang: l.dict)!.forEach(minFreq: 5000) { b, f in
         let w = String(decoding: b, as: UTF8.self), plain = String(w.map { base[$0] ?? $0 })
-        guard plain != w, w.count >= 3, WordSet.unverified(l)?.contains(w) != true else { return }
+        guard plain != w, w.count >= 2, WordSet.unverified(l)?.contains(w) != true else { return }
         if sg.isReal(plain, l) { n[3] += 1; return }
         let r = sg.result(plain, before: "", lang: l, near: near[l]!)
         if r.fix == w { n[0] += 1 } else { n[r.fix == nil ? 2 : 1] += 1; bad.append("\(plain)→\(r.fix ?? "-") (\(w))") }

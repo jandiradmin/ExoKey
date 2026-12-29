@@ -28,7 +28,7 @@ SOFTWARE.
 
 
 ────────────────────
-Word frequencies (Russian, Ukrainian, English, Spanish) and Russian next words
+Word frequencies (Russian, Ukrainian, English, Spanish, Portuguese, French) and Russian next words
 
 FrequencyWords by Hermit Dave, https://github.com/hermitdave/FrequencyWords
 License: CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/
@@ -54,6 +54,21 @@ Spanish word forms (downloaded with the language; modified version: expanded to 
 LibreOffice dictionaries es_ES and es_MX by Santiago Bosio and contributors (RLA-ES), https://github.com/sbosio/rla-es
 Source: https://github.com/LibreOffice/dictionaries/tree/master/es
 License (one of the three offered): Mozilla Public License 1.1 or later, https://www.mozilla.org/MPL/1.1/
+
+────────────────────
+Portuguese word forms (downloaded with the language; modified version: expanded to word forms and converted to ExoKey's own format)
+
+LibreOffice dictionary pt_BR (VERO) by Raimundo Santos Moura, https://github.com/LibreOffice/dictionaries/tree/master/pt_BR
+License (one of the two offered): Mozilla Public License, https://www.mozilla.org/MPL/
+LibreOffice dictionary pt_PT by José João de Almeida, Universidade do Minho, https://github.com/LibreOffice/dictionaries/tree/master/pt_PT
+License (one of the three offered): Mozilla Public License 1.1, https://www.mozilla.org/MPL/1.1/
+
+────────────────────
+French word forms (downloaded with the language; modified version: expanded to word forms and converted to ExoKey's own format)
+
+LibreOffice dictionary "Classique" by Olivier R. and contributors (Dicollecte / Grammalecte), https://grammalecte.net
+Source: https://github.com/LibreOffice/dictionaries/tree/master/fr_FR
+License: Mozilla Public License 2.0, https://www.mozilla.org/MPL/2.0/
 
 ────────────────────
 Ukrainian word forms

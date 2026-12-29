@@ -2,8 +2,8 @@
 """Builds ExoKey binary dictionaries (.exd) from frequency lists + hunspell forms.
 
 Sources (place into data/raw):
-  {en,ru,uk}_full.txt          hermitdave/FrequencyWords (CC-BY-SA 4.0)
-  {en_US,ru_RU,uk_UA}_forms.txt hunspell `unmunch` output of LibreOffice dictionaries
+  {en,ru,uk,es,pt,pt_br,fr}_full.txt  hermitdave/FrequencyWords (CC-BY-SA 4.0)
+  {en_US,ru_RU,uk_UA,…}_forms.txt     word forms of the LibreOffice dictionaries (`unmunch` or tools/expand_hunspell.py)
 
 Format EXD2 (little-endian):
   magic 'EXD2', u32 nWords, u32 nBlocks, u32 blockSize, u32 dataLen
@@ -24,9 +24,13 @@ ALPHA = {
     'ru': set("абвгдежзийклмнопрстуфхцчшщъыьэюя-"),
     'uk': set("абвгґдеєжзиіїйклмнопрстуфхцчшщьюя'-"),
     'es': set("abcdefghijklmnopqrstuvwxyzñáéíóúü-"),
+    'pt': set("abcdefghijklmnopqrstuvwxyzãáàâçéêíóõôúü-"),
+    'fr': set("abcdefghijklmnopqrstuvwxyzàâæçéèêëîïôœùûüÿ'-"),
 }
-HUN = {'en': ['en_US'], 'ru': ['ru_RU'], 'uk': ['uk_UA'], 'es': ['es_ES', 'es_MX']}
-MINCOUNT = {'en': 5, 'ru': 3, 'uk': 2, 'es': 5}   # for words absent from hunspell
+HUN = {'en': ['en_US'], 'ru': ['ru_RU'], 'uk': ['uk_UA'], 'es': ['es_ES', 'es_MX'],
+       'pt': ['pt_BR', 'pt_PT'], 'fr': ['fr']}
+FREQ = {'pt': ['pt', 'pt_br']}                  # Portuguese of Portugal and of Brazil: one dictionary, both spellings right
+MINCOUNT = {'en': 5, 'ru': 3, 'uk': 2, 'es': 5, 'pt': 5, 'fr': 5}   # for words absent from hunspell
 REPEAT3 = re.compile(r'(.)\1\1')
 REPEAT4 = re.compile(r'(.)\1\1\1')
 COLLAPSE = re.compile(r'(.)\1+')
@@ -34,9 +38,18 @@ COLLAPSE = re.compile(r'(.)\1+')
 # keep only Hunspell words with a vowel and at least SHORT_MIN ppb, plus tools/dict_rules/<lang>.keep;
 # tools/dict_rules/<lang>.ban removes words of any length.
 RULES = os.path.join(ROOT, 'tools', 'dict_rules')
-VOWELS = {'en': set('aeiouy'), 'ru': set('аеиоуыэюя'), 'uk': set('аеєиіїоуюя'), 'es': set('aeiouyáéíóú')}
+VOWELS = {'en': set('aeiouy'), 'ru': set('аеиоуыэюя'), 'uk': set('аеєиіїоуюя'), 'es': set('aeiouyáéíóú'),
+          'pt': set('aeiouyãáàâéêíóõôúü'), 'fr': set('aeiouyàâæéèêëîïôœùûüÿ')}
 # letters people leave without their mark: "cancion" is "canción" (a letter of its own, ñ, too: "manana")
-ACCENTS = {'es': {'a': 'á', 'e': 'é', 'i': 'í', 'o': 'ó', 'u': 'úü', 'n': 'ñ'}}
+ACCENTS = {'es': {'a': 'á', 'e': 'é', 'i': 'í', 'o': 'ó', 'u': 'úü', 'n': 'ñ'},
+           'pt': {'a': 'ãáàâ', 'e': 'éê', 'i': 'í', 'o': 'óõô', 'u': 'úü', 'c': 'ç'},
+           'fr': {'a': 'àâ', 'e': 'éèêë', 'i': 'îï', 'o': 'ô', 'u': 'ùûü', 'c': 'ç', 'y': 'ÿ'}}
+# here a mark may also be the wrong one or one too many: "trés" is "très", the old "idéia" is "ideia"
+ANY_MARK = {'pt', 'fr'}
+# the same sound written another way: "soeur" is "sœur"; Portuguese before the reform: "acção" is "ação", "óptimo" is "ótimo"
+SPELLING = {'fr': [(re.compile('oe'), 'œ'), (re.compile('ae'), 'æ')], 'pt': [(re.compile('[cp](?=[cçt])'), '')]}
+# "jai" is "j'ai", "cest" is "c'est": the words that lose their last vowel before a vowel (as in Suggester.elisions)
+ELISIONS = ['jusqu', 'lorsqu', 'puisqu', 'quoiqu', 'quelqu', 'qu', 'c', 'd', 'j', 'l', 'm', 'n', 's', 't']
 SHORT_MIN = 1000
 APOS = str.maketrans({'\u2019': "'", '\u02bc': "'", '`': "'", '\u00b4': "'"})
 
@@ -94,8 +107,44 @@ def merge_unaccented(counts, hun, marks):
     print('without marks', n, end=' | ')
 
 
+def merge_spelling(lang, counts, hun):
+    """As merge_unaccented, for ANY_MARK languages: a word no spelling dictionary has goes into the word it is another
+    writing of, if that one is common enough next to it (a name or slang that merely looks alike stays)."""
+    group = {}
+    for a, bs in ACCENTS[lang].items():
+        for c in a + bs:
+            group[c] = (a + bs).replace(c, '')
+    def marked(w):
+        for i, c in enumerate(w):
+            for m in group.get(c, ''):
+                yield w[:i] + m + w[i + 1:]
+    def respelled(w):
+        for rx, to in SPELLING.get(lang, []):
+            for m in rx.finditer(w):
+                yield w[:m.start()] + to + w[m.end():]
+    n = [0, 0]
+    for w in [w for w in counts if w not in hun]:
+        one = list(marked(w))
+        two = list(respelled(w))
+        good = [v for v in one + two if v in hun] or [v for o in one + two for v in marked(o) if v in hun]
+        best = max(good, key=lambda v: counts.get(v, 0), default=None)
+        if best and counts.get(best, 0) * 4 >= counts[w]:
+            counts[best] += counts.pop(w)
+            n[0] += 1
+            continue
+        if lang != 'fr':
+            continue
+        rests = [w[len(h):] for h in ELISIONS if w.startswith(h) and w[len(h):len(h) + 1] in set('aeiouyhàâéèêëîïôœùûü') - {''}
+                 and (h != 'c' or w[1] in 'eéê')]
+        rests = [v for r0 in rests for v in [r0] + list(marked(r0)) if v in hun and counts.get(v, 0) >= 20 * counts[w]]
+        if rests:
+            counts[max(rests, key=lambda v: counts[v])] += counts.pop(w)
+            n[1] += 1
+    print('other writings', n[0], 'without the apostrophe', n[1], end=' | ')
+
+
 # unmunch leaves out forms with two endings ("pasta" → "pastilla" → "pastillas"): Hunspell itself is asked about them
-CHECK = {'es'}
+CHECK = {'es', 'pt', 'fr'}
 
 
 def accepted(lang, words):
@@ -127,33 +176,36 @@ def build(lang):
                     continue
                 if raw[:1].isupper() and raw[1:] == raw[1:].lower():
                     caps.add(t)
-                else:
+                elif lang not in ANY_MARK or raw == raw.lower():      # "CA" doesn't make "ca" a word
                     hun.add(t)
     counts = {}
-    with open(os.path.join(RAW, lang + '_full.txt'), encoding='utf-8', errors='ignore') as f:
-        for line in f:
-            parts = line.rsplit(' ', 1)
-            if len(parts) != 2:
-                continue
-            w = norm(parts[0], lang)
-            try:
-                c = int(parts[1])
-            except ValueError:
-                continue
-            if not ok(w, lang):
-                continue
-            if c < MINCOUNT[lang] and w not in hun and w not in caps:
-                continue
-            # subtitle noise: "дааа", "нееет", "mmm", "chffffff" (3+ same letters in a row)
-            if w not in hun and w not in caps and REPEAT3.search(w):
-                continue
-            counts[w] = counts.get(w, 0) + c
+    for line in (l for n in FREQ.get(lang, [lang]) for l in open(os.path.join(RAW, n + '_full.txt'), encoding='utf-8', errors='ignore')):
+        parts = line.rsplit(' ', 1)
+        if len(parts) != 2:
+            continue
+        w = norm(parts[0], lang)
+        try:
+            c = int(parts[1])
+        except ValueError:
+            continue
+        if not ok(w, lang):
+            continue
+        if c < MINCOUNT[lang] and w not in hun and w not in caps:
+            continue
+        # subtitle noise: "дааа", "нееет", "mmm", "chffffff" (3+ same letters in a row)
+        if w not in hun and w not in caps and REPEAT3.search(w):
+            continue
+        counts[w] = counts.get(w, 0) + c
     if lang in CHECK:
         hun |= accepted(lang, [w for w in counts if w not in hun])
         caps |= {w for w in accepted(lang, [w.capitalize() for w in counts if w not in hun and w not in caps])}
+    if lang in ANY_MARK:
+        caps = {w for w in caps if len(w) > 2}          # "Ca", "So": chemical signs, not names ("ca" is "ça")
     names = caps - hun          # only ever written with a capital letter
     hun |= caps
-    if lang in ACCENTS:
+    if lang in ANY_MARK:
+        merge_spelling(lang, counts, hun)
+    elif lang in ACCENTS:
         merge_unaccented(counts, hun, ACCENTS[lang])
     total = sum(counts.values()) or 1
     freq = {w: max(1, round(c * 1e9 / total)) for w, c in counts.items()}

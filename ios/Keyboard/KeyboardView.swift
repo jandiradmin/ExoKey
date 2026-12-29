@@ -838,6 +838,12 @@ final class KeyboardView: UIView {
         DispatchQueue.main.asyncAfter(deadline: .now() + after, execute: w)
     }
 
+    /// What two spaces put at the end of a sentence. In French "?" and "!" stand apart from the word ("Ça va ?"; not in Canada).
+    private func sentenceMark(_ before: String) -> String {
+        let m = SentenceEnd.mark(before, lang: lang.rawValue)
+        return lang == .fr && m != ". " && Locale.current.region?.identifier != "CA" ? "\u{A0}" + m : m
+    }
+
     private func space() {
         if searchKey(" ") { return }
         lastKeyAt = CACurrentMediaTime()
@@ -849,12 +855,12 @@ final class KeyboardView: UIView {
            last == " " || last.isLetter || last.isNumber {
             justPicked = false
             let sentence = before.hasSuffix(" ") ? String(before.dropLast()) : before
-            let mark = SentenceEnd.mark(sentence)
+            let mark = sentenceMark(sentence)
             proxy?.deleteBackward()
             proxy?.insertText(mark)
             lastWasSpace = false
             localWord = ""
-            KLog.write("space after pick → «\(mark.first!)»")
+            KLog.write("space after pick → «\(mark)»")
             autoShift(sentence + mark)
             scheduleRefresh()
             return
@@ -915,7 +921,7 @@ final class KeyboardView: UIView {
         // double space → ". " after a word, "? " when the sentence is a question ("где ты сейчас")
         if lastWasSpace, page != .numbers, before.hasSuffix(" "), let c = before.dropLast().last, c.isLetter || c.isNumber,
            !(before.dropLast().split(whereSeparator: \.isWhitespace).last.map(NGrams.isTech) ?? false) {
-            let mark = SentenceEnd.mark(String(before.dropLast()))
+            let mark = sentenceMark(String(before.dropLast()))
             proxy?.deleteBackward()
             proxy?.insertText(mark)
             after = before.dropLast() + mark
@@ -1015,12 +1021,12 @@ final class KeyboardView: UIView {
     /// or with the sentence ended by a quick second space ("хорощо. " → "хорошо. ").
     private func applyLateFix(_ typed: String, _ fixed: String, end mark: String? = nil) -> Bool {
         let before = proxy?.documentContextBeforeInput ?? ""
-        guard let end = (mark.map { [$0] } ?? [" ", ". ", "? ", "! "]).first(where: { before.hasSuffix(typed + $0) }) else { return false }
+        guard let end = (mark.map { [$0] } ?? [" ", "\u{A0}? ", "\u{A0}! ", ". ", "? ", "! "]).first(where: { before.hasSuffix(typed + $0) }) else { return false }
         let tail = typed + end
         guard localWord.isEmpty, chip == nil || chip?.word == typed else { return false }
         if let c = before.dropLast(tail.count).last, c.isLetter || c.isNumber { return false }
         // the mark may depend on the fixed word ("првиет." → "привет!")
-        let newEnd = end == " " || mark != nil ? end : SentenceEnd.mark(before.dropLast(tail.count) + fixed)
+        let newEnd = end == " " || mark != nil ? end : sentenceMark(before.dropLast(tail.count) + fixed)
         for _ in 0..<tail.count { proxy?.deleteBackward() }
         proxy?.insertText(fixed + newEnd)
         lastCorrection = mark.map { (typed, fixed, $0, $0.trimmingCharacters(in: .whitespaces)) } ?? (typed, fixed + newEnd.dropLast(), " ", "")

@@ -14,6 +14,10 @@ struct LanguagePack: Identifiable {
     static let all = [
         LanguagePack(id: "es", title: "Español", version: 1, bytes: 2_725_834,
                      sha256: "2c0fa6b00fb5bcca7e972b5b97c1b19c258536b9624315cb2e91aec8d850a926"),
+        LanguagePack(id: "pt", title: "Português", version: 1, bytes: 4_943_001,
+                     sha256: "c3b1ab1dc61dab55c07a8e5f6ca6dd006e4c8cce8aa2db195ecc095ae4c00fc3"),
+        LanguagePack(id: "fr", title: "Français", version: 1, bytes: 1_810_944,
+                     sha256: "afee5c7cf7906748a4303df444ca5a5f48d935cd25ce977a59c5682bcd714171"),
     ]
 
     static let group = "group.com.jandiradmin.exokeymobile"

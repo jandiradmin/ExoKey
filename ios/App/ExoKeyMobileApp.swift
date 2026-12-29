@@ -157,7 +157,7 @@ struct TranslationSection: View {
     /// The languages switched on for the keyboard, but English: each is translated to and from English.
     private var others: [String] {
         let on = Shared.defaults.stringArray(forKey: "langs") ?? ["ru", "en"]
-        let c = ["ru", "uk", "es"].filter { on.contains($0) }
+        let c = ["ru", "uk", "es", "pt", "fr"].filter { on.contains($0) }
         return c.isEmpty ? ["ru"] : c
     }
 

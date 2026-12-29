@@ -19,13 +19,40 @@ final class Suggester {
     }
 
     func norm(_ s: String, _ l: KeyboardLang) -> String { TextNorm.normalize(s, l.dict) }
-    func freq(_ w: String, _ l: KeyboardLang) -> Int { dict(l)?.freq(w) ?? 0 }
+    func freq(_ w: String, _ l: KeyboardLang) -> Int { dict(l)?.freq(Self.elided(w, l)?.rest ?? w) ?? 0 }
+
+    /// French words that lose their last vowel before a vowel ("l'homme", "qu'il", "jusqu'ici"): the dictionary has the word after them.
+    static let elisions = ["jusqu", "lorsqu", "puisqu", "quoiqu", "quelqu", "qu", "c", "d", "j", "l", "m", "n", "s", "t", "y"]
+    /// "l'homme" → ("l'", "homme"); nil when nothing is elided. The apostrophe stays as typed (' or ’).
+    static func elided(_ w: String, _ l: KeyboardLang) -> (head: String, rest: String)? {
+        guard l == .fr, let i = w.firstIndex(where: { $0 == "'" || $0 == "’" }), elisions.contains(w[..<i].lowercased()) else { return nil }
+        let rest = w[w.index(after: i)...]
+        return rest.isEmpty ? nil : (String(w[...i]), String(rest))
+    }
+
+    /// The apostrophe left out: "jai" → "j'ai", "cetait" → "c'était", "quil" → "qu'il". Only into a common word that starts with a vowel or "h".
+    private func missedApostrophe(_ key: String, _ l: KeyboardLang) -> String? {
+        guard l == .fr, key.count >= 3, !key.contains("'"), !isReal(key, l) || unverified(key, l), !isName(key, l) else { return nil }
+        let own = freq(key, l)
+        var best: (w: String, f: Int)?
+        for h in Self.elisions where h != "y" && key.hasPrefix(h) {
+            let after = String(key.dropFirst(h.count))
+            // "quelqun": one "u" for two
+            let rests = [after] + (h.hasSuffix("u") ? ["u" + after] : [])
+            for r in rests.filter({ r in r.first.map { "aeiouyhàâéèêëîïôœùûü".contains($0) && (h != "c" || "eéê".contains($0)) } ?? false })
+                .flatMap({ [(w: $0, f: freq($0, l))] + markTwins($0, l) }) where r.f >= 20_000 && r.f >= 50 * own && !unverified(r.w, l) && r.f > best?.f ?? 0 {
+                best = (h + "'" + r.w, r.f)
+            }
+        }
+        return best?.w
+    }
 
     /// The unverified list (forms the spelling dictionary doesn't confirm) also has real words ("пробую"):
     /// such a form is noise only when a confirmed word one slip away is 20× more frequent ("сегодн" → "сегодня").
-    private func unverified(_ w: String, _ l: KeyboardLang) -> Bool { WordSet.unverified(l)?.contains(w) ?? false }
+    private func unverified(_ w: String, _ l: KeyboardLang) -> Bool { WordSet.unverified(l)?.contains(Self.elided(w, l)?.rest ?? w) ?? false }
 
     func isJunk(_ w: String, _ l: KeyboardLang) -> Bool {
+        if let e = Self.elided(w, l) { return isJunk(e.rest, l) }
         guard unverified(w, l), let d = dict(l) else { return false }
         let f = d.freq(w)
         // noise in the corpus is a word with a letter missing ("сегодн", "немног", "встетиться"); a real short word
@@ -59,7 +86,9 @@ final class Suggester {
         let rows: [KeyboardLang: [String]] = [.ru: ["йцукенгшщзх", "фывапролджэ", "ячсмитьбю"],
                                               .uk: ["йцукенгшщзх", "фівапролджє", "ячсмитьбю"],
                                               .en: ["qwertyuiop", "asdfghjkl", "zxcvbnm"],
-                                              .es: ["qwertyuiop", "asdfghjklñ", "zxcvbnm"]]
+                                              .es: ["qwertyuiop", "asdfghjklñ", "zxcvbnm"],
+                                              .pt: ["qwertyuiop", "asdfghjkl", "zxcvbnm"],
+                                              .fr: ["azertyuiop", "qsdfghjklm", "wxcvbn"]]
         return rows.mapValues { rows in
             let r = rows.map(Array.init)
             var out: Neighbors = [:]
@@ -77,7 +106,7 @@ final class Suggester {
     func isReal(_ w: String, _ l: KeyboardLang) -> Bool { freq(w, l) > 0 && !isJunk(w, l) }
 
     /// A first name or a place in any form ("даша", "дашу", "абакане").
-    func isName(_ w: String, _ l: KeyboardLang) -> Bool { WordSet.names(l)?.contains(w) ?? false }
+    func isName(_ w: String, _ l: KeyboardLang) -> Bool { WordSet.names(l)?.contains(Self.elided(w, l)?.rest ?? w) ?? false }
     /// A short name the frequency dictionary doesn't have ("яша", "зою"): the list also has abbreviations there
     /// ("инн"), so it is protected from fixes but never capitalized by itself.
     func isRareName(_ w: String, _ l: KeyboardLang) -> Bool { isName(w, l) && freq(w, l) == 0 }
@@ -88,7 +117,7 @@ final class Suggester {
         guard let c = t.last else { return false }
         return c.isLetter || c.isNumber || c == ","
     }
-    func prefixFreq(_ p: String, _ l: KeyboardLang) -> Int { dict(l)?.prefixFreq(p) ?? 0 }
+    func prefixFreq(_ p: String, _ l: KeyboardLang) -> Int { dict(l)?.prefixFreq(Self.elided(p, l)?.rest ?? p) ?? 0 }
 
     /// Keys next to each letter on screen: a slip to a neighbour is the usual typo.
     typealias Neighbors = [Character: Set<Character>]
@@ -97,6 +126,7 @@ final class Suggester {
     /// `final` — the word is finished (space): compare with the typed word itself; while typing, compare with
     /// everything that starts like it ("hel" stays a beginning of "hello", not a typo of "he").
     func fixes(_ key: String, lang: KeyboardLang, near: Neighbors, final: Bool = false, deep: Bool = false) -> [(w: String, s: Double, p: Double)] {
+        if let e = Self.elided(key, lang) { return fixes(e.rest, lang: lang, near: near, final: final, deep: deep).map { (e.head + $0.w, $0.s, $0.p) } }
         guard key.count >= 3, let d = dict(lang) else { return [] }
         // a typed form the spelling dictionary doesn't confirm counts as not a word ("сегодн")
         // a finished word: a real but rare form ("аишу" — a name's form) yields only to a word that is far more
@@ -205,30 +235,55 @@ final class Suggester {
     /// What a finished word becomes: `fix` — replaced by itself (⌫ brings the typed word back), `offers` — for the "↩" button.
     /// First the quick rules above, then a search for two slips in one word; the same costs of a slip as on the Mac.
     func look(_ word: String, before: String, lang: KeyboardLang, near: Neighbors) -> (fix: String?, offers: [String]) {
+        // "l'hommme": the part after the apostrophe is the word
+        if let e = Self.elided(word, lang) {
+            let r = look(e.rest, before: before + e.head, lang: lang, near: near), head = norm(e.head, lang)
+            let name = e.rest.first?.isUppercase == true          // "l'Itallie"
+            func whole(_ w: String) -> String { head + (name ? w.prefix(1).uppercased() + w.dropFirst() : w) }
+            return (r.fix.map(whole), r.offers.map(whole))
+        }
         let key = norm(word, lang)
+        // a rare word that is a far more common one without its mark ("voila", "anos", "amanha": "voilà", "años", "amanhã")
+        if !lang.marks.isEmpty, key.allSatisfy({ $0.isASCII }), !isName(key, lang), !word.dropFirst().contains(where: \.isUppercase) {
+            let own = freq(key, lang)
+            if own > 0, own < 50_000, let best = markTwins(key, lang).first, best.f >= 20 * own, !Decency.isRude(best.w) { return (best.w, [best.w]) }
+        }
         // a word the spelling dictionary confirms ("опечатки") is right, however rare: no "↩ отпечатки"
         if isReal(key, lang), !unverified(key, lang) { return (nil, []) }
         // the same letters without a mark ("comio") are that word ("comió"), not a common look-alike ("como")
         let twins = markTwins(key, lang)
-        if let best = twins.first, freq(key, lang) == 0, word.dropFirst().allSatisfy({ $0.isLowercase }), !Decency.isRude(best.w) {
+        if let best = twins.first, freq(key, lang) == 0, !word.dropFirst().contains(where: \.isUppercase), !Decency.isRude(best.w) {
             let sure = twins.count < 2 || best.f >= 2 * twins[1].f
             return (sure ? best.w : nil, twins.prefix(3).map(\.w))
         }
+        if let w = missedApostrophe(key, lang), word.dropFirst().allSatisfy({ $0.isLowercase }) { return (w, [w]) }
         let r = search(word, key: key, before: before, lang: lang, near: near)
         return (r.fix.flatMap { Decency.isRude($0) ? nil : $0 }, r.offers.filter { !Decency.isRude($0) })
     }
 
     /// Confirmed words that differ from `key` only by marks (one or two), the most frequent first.
     private func markTwins(_ key: String, _ lang: KeyboardLang) -> [(w: String, f: Int)] {
-        guard let twin = Self.sameButMark[lang], !twin.isEmpty, key.count >= 3 else { return [] }
+        guard let twin = Self.sameButMark[lang], !twin.isEmpty, key.count >= 2 else { return [] }
+        let floor = key.count == 2 ? 200_000 : 20          // two letters are often an abbreviation: only "ça", "já", "só"
         func variants(_ c: [Character], from: Int) -> [(c: [Character], at: Int)] {
-            (from..<c.count).flatMap { i in (twin[c[i]] ?? []).map { a in var t = c; t[i] = a; return (t, i) } }
+            guard from < c.count else { return [] }
+            return (from..<c.count).flatMap { i -> [(c: [Character], at: Int)] in
+                var out = (twin[c[i]] ?? []).map { a -> (c: [Character], at: Int) in var t = c; t[i] = a; return (t, i) }
+                // "soeur" is "sœur"
+                if lang == .fr, i + 1 < c.count, c[i + 1] == "e", let one: Character = c[i] == "o" ? "œ" : c[i] == "a" ? "æ" : nil {
+                    out.append((Array(c[..<i]) + [one] + Array(c[(i + 2)...]), i))
+                }
+                return out
+            }
         }
         func good(_ vs: [(c: [Character], at: Int)]) -> [(w: String, f: Int)] {
-            vs.map { String($0.c) }.map { ($0, freq($0, lang)) }.filter { $0.1 >= 20 && !unverified($0.0, lang) }.sorted { $0.1 > $1.1 }
+            vs.map { String($0.c) }.map { ($0, freq($0, lang)) }.filter { $0.1 >= floor && !unverified($0.0, lang) }.sorted { $0.1 > $1.1 }
         }
         let one = variants(Array(key), from: 0), found = good(one)
-        return found.isEmpty ? good(one.flatMap { variants($0.c, from: $0.at + 1) }) : found
+        let two = good(one.flatMap { variants($0.c, from: $0.at + 1) })
+        // two marks missed in a common word beat one in a rare word ("cancao" is "canção", not "cancão")
+        guard let a = found.first else { return two }
+        return two.first.map { $0.f >= 50 * a.f } == true ? two : found
     }
 
     private func search(_ word: String, key: String, before: String, lang: KeyboardLang, near: Neighbors) -> (fix: String?, offers: [String]) {
@@ -302,12 +357,14 @@ final class Suggester {
     /// "оля" → "Оля", "париж" → "Париж": a word that is only ever a name or a place (never an ordinary word,
     /// so not "вера", "роман", "лена"), typed in lower case.
     func nameCase(_ word: String, _ lang: KeyboardLang) -> String? {
+        if let e = Self.elided(word, lang) { return nameCase(e.rest, lang).map { e.head + $0 } }
         guard word.count >= 3, word.allSatisfy({ $0.isLetter || $0 == "-" }), word == word.lowercased(),
               isName(norm(word, lang), lang), !isRareName(norm(word, lang), lang) else { return nil }
         return word.prefix(1).uppercased() + word.dropFirst()
     }
 
     func suggest(word: String, before: String, lang: KeyboardLang, gender: Gender, near: Neighbors = [:]) -> [String] {
+        if let e = Self.elided(word, lang) { return suggest(word: e.rest, before: before + e.head, lang: lang, gender: gender, near: near).map { e.head + $0 } }
         let key = norm(word, lang)
         guard let d = dict(lang) else { return [] }
         // completions: longer words starting like this, most frequent first
@@ -349,12 +406,14 @@ final class Suggester {
     private static let alphabet: [KeyboardLang: [Character]] = [
         .ru: Array("абвгдежзийклмнопрстуфхцчшщъыьэюя"), .en: Array("abcdefghijklmnopqrstuvwxyz'"),
         .uk: Array("абвгґдеєжзиіїйклмнопрстуфхцчшщьюя'"), .es: Array("abcdefghijklmnopqrstuvwxyzñáéíóúü"),
+        .pt: Array("abcdefghijklmnopqrstuvwxyzãáàâçéêíóõôúü"), .fr: Array("abcdefghijklmnopqrstuvwxyzàâæçéèêëîïôœùûüÿ'"),
     ]
 
     /// "o" and "ó", "n" and "ñ": the same letter but for its mark, the cheapest slip of all.
     private static let sameButMark: [KeyboardLang: [Character: Set<Character>]] = Dictionary(uniqueKeysWithValues: KeyboardLang.allCases.map { l in
         var m: [Character: Set<Character>] = [:]
-        for (a, bs) in l.marks { for b in bs { m[a, default: []].insert(b); m[b, default: []].insert(a) } }
+        // a wrong mark too: "trés" is "très"
+        for (a, bs) in l.marks { let all = Set([a] + Array(bs)); for b in all { m[b, default: []].formUnion(all.subtracting([b])) } }
         return (l, m)
     })
 

@@ -559,6 +559,50 @@ for _ in 0..<3 { check("a full stop inside", "ввв.хороошо.ком ", ru
         print("ROBOT es: \(all - bad) of \(all) ok")
     }
 
+    func testH_portuguese() {
+        downloaded("pt", "Português", [("nao ", "não "), ("voce ", "você "), ("a cancao ", "a canção "), ("obrigaod ", "obrigado "), ("amanha ", "amanhã "),
+                                       ("o carro  ", "o carro. "), ("onde esta  ", "onde esta? "), ("bom dia  ", "bom dia! ")])
+    }
+
+    func testI_french() {
+        downloaded("fr", "Français", [("francais ", "français "), ("cest ", "c'est "), ("l'hommme ", "l'homme "), ("l'homme ", "l'homme "), ("ma soeur ", "ma sœur "),
+                                      ("ca ", "ça "), ("la voiture  ", "la voiture. "), ("merci  ", "merci\u{A0}! "), ("comment ça va  ", "comment ça va\u{A0}? ")])
+    }
+
+    /// A language downloaded in the app (from build/languages on the Mac), then typed with.
+    private func downloaded(_ id: String, _ title: String, _ words: [(String, String)]) {
+        var bad = 0, all = 0
+        func check(_ name: String, _ ok: Bool, _ got: String) { all += 1; if !ok { bad += 1 }; print("ROBOT \(id) \(ok ? "ok" : "FAILED") \(name): «\(got)»") }
+        app.terminate()
+        app.launchEnvironment["EXO_LANGUAGES"] = "file:///Users/yanoheka/exokey/build/languages/"
+        app.launch()
+        let get = app.buttons["download-\(id)"].firstMatch, toggle = app.switches[title].firstMatch
+        for _ in 0..<8 where !(get.exists && get.isHittable) && !(toggle.exists && toggle.isHittable) { app.swipeUp() }
+        check("offered for download", get.exists, get.exists ? get.label : "-")
+        if get.exists { get.tap() }
+        check("downloaded and on", toggle.waitForExistence(timeout: 15) && toggle.value as? String == "1", "")
+        let f = field()
+        func run(_ script: String) -> String { let b = text(f); return String(play(script + "⏸", f, every: 0.13).dropFirst(b.count)) }
+        var there = false
+        for _ in 0..<7 where !there {
+            centers = [:]
+            there = id == "fr" ? key("a").exists && key("a").frame.minY < key("q").frame.minY : key("q").exists && run("nao ").lowercased() == "não "
+            if there { break }
+            let sp = key("␣")
+            sp.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).press(forDuration: 0.01, thenDragTo: sp.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)), withVelocity: .fast, thenHoldForDuration: 0)
+            sleep(1)
+        }
+        check("the layout is on", there, "")
+        centers = [:]
+        for (typed, want) in words {
+            // "ç" is on a long press: typed as "c" here
+            let t = run(typed.replacingOccurrences(of: "ç", with: "c").replacingOccurrences(of: "ù", with: "u"))
+            check(typed, t.lowercased() == want, t)
+        }
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/exokey-\(id).png"))
+        print("ROBOT \(id): \(all - bad) of \(all) ok")
+    }
+
     /// The settings alone (quick).
     func testF_settings() {
         let f = field()
