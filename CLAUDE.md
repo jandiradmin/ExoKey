@@ -147,6 +147,7 @@ cd ios && xcodebuild -project ExoKeyMobile.xcodeproj -scheme ExoKeyMobile -confi
 xcodebuild -exportArchive -archivePath build/ExoKey.xcarchive -exportOptionsPlist build/ExportOptions.plist -exportPath build/export -allowProvisioningUpdates
 ```
   `build/ExportOptions.plist`: method app-store-connect, destination upload, manageAppVersionAndBuildNumber.
+  Once Apple has approved a version, its number takes no more builds (1.0.2, 2026-12-29): ask Yan, raise it in `ios/project.yml` (two places), `xcodegen generate`. 1.0.3 (pt, fr) uploaded 2026-12-29.
 - Log: `ios/pull_log.sh` copies the keyboard log from the phone to `ios/keyboard.log` (has typed text — not in git).
 - **Lost light taps (solved 2026-11-09):** iOS drops a touch on a fully transparent point of a keyboard extension
   before any view sees it (no hitTest at all). The gaps between keys were `.clear`, so light taps at key edges vanished
