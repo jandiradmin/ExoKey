@@ -76,6 +76,8 @@ struct ContentView: View {
                 Section(tr("О приложении", "Про застосунок", "About")) {
                     LabeledContent(tr("Версия", "Версія", "Version"),
                                    value: "\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""))")
+                    Link(tr("Оценить ExoKey в App Store", "Оцінити ExoKey в App Store", "Rate ExoKey in the App Store"), destination: ReviewRequest.writeURL)
+                        .simultaneousGesture(TapGesture().onEnded { ReviewRequest.rated() })
                     Link(tr("Сайт exokey.top", "Сайт exokey.top", "Website: exokey.top"),
                          destination: URL(string: "https://exokey.top")!)
                     Link(tr("Политика конфиденциальности", "Політика конфіденційності", "Privacy policy"),
@@ -87,6 +89,7 @@ struct ContentView: View {
             }
             .navigationTitle("ExoKey")
             .onAppear { refreshStatus() }
+            .modifier(ReviewRequest())
         }
     }
 
