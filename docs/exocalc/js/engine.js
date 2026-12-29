@@ -46,6 +46,8 @@ const ENDINGS = [
   "ий", "ій", "ия", "ія", "ию", "ію", "ые", "ых", "и", "ы", "і", "а", "я", "у", "ю", "е", "є", "о", "ь", "й",
 ];
 const hasCyrillic = (s) => /[Ѐ-ӿ]/.test(s);
+/** Offered after everything else. */
+const RARE_HINT_UNITS = new Set(["mA", "µA", "nA", "kA", "µW", "GW", "TR", "PS", "mV", "kV", "µV", "MV"]);
 const COMMON_HINT_UNITS = new Set(["mm", "cm", "m", "km", "in", "ft", "yd", "mi", "g", "kg", "t", "lb", "oz", "ml", "l", "gal", "bbl",
   "s", "min", "h", "day", "week", "month", "year", "°C", "°F", "m²", "ha"]);
 
@@ -192,6 +194,9 @@ export class RateStore {
   }
 }
 
+/** Taken only as written: in lower case these are everyday words ("a", "на") or a country ("ua"). */
+const CASE_SENSITIVE = new Set(["A", "А", "nA", "нА", "uA", "TR", "PS", "V", "v", "В"]);
+
 export class UnitRegistry {
   constructor(rates) {
     this.rates = rates;
@@ -203,12 +208,13 @@ export class UnitRegistry {
       const u = makeUnit(id, dim, f, off);
       for (const a of [id, ...aliases]) {
         if (!this.exact.has(a)) this.exact.set(a, u);
+        words.add(a);
+        if (CASE_SENSITIVE.has(a)) continue;
         const l = a.toLowerCase();
         if (!this.lower.has(l)) this.lower.set(l, u);
         const all = this.lowerAll.get(l) || [];
         if (!all.some((x) => x.id === u.id)) { all.push(u); this.lowerAll.set(l, all); }
         if (hasCyrillic(a)) { const st = stem(a); if (!this.stemUnit.has(st)) this.stemUnit.set(st, u); }
-        words.add(a);
       }
     }
     // Names only lead to codes in hints: "дол" → USD, CAD, AUD…
@@ -389,6 +395,9 @@ class Lexer {
         continue;
       }
       if (isLetter(c)) {
+        // "л.с.", "к.с.": horsepower
+        const hp = /^[лк]\.\s?с(?:\.|(?![\p{L}\d]))/u.exec(s.slice(i, i + 6));
+        if (hp) { push("ident", "лс", i, i + hp[0].length); i += hp[0].length; continue; }
         let j = i + 1;
         // An apostrophe between letters stays in the word: "aujourd’hui".
         while (j < n && (isIdentCont(this.code(j))
@@ -630,6 +639,10 @@ class Parser {
   matchUnit(j) {
     const t = this.t;
     if (j >= t.length || t[j].kind !== "ident") return null;
+    // "A = 5", "3 A": the user's own A, not amperes
+    if (CASE_SENSITIVE.has(t[j].text) && this.ctx.vars.has(t[j].text)) return null;
+    // "100 В милях" in capitals: the word "в", not volts
+    if (t[j].text === "В" && t[j + 1]?.kind === "ident" && !CONV_WORDS.has(t[j + 1].text.toLowerCase()) && this.matchUnit(j + 1)) return null;
     // "sq feet", "кв футов", "cubic inches": square/cubic word + any length unit
     const w = t[j].text.toLowerCase();
     const SQ = ["sq", "square", "кв", "квадратных", "квадратный", "квадратного", "квадратних", "квадратний"];
@@ -812,7 +825,7 @@ class Parser {
       if (tok.kind === "op" && (tok.text === "*" || tok.text === "/")) {
         this.i++;
         const r = this.parseUnary();
-        v = tok.text === "*" ? this.mul(v, r) : this.div(v, r);
+        v = tok.text === "*" ? this.mul(v, r) : this.divOrShare(v, r);
         continue;
       }
       break;
@@ -835,7 +848,7 @@ class Parser {
       if (tok.kind === "op" && (tok.text === "*" || tok.text === "/")) {
         this.i++;
         const r = this.parseUnary();
-        l = tok.text === "*" ? this.mul(l, r) : this.div(l, r);
+        l = tok.text === "*" ? this.mul(l, r) : this.divOrShare(l, r);
         continue;
       }
       if (tok.kind === "ident") {
@@ -1002,11 +1015,16 @@ class Parser {
     }
     const m = this.matchUnit(this.i);
     if (m) {
+      const divisor = this.i > 0 && this.isOp(this.at(this.i - 1), "/");
       this.mark(this.i, this.i + m[1] - 1, "unit");
       this.i += m[1];
       if (m[0].dim === "currency" && (this.cur.kind === "num" || this.cur.kind === "lparen")) {
         const v = copy(this.parsePostfix());
-        if (v.isPercent) throw new CalcError(tr("curPct"));
+        if (v.isPercent) {
+          if (!divisor || !this.isOp(this.at(this.i - 1), "%")) throw new CalcError(tr("curPct"));
+          v.unit = m[0];   // "/ $1200%": see divOrShare
+          return v;
+        }
         if (v.unit) v.num = this.reg.convert(v.num, v.unit, m[0]);
         v.unit = m[0];
         return v;
@@ -1226,10 +1244,31 @@ class Parser {
         const area = this.reg.lookup(a.unit.id + "²");
         if (area) return V(a.num * bv, area);
       }
+      // volts × amps → watts
+      if ((a.unit.dim === "voltage" && b.unit.dim === "current") || (a.unit.dim === "current" && b.unit.dim === "voltage")) {
+        return this.electric(a.num * a.unit.factor * b.num * b.unit.factor, "W");
+      }
       throw new CalcError(tr("mulUnits", a.unit.id, b.unit.id));
     }
     if (!a.unit && b.unit) return V(a.num * b.num, b.unit);
     const r = copy(a); r.num = a.num * b.num; return r;
+  }
+  /** W, A or V; small amounts in thousandths ("22.73 mA"), megawatts from a million watts. */
+  electric(x, id) {
+    const n = Math.abs(x);
+    if (n > 0 && n < 1) return V(x * 1000, this.reg.lookup("m" + id));
+    if (id === "W" && n >= 1e6) return V(x / 1e6, this.reg.lookup("MW"));
+    return V(x, this.reg.lookup(id));
+  }
+  /** "$1000 / $1200%", "5 kg / 8 kg%": how many percent the first amount is of the second. */
+  divOrShare(a, b) {
+    if (!(b.isPercent || this.isOp(this.cur, "%")) || !b.unit) return this.div(a, b);
+    if (a.isPercent || a.unit?.dim !== b.unit.dim) {
+      if (b.unit.dim === "currency") throw new CalcError(tr("curPct"));
+      return this.div(a, b);
+    }
+    if (b.isPercent) { b = copy(b); b.isPercent = false; } else this.i++;
+    return V(this.div(a, b).num * 100);
   }
   div(a, b) {
     if (b.num === 0) throw new CalcError(tr("divZero"));
@@ -1267,6 +1306,10 @@ class Parser {
         if (ub.id === "h" && ua.id === "mi") target = "mph";
         const ms = this.reg.lookup("m/s"), tu = this.reg.lookup(target);
         if (ms && tu) return V(this.reg.convert(mps, ms, tu), tu);
+      }
+      // watts / volts → amps, watts / amps → volts
+      if (ua.dim === "power" && (ub.dim === "voltage" || ub.dim === "current")) {
+        return this.electric((a.num * ua.factor) / (b.num * ub.factor), ub.dim === "voltage" ? "A" : "V");
       }
       throw new CalcError(tr("divUnits", ua.id, ub.id));
     }
@@ -1391,6 +1434,16 @@ function factorial(x) {
 }
 
 // ───────────────────────── Engine ─────────────────────────
+
+/** The expression part of a sheet line: without "// comment" and a trailing "= answer". */
+export function lineExpression(line) {
+  let expr = line;
+  const c = expr.indexOf("//");
+  if (c >= 0) expr = expr.slice(0, c);
+  const eq = expr.lastIndexOf("=");
+  if (eq > 0) { const before = expr.slice(0, eq).trim(); if (before) expr = before; }
+  return expr.trim();
+}
 
 export function defaultSettings() {
   return { decimalSeparator: ".", groupingSeparator: ",", decimals: 2, trimZeros: true, dateFormat: "dmy" };
@@ -1605,6 +1658,15 @@ export class Engine {
   // The rows as one editable expression: "100*3", "20/4" → "(100*3 + 20/4)".
   // A row that needs other lines (variables, prev, total) gives its result instead.
   // null when a row is not a number (the same rows `total` complains about).
+  // The last line of the sheet that has a result, for "Share".
+  lastAnswer(lines, results) {
+    for (let k = Math.min(lines.length, results.length) - 1; k >= 0; k--) {
+      const t = lines[k].trim(), d = results[k].display;
+      if (d && t && !t.startsWith("#")) return { full: `${lineExpression(t)} = ${d}`, result: d };
+    }
+    return null;
+  }
+
   expression(lines, results, rows) {
     const out = [];
     for (let k = rows[0]; k < rows[1] && k < results.length && k < lines.length; k++) {
@@ -1780,7 +1842,7 @@ export class Engine {
       const w = forms.length > 1 && reg.forms.has(forms[0])
         ? pickHintForm(forms.map((x) => ({ w: x, ...reg.forms.get(x) })), num, conv, L10n.lang, (m) => reg.lookup(m)?.id === key) : forms[0];
       const odd = /[\d²³^/ ]/.test(w) ? 2 : /^[A-Z]{2,5}$/.test(w) && prefix !== prefix.toUpperCase() ? 1 : 0;
-      return { w, i, odd, wt: forms.reduce((s, x) => s + weight(x), 0), rare: COMMON_HINT_UNITS.has(key) ? 0 : 1 };
+      return { w, i, odd, wt: forms.reduce((s, x) => s + weight(x), 0), rare: COMMON_HINT_UNITS.has(key) ? 0 : RARE_HINT_UNITS.has(key) ? 2 : 1 };
     });
     return items.sort((a, b) => b.wt - a.wt || a.odd - b.odd || a.rare - b.rare || a.i - b.i).map((x) => x.w);
   }

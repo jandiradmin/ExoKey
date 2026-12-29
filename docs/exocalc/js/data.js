@@ -91,11 +91,29 @@ export const UNIT_DEFS = [
   ["Wh", "energy", 3600, ["watt hour", "watt hours", "Втч"], 0],
   ["kWh", "energy", 3.6e6, ["kilowatt hour", "kilowatt hours", "кВтч", "квтч"], 0],
   ["BTU", "energy", 1055.05585262, ["btu"], 0],
-  ["W", "power", 1, ["watt", "watts", "Вт", "вт"], 0],
-  ["kW", "power", 1000, ["kilowatt", "kilowatts", "кВт", "квт", "кіловат"], 0],
-  ["MW", "power", 1e6, ["megawatt", "megawatts", "МВт"], 0],
-  ["mW", "power", 1e-3, ["milliwatt", "milliwatts", "мВт"], 0],
-  ["hp", "power", 745.69987158227, ["horsepower", "лс", "лошадиных сил", "кінських сил"], 0],
+  ["W", "power", 1, ["watt", "watts", "Вт", "вт", "ватт", "ватта", "ват", "вата", "ватів", "vatio", "vatios"], 0],
+  ["kW", "power", 1000, ["kilowatt", "kilowatts", "кВт", "квт", "киловатт", "киловатта", "кіловат", "кіловата", "кіловатів", "kilovatio", "kilovatios"], 0],
+  ["MW", "power", 1000000.0, ["megawatt", "megawatts", "МВт", "мегаватт", "мегаватта", "мегават", "мегаватів", "megavatio", "megavatios"], 0],
+  ["mW", "power", 0.001, ["milliwatt", "milliwatts", "мВт", "милливатт", "милливатта", "міліват", "міліватів", "milivatio", "milivatios"], 0],
+  ["GW", "power", 1000000000.0, ["gigawatt", "gigawatts", "ГВт", "гигаватт", "гигаватта", "гігават", "гігаватів", "gigavatio", "gigavatios"], 0],
+  ["µW", "power", 1e-06, ["uW", "μW", "microwatt", "microwatts", "мкВт", "микроватт", "микроватта", "мікроват", "мікроватів", "microvatio", "microvatios"], 0],
+  ["hp", "power", 745.69987158227, ["horsepower", "лс", "лошадиных сил", "лошадиная сила", "лошадиные силы", "лошадиных силах", "кінських сил", "кінська сила", "кінські сили", "кінських силах"], 0],
+  ["PS", "power", 735.49875, ["metric hp", "metric horsepower", "метрических лс", "метрические лс"], 0],
+  ["BTU/h", "power", 0.29307107017222, ["BTU/hr", "BTU/hour", "BTUh", "BTU per hour", "БТЕ/ч", "БТЕ/час", "БТЕ/год", "БТО/год"], 0],
+  ["kcal/h", "power", 1.1622222222222223, ["kcal/hr", "kcal/hour", "kcal per hour", "ккал/ч", "ккал/час", "ккал/год"], 0],
+  ["TR", "power", 3516.8528420667, ["refrigeration ton", "refrigeration tons", "ton of refrigeration", "tons of refrigeration", "тонна холода", "тонны холода", "тонн холода", "тоннах холода"], 0],
+  // Electric current — base ampere
+  ["A", "current", 1, ["amp", "amps", "ampere", "amperes", "А", "ампер", "ампера", "амперів", "amperio", "amperios", "ampère", "ampères"], 0],
+  ["mA", "current", 0.001, ["milliamp", "milliamps", "milliampere", "milliamperes", "мА", "миллиампер", "миллиампера", "міліампер", "міліампера", "міліамперів", "miliamperio", "miliamperios", "milliampère", "milliampères"], 0],
+  ["µA", "current", 1e-06, ["uA", "μA", "microamp", "microamps", "microampere", "microamperes", "мкА", "микроампер", "микроампера", "мікроампер", "мікроампера", "мікроамперів", "microamperio", "microamperios", "microampère", "microampères"], 0],
+  ["nA", "current", 1e-09, ["nanoamp", "nanoamps", "nanoampere", "nanoamperes", "нА", "наноампер", "наноампера", "наноамперів", "nanoamperio", "nanoamperios", "nanoampère", "nanoampères"], 0],
+  ["kA", "current", 1000, ["kiloamp", "kiloamps", "kiloampere", "kiloamperes", "кА", "килоампер", "килоампера", "кілоампер", "кілоампера", "кілоамперів", "kiloamperio", "kiloamperios", "kiloampère", "kiloampères"], 0],
+  // Voltage — base volt
+  ["V", "voltage", 1, ["v", "volt", "volts", "В", "вольт", "вольта", "вольтів", "voltio", "voltios"], 0],
+  ["mV", "voltage", 0.001, ["millivolt", "millivolts", "мВ", "милливольт", "милливольта", "мілівольт", "мілівольта", "мілівольтів", "milivoltio", "milivoltios"], 0],
+  ["kV", "voltage", 1000, ["kilovolt", "kilovolts", "кВ", "киловольт", "киловольта", "кіловольт", "кіловольта", "кіловольтів", "kilovoltio", "kilovoltios"], 0],
+  ["µV", "voltage", 1e-06, ["uV", "μV", "microvolt", "microvolts", "мкВ", "микровольт", "микровольта", "мікровольт", "мікровольта", "мікровольтів", "microvoltio", "microvoltios"], 0],
+  ["MV", "voltage", 1000000.0, ["megavolt", "megavolts", "МВ", "мегавольт", "мегавольта", "мегавольтів", "megavoltio", "megavoltios"], 0],
   ["Pa", "pressure", 1, ["pascal", "pascals", "Па"], 0],
   ["kPa", "pressure", 1000, ["kilopascal", "kilopascals", "кПа"], 0],
   ["MPa", "pressure", 1e6, ["megapascal", "megapascals", "МПа"], 0],
@@ -477,6 +495,7 @@ export const STRINGS = {
   "Échec de la mise à jour : {0}"
  ],
  "donate": ["☕ Поддержать ExoCalc", "☕ Support ExoCalc", "☕ Підтримати ExoCalc", "☕ Apoyar ExoCalc", "☕ Soutenir ExoCalc"],
+ "moreApps": ["Другие программы ExoKey: exokey.top", "More ExoKey apps: exokey.top", "Інші програми ExoKey: exokey.top", "Más apps de ExoKey: exokey.top", "Autres apps ExoKey : exokey.top"],
  "donateNote": ["ExoCalc бесплатный. Если он вам полезен, можно поддержать разработку.", "ExoCalc is free. If you find it useful, you can support its development.", "ExoCalc безкоштовний. Якщо він вам корисний, можна підтримати розробку.", "ExoCalc es gratis. Si te resulta útil, puedes apoyar su desarrollo.", "ExoCalc est gratuit. S’il vous est utile, vous pouvez soutenir son développement."],
  "donateThanks": ["Спасибо за поддержку!", "Thank you for your support!", "Дякуємо за підтримку!", "¡Gracias por tu apoyo!", "Merci pour votre soutien !"],
  "updInstall": [
@@ -661,6 +680,27 @@ export const STRINGS = {
   "виділіть рядки: вони скопіюються одним виразом, наприклад (100*3 + 20/4)",
   "selecciona filas: se copian como una expresión, p. ej. (100*3 + 20/4)",
   "sélectionnez des lignes : elles sont copiées en une expression, p. ex. (100*3 + 20/4)"
+ ],
+ "share": [
+  "Поделиться последним результатом",
+  "Share the Last Result",
+  "Поділитися останнім результатом",
+  "Compartir el último resultado",
+  "Partager le dernier résultat"
+ ],
+ "shareFull": [
+  "Выражение с результатом",
+  "Expression with Result",
+  "Вираз із результатом",
+  "Expresión con resultado",
+  "Expression avec résultat"
+ ],
+ "shareResult": [
+  "Только результат",
+  "Result Only",
+  "Лише результат",
+  "Solo el resultado",
+  "Résultat seul"
  ],
  "copyAll": [
   "Копировать весь лист с результатами",
@@ -1271,6 +1311,13 @@ export const STRINGS = {
   "Tres ejemplos sencillos: escribe como en una nota — la respuesta aparece a la derecha.",
   "Trois exemples simples : tapez comme une note — la réponse apparaît à droite."
  ],
+ "demoPct": [
+  "Проценты в любую сторону: сколько 1000 составляет от 1200, на сколько это меньше и на сколько 1200 больше, чем 1000. Делите на то, с чем сравниваете, и ставьте %.",
+  "Percentages in any direction: what percent 1000 is of 1200, how much less it is, and how much more 1200 is than 1000. Divide by what you compare with and put % after it.",
+  "Відсотки в будь-який бік: скільки 1000 становить від 1200, на скільки це менше і на скільки 1200 більше, ніж 1000. Діліть на те, з чим порівнюєте, і ставте %.",
+  "Porcentajes en cualquier sentido: qué porcentaje es 1000 de 1200, cuánto menos es y cuánto más es 1200 que 1000. Divide entre lo que comparas y pon % después.",
+  "Pourcentages dans tous les sens : quelle part de 1200 représente 1000, de combien c’est moins, et de combien 1200 dépasse 1000. Divisez par la valeur de comparaison et ajoutez %."
+ ],
  "demo2": [
   "Перевод единиц и валют — словом «в»: баррели в литры, дюймы в миллиметры. Курсы валют обновляются сами.",
   "Convert units and currencies with the word “in”: barrels to liters, inches to millimeters. Exchange rates update by themselves.",
@@ -1361,6 +1408,62 @@ export const STRINGS = {
   "Відсотки",
   "Porcentajes",
   "Pourcentages"
+ ],
+ "hPctHow": [
+  "Сколько это процентов",
+  "What percent is it",
+  "Скільки це відсотків",
+  "Qué porcentaje es",
+  "Quel pourcentage est-ce"
+ ],
+ "pctRule": [
+  "Делите на число, с которым сравниваете, и ставьте после него знак %.",
+  "Divide by the number you compare with and put % right after it.",
+  "Діліть на число, з яким порівнюєте, і ставте після нього знак %.",
+  "Divide entre el número con el que comparas y pon % justo después.",
+  "Divisez par le nombre auquel vous comparez et mettez % juste après."
+ ],
+ "pct1": [
+  "Сколько процентов составляет 1000 от 1200",
+  "What percent 1000 is of 1200",
+  "Скільки відсотків становить 1000 від 1200",
+  "Qué porcentaje es 1000 de 1200",
+  "Quel pourcentage de 1200 représente 1000"
+ ],
+ "pct2": [
+  "На сколько процентов 1000 меньше, чем 1200 (минус значит «меньше»)",
+  "How many percent 1000 is less than 1200 (minus means “less”)",
+  "На скільки відсотків 1000 менше, ніж 1200 (мінус означає «менше»)",
+  "Qué porcentaje es 1000 menor que 1200 (el signo menos indica «menos»)",
+  "De combien de pour cent 1000 est inférieur à 1200 (le moins veut dire « moins »)"
+ ],
+ "pct3": [
+  "На сколько процентов 1200 больше, чем 1000",
+  "How many percent 1200 is more than 1000",
+  "На скільки відсотків 1200 більше, ніж 1000",
+  "Qué porcentaje es 1200 mayor que 1000",
+  "De combien de pour cent 1200 est supérieur à 1000"
+ ],
+ "pct4": [
+  "1000 — это 20% от какого числа",
+  "1000 is 20% of what number",
+  "1000 — це 20% від якого числа",
+  "1000 es el 20% de qué número",
+  "1000, c’est 20% de quel nombre"
+ ],
+ "pct5": [
+  "Цена с налогом 20% — 1200. Сколько без налога (100% + 20% = 120%)",
+  "The price with 20% tax is 1200. How much without tax (100% + 20% = 120%)",
+  "Ціна з податком 20% — 1200. Скільки без податку (100% + 20% = 120%)",
+  "El precio con 20% de impuesto es 1200. Cuánto es sin impuesto (100% + 20% = 120%)",
+  "Le prix avec 20% de taxe est 1200. Combien sans taxe (100% + 20% = 120%)"
+ ],
+ "pct6": [
+  "Цена со скидкой 20% — 1000. Сколько было до скидки (100% − 20% = 80%)",
+  "The price after a 20% discount is 1000. How much before it (100% − 20% = 80%)",
+  "Ціна зі знижкою 20% — 1000. Скільки було до знижки (100% − 20% = 80%)",
+  "El precio con 20% de descuento es 1000. Cuánto era antes (100% − 20% = 80%)",
+  "Le prix après 20% de remise est 1000. Combien avant la remise (100% − 20% = 80%)"
  ],
  "hFunc": [
   "Функции и константы",
