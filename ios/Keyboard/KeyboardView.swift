@@ -2091,7 +2091,7 @@ final class TapTestView: UIView {
         hint.textColor = .secondaryLabel
         hint.numberOfLines = 0
         hint.textAlignment = .center
-        hint.text = "Нажимайте в любое место и считайте. Переключатель справа: вставлять «о» в текст. Выход — нажать и держать 1 с."
+        hint.text = tr("Нажимайте в любое место и считайте. Переключатель справа: вставлять «о» в текст. Выход — нажать и держать 1 с.", "Натискайте будь-де й рахуйте. Перемикач праворуч: вставляти «о» в текст. Вихід — натиснути й тримати 1 с.", "Tap anywhere and count. The switch on the right puts an “о” into the text. To leave, press and hold for 1 s.")
         [count, hint, insert].forEach { addSubview($0) }
         let hold = UILongPressGestureRecognizer(target: self, action: #selector(close(_:)))
         hold.minimumPressDuration = 1
@@ -2161,7 +2161,7 @@ final class ButtonTestView: UIView {
         var first: UIButton?
         for k in keys {
             let b = UIButton(type: .system)
-            b.setTitle(k == " " ? "пробел" : k, for: .normal)
+            b.setTitle(k == " " ? tr("пробел", "пробіл", "space") : k == "выход" ? tr("выход", "вихід", "exit") : k, for: .normal)
             b.titleLabel?.font = .systemFont(ofSize: k.count > 1 ? 15 : 22)
             b.setTitleColor(.label, for: .normal)
             b.backgroundColor = .systemBackground

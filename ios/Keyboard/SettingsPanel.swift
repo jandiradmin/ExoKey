@@ -127,7 +127,7 @@ final class SettingsPanel: UIView {
 
     /// Tests and the log: only in builds made on the Mac.
     private func debug() {
-        section("Для отладки")
+        section(tr("Для отладки", "Для налагодження", "Debugging"))
         func button(_ t: String, _ f: @escaping () -> Void) -> UIView {
             let b = UIButton(type: .system)
             b.setTitle(t, for: .normal)
@@ -135,9 +135,9 @@ final class SettingsPanel: UIView {
             b.addAction(UIAction { _ in f() }, for: .touchUpInside)
             return b
         }
-        card([toggle("Журнал для отладки", "log"), toggle("Простой режим", "simple", false), toggle("Показывать касания", "showTouches", false),
-              button("Тест: системные кнопки") { [weak self] in self?.onButtonTest?() },
-              button("Тест касаний") { [weak self] in self?.onTapTest?() }], nil)
+        card([toggle(tr("Журнал для отладки", "Журнал для налагодження", "Debug log"), "log"), toggle(tr("Простой режим", "Простий режим", "Simple mode"), "simple", false), toggle(tr("Показывать касания", "Показувати дотики", "Show touches"), "showTouches", false),
+              button(tr("Тест: системные кнопки", "Тест: системні кнопки", "Test: system buttons")) { [weak self] in self?.onButtonTest?() },
+              button(tr("Тест касаний", "Тест дотиків", "Touch test")) { [weak self] in self?.onTapTest?() }], nil)
     }
 
     // MARK: pieces
