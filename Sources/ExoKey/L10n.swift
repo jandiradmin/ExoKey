@@ -145,7 +145,7 @@ enum L {
         "tr.auto": ("Авто", "Авто", "Auto"),
         "tr.swap": ("Поменять языки местами", "Поміняти мови місцями", "Swap the languages"),
         "tr.pin": ("Не закрывать окно", "Не закривати вікно", "Keep the window open"),
-        "tr.copy": ("Скопировать перевод", "Скопіювати переклад", "Copy the translation"),
+        "tr.copy": ("Скопировать", "Скопіювати", "Copy"),
         "set.page.general": ("Основные", "Основні", "General"),
         "set.page.layout": ("Раскладка", "Розкладка", "Layout"),
         "set.page.text": ("Текст и опечатки", "Текст і помилки", "Text and typos"),

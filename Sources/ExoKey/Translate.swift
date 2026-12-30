@@ -268,17 +268,20 @@ struct TranslateView: View {
                 Button { m.pinned.toggle() } label: { Image(systemName: m.pinned ? "pin.fill" : "pin") }.buttonStyle(.borderless).help(L.t("tr.pin"))
                 Button { Translate.shared.close() } label: { Image(systemName: "xmark") }.buttonStyle(.borderless)
             }
-            TextEditor(text: $m.source)
-                .font(.system(size: s.translateFont)).scrollContentBackground(.hidden).padding(6)
-                .frame(minHeight: 54)
-                .focused($writing)
-                .overlay(alignment: .topLeading) {
-                    if m.source.isEmpty { Text(L.t("tr.write")).font(.system(size: s.translateFont)).foregroundStyle(.secondary).padding(.leading, 11).padding(.top, 6).allowsHitTesting(false) }
-                }
-                .background(RoundedRectangle(cornerRadius: 7).fill(Color.primary.opacity(0.06)))
-                .onAppear { writing = true }
-                .onChange(of: m.opened) { _ in writing = true }
-            pane(m.message.isEmpty ? m.result : m.message, dim: !m.message.isEmpty, replace: !m.result.isEmpty)
+            HStack(alignment: .bottom, spacing: 0) {
+                TextEditor(text: $m.source)
+                    .font(.system(size: s.translateFont)).scrollContentBackground(.hidden).padding(6)
+                    .frame(minHeight: 54)
+                    .focused($writing)
+                    .overlay(alignment: .topLeading) {
+                        if m.source.isEmpty { Text(L.t("tr.write")).font(.system(size: s.translateFont)).foregroundStyle(.secondary).padding(.leading, 11).padding(.top, 6).allowsHitTesting(false) }
+                    }
+                    .onAppear { writing = true }
+                    .onChange(of: m.opened) { _ in writing = true }
+                CopyButton(text: m.source).padding(8)
+            }
+            .background(RoundedRectangle(cornerRadius: 7).fill(Color.primary.opacity(0.06)))
+            pane(m.message.isEmpty ? m.result : m.message, copy: m.result, dim: !m.message.isEmpty, replace: !m.result.isEmpty)
             if !m.note.isEmpty { Text(m.note).font(.caption).foregroundStyle(.secondary) }
             HStack {
                 Button { m.toggleBack() } label: {
@@ -286,9 +289,6 @@ struct TranslateView: View {
                 }
                 .buttonStyle(.borderless)
                 Spacer()
-                Button { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(m.result, forType: .string) } label: { Image(systemName: "doc.on.doc") }
-                    .controlSize(.small).disabled(m.result.isEmpty)
-                    .help(L.t("tr.copy")).accessibilityLabel(L.t("tr.copy"))
                 // the same text by the other translator at once
                 Picker("", selection: Binding(get: { s.translateGoogle }, set: { s.translateGoogle = $0; GoogleTranslate.restUntil = .distantPast; m.run() })) {
                     Text("Apple").tag(false)
@@ -297,7 +297,7 @@ struct TranslateView: View {
                 .pickerStyle(.segmented).labelsHidden().controlSize(.small).fixedSize()
                 .help(L.t("tr.engine.apple") + "\n" + L.t("tr.engine.google"))
             }
-            if m.showBack { pane(m.back, dim: false, replace: false) }
+            if m.showBack { pane(m.back, copy: m.back, dim: false, replace: false) }
         }
         .padding(12)
         .frame(minWidth: 340, maxWidth: .infinity, minHeight: 240, maxHeight: .infinity)
@@ -306,20 +306,42 @@ struct TranslateView: View {
         .background(Color.clear.appleTranslation(m.backward) { m.finished($0, back: true, $1, error: $2) })
     }
 
-    private func pane(_ t: String, dim: Bool, replace: Bool) -> some View {
+    private func pane(_ t: String, copy: String, dim: Bool, replace: Bool) -> some View {
         HStack(alignment: .top) {
             ScrollView {
                 Text(t).font(.system(size: s.translateFont)).textSelection(.enabled).foregroundStyle(dim ? .secondary : .primary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            if replace {
-                Button(L.t(m.replacing ? "tr.replace" : "tr.insert") + "  ⌘↩") { Translate.shared.replace() }
-                    .controlSize(.small).fixedSize().help(L.t("tr.replace.hint"))
+            VStack(alignment: .trailing, spacing: 4) {
+                if replace {
+                    Button(L.t(m.replacing ? "tr.replace" : "tr.insert") + "  ⌘↩") { Translate.shared.replace() }
+                        .controlSize(.small).fixedSize().help(L.t("tr.replace.hint"))
+                }
+                Spacer(minLength: 0)
+                CopyButton(text: copy)
             }
         }
         .padding(8)
         .frame(minHeight: 54)
         .background(RoundedRectangle(cornerRadius: 7).fill(Color.accentColor.opacity(0.08)))
+    }
+}
+
+/// Copies the text of its part of the window; a tick for a second shows that it did.
+private struct CopyButton: View {
+    let text: String
+    @State private var done = 0
+
+    var body: some View {
+        Button {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(text, forType: .string)
+            done += 1
+            let n = done
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { if done == n { done = 0 } }
+        } label: { Image(systemName: done > 0 ? "checkmark" : "doc.on.doc").frame(width: 14, height: 14) }
+            .controlSize(.small).disabled(text.isEmpty)
+            .help(L.t("tr.copy")).accessibilityLabel(L.t("tr.copy"))
     }
 }
 
