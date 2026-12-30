@@ -56,7 +56,7 @@ export const PRIVACY = {
 <h2>Що програма бачить</h2>
 <ul>
 <li>Натискання клавіш і текст біля курсора.</li>
-<li>Якщо ввімкнено підказки ШІ — текст активного вікна. Він обробляється в пам’яті локальною моделлю.</li>
+<li>Якщо ввімкнено підказки ШІ — текст активного вікна, а для виправлення помилок — поточне речення. Він обробляється в пам’яті локальною моделлю.</li>
 <li>Скопійований текст, якщо ввімкнено історію буфера обміну.</li>
 <li>Захищені поля й поля з підписом «пароль», PIN чи «код підтвердження» пропускаються.</li>
 </ul>
@@ -64,11 +64,12 @@ export const PRIVACY = {
 <p>У теці <code>~/Library/Application Support/ExoKey/</code>:</p>
 <ul>
 <li><b>Словник:</b> слова, винятки, правила й фрази, які ви додали або яких навчилася програма.</li>
-<li><b>Лічильники:</b> скільки разів ви набрали слово чи пару сусідніх слів. Самі речення з них не складаються. Увімкнено за замовчуванням, вимикається разом із «Навчання на моїх діях».</li>
+<li><b>Лічильники:</b> скільки разів ви набрали слово чи пару сусідніх слів. Слова, яких немає у словнику, рахуються, щоб запам’ятати їх після кількох повторів. Самі речення з них не складаються. Увімкнено за замовчуванням, вимикається разом із «Навчання на моїх діях».</li>
 <li><b>Історія буфера обміну:</b> до 50 останніх копій, 7 днів. Увімкнено за замовчуванням. Копії з менеджерів паролів і рядки, схожі на пароль, ключ чи номер картки, не записуються, але розпізнати кожен секрет програма не може.</li>
 <li><b>Ваші речення</b> — лише якщо ви самі ввімкнули навчання вашому стилю. За замовчуванням вимкнено.</li>
 <li><b>Курси валют і модель ШІ</b>, якщо ви ними користуєтеся.</li>
 <li><b>Готові тексти, скорочення й налаштування</b> — окремо, у файлі <code>~/Library/Preferences/app.exokey.ExoKey.plist</code>.</li>
+<li><b>Копії словника й лічильників</b> за останні 7 днів — у теці <code>~/Library/Application Support/top.exo.dictionary-copies</code>, щоб вони не зникли, якщо інша програма видалить теку ExoKey. Ваших речень та історії буфера в копіях немає. Вони лишаються після видалення ExoKey.</li>
 </ul>
 <p>Журнал <code>~/Library/Logs/ExoKey.log</code> не містить набраного тексту, якщо не ввімкнути прихований режим налагодження.</p>
 <h2>Коли ExoKey виходить у мережу</h2>
@@ -88,7 +89,7 @@ ${net(["Навіщо", "Куди", "Коли"], [
 <li>Прочитайте <a href="https://github.com/jandiradmin/ExoKey">код на GitHub</a>.</li>
 </ol>
 <h2>Як видалити дані</h2>
-<p>У Налаштуваннях є кнопки «Очистити персоналізацію», «Скинути навчання» та «Очистити історію буфера». Щоб стерти все, закрийте ExoKey і видаліть теку <code>~/Library/Application Support/ExoKey</code> і файл налаштувань.</p>
+<p>У Налаштуваннях є кнопки «Очистити персоналізацію», «Скинути навчання» та «Очистити історію буфера». Щоб стерти все, закрийте ExoKey і видаліть теки <code>~/Library/Application Support/ExoKey</code> та <code>~/Library/Application Support/top.exo.dictionary-copies</code> і файл налаштувань.</p>
 <h2>Цей сайт</h2>
 <p>Відвідування й натискання кнопок рахує Matomo на нашому сервері, без cookie. Він отримує адресу сторінки, мову, звідки ви прийшли, дані браузера та IP-адресу. Якщо браузер надсилає Do Not Track, відвідування не рахується. Шрифти завантажуються з Google Fonts, тож Google теж бачить вашу IP-адресу.</p>
 <h2 id="cookies">Cookies на сторінках інших програм Exo</h2>
@@ -108,7 +109,7 @@ ${net(["Навіщо", "Куди", "Коли"], [
 <h2>What the app sees</h2>
 <ul>
 <li>Key presses and the text around the cursor.</li>
-<li>With AI suggestions on, the text of the active window. A local model processes it in memory.</li>
+<li>With AI suggestions on, the text of the active window, and for typo correction the current sentence. A local model processes it in memory.</li>
 <li>Text you copy, while the clipboard history is on.</li>
 <li>Protected fields and fields labeled password, PIN or verification code are skipped.</li>
 </ul>
@@ -116,11 +117,12 @@ ${net(["Навіщо", "Куди", "Коли"], [
 <p>In <code>~/Library/Application Support/ExoKey/</code>:</p>
 <ul>
 <li><b>Dictionary:</b> words, exceptions, rules and phrases you added or the app learned.</li>
-<li><b>Counters:</b> how many times you typed a word or a pair of neighboring words. Your sentences are not kept. On by default; goes off together with “Learn from my actions”.</li>
+<li><b>Counters:</b> how many times you typed a word or a pair of neighboring words. Words missing from the dictionary are counted too, to learn them after a few uses. Your sentences are not kept. On by default; goes off together with “Learn from my actions”.</li>
 <li><b>Clipboard history:</b> up to 50 recent copies for 7 days. On by default. Copies from password managers and strings that look like a password, a key or a card number are left out, but the app can't recognize every secret.</li>
 <li><b>Your sentences,</b> only if you turn on learning your writing style. Off by default.</li>
 <li><b>Currency rates and the AI model,</b> if you use them.</li>
 <li><b>Ready texts, shortcuts and settings,</b> separately, in <code>~/Library/Preferences/app.exokey.ExoKey.plist</code>.</li>
+<li><b>Copies of the dictionary and counters</b> for the last 7 days, in <code>~/Library/Application Support/top.exo.dictionary-copies</code>, so that they survive if another app deletes the ExoKey folder. They don’t contain your sentences or clipboard history. They stay after you delete ExoKey.</li>
 </ul>
 <p>The log <code>~/Library/Logs/ExoKey.log</code> has no typed text unless you switch on a hidden debug mode.</p>
 <h2>When ExoKey goes online</h2>
@@ -140,7 +142,7 @@ ${net(["What for", "Where", "When"], [
 <li>Read the <a href="https://github.com/jandiradmin/ExoKey">code on GitHub</a>.</li>
 </ol>
 <h2>How to delete your data</h2>
-<p>Settings has the buttons “Clear personalization”, “Reset learning” and “Clear clipboard history”. To erase everything, quit ExoKey and delete the folder <code>~/Library/Application Support/ExoKey</code> and the settings file.</p>
+<p>Settings has the buttons “Clear personalization”, “Reset learning” and “Clear clipboard history”. To erase everything, quit ExoKey and delete the folders <code>~/Library/Application Support/ExoKey</code> and <code>~/Library/Application Support/top.exo.dictionary-copies</code> and the settings file.</p>
 <h2>This website</h2>
 <p>Visits and button clicks are counted by Matomo on our own server, without cookies. It receives the page address, the language, the site you came from, browser details and your IP address. If your browser sends Do Not Track, the visit isn't counted. Fonts load from Google Fonts, so Google sees your IP address too.</p>
 <h2 id="cookies">Cookies on the pages of other Exo apps</h2>
@@ -156,11 +158,11 @@ ${net(["What for", "Where", "When"], [
     lead: "Текст, который вы набираете, не покидает ваш Mac. Ниже всё, что программа делает с данными. Описано по коду версии {v}.",
     body: `
 <h2>Это не кейлоггер?</h2>
-<p>Нет. Чтобы исправить слово, набранное не в той раскладке, ExoKey должен видеть нажатия клавиш, поэтому macOS и просит разрешение. Клавиши текущего слова держатся в памяти, пока вы его пишете. Журнала набранного текста нет, и в сеть он не уходит.</p>
+<p>Нет. Чтобы исправить слово, набранное не в той раскладке, ExoKey должен видеть нажатия клавиш, поэтому macOS и просит разрешение. Клавиши текущего слова держатся в памяти, пока вы его пишете. Журнала набранного текста нет, и в сеть он не уходит. Единственное исключение — текст, который вы переводите через Google, если сами выбрали Google.</p>
 <h2>Что программа видит</h2>
 <ul>
 <li>Нажатия клавиш и текст рядом с курсором.</li>
-<li>Если включены подсказки ИИ — текст активного окна. Его обрабатывает в памяти локальная модель.</li>
+<li>Если включены подсказки ИИ — текст активного окна, а для исправления опечаток — текущее предложение. Его обрабатывает в памяти локальная модель.</li>
 <li>Скопированный текст, если включена история буфера обмена.</li>
 <li>Защищённые поля и поля с подписью «пароль», PIN или «код подтверждения» пропускаются.</li>
 </ul>
@@ -168,11 +170,12 @@ ${net(["What for", "Where", "When"], [
 <p>В папке <code>~/Library/Application Support/ExoKey/</code>:</p>
 <ul>
 <li><b>Словарь:</b> слова, исключения, правила и фразы, которые вы добавили или которым научилась программа.</li>
-<li><b>Счётчики:</b> сколько раз вы набрали слово или пару соседних слов. Сами предложения не хранятся. Включено по умолчанию, выключается вместе с «Обучение на моих действиях».</li>
+<li><b>Счётчики:</b> сколько раз вы набрали слово или пару соседних слов. Слова, которых нет в словаре, тоже считаются, чтобы запомнить их после нескольких повторов. Сами предложения не хранятся. Включено по умолчанию, выключается вместе с «Обучение на моих действиях».</li>
 <li><b>История буфера обмена:</b> до 50 последних копий, 7 дней. Включена по умолчанию. Копии из менеджеров паролей и строки, похожие на пароль, ключ или номер карты, не записываются, но распознать каждый секрет программа не может.</li>
 <li><b>Ваши предложения</b> — только если вы сами включили обучение вашему стилю. По умолчанию выключено.</li>
 <li><b>Курсы валют и модель ИИ</b>, если вы ими пользуетесь.</li>
 <li><b>Готовые тексты, сокращения и настройки</b> — отдельно, в файле <code>~/Library/Preferences/app.exokey.ExoKey.plist</code>.</li>
+<li><b>Копии словаря и счётчиков</b> за последние 7 дней — в папке <code>~/Library/Application Support/top.exo.dictionary-copies</code>, чтобы они не пропали, если другая программа удалит папку ExoKey. Ваших предложений и истории буфера в копиях нет. Они остаются после удаления ExoKey.</li>
 </ul>
 <p>В журнале <code>~/Library/Logs/ExoKey.log</code> нет набранного текста, если не включить скрытый режим отладки.</p>
 <h2>Когда ExoKey выходит в сеть</h2>
@@ -192,7 +195,7 @@ ${net(["Зачем", "Куда", "Когда"], [
 <li>Прочитайте <a href="https://github.com/jandiradmin/ExoKey">код на GitHub</a>.</li>
 </ol>
 <h2>Как удалить данные</h2>
-<p>В Настройках есть кнопки «Очистить персонализацию», «Сбросить обучение» и «Очистить историю буфера». Чтобы стереть всё, закройте ExoKey и удалите папку <code>~/Library/Application Support/ExoKey</code> и файл настроек.</p>
+<p>В Настройках есть кнопки «Очистить персонализацию», «Сбросить обучение» и «Очистить историю буфера». Чтобы стереть всё, закройте ExoKey и удалите папки <code>~/Library/Application Support/ExoKey</code> и <code>~/Library/Application Support/top.exo.dictionary-copies</code> и файл настроек.</p>
 <h2>Этот сайт</h2>
 <p>Посещения и нажатия кнопок считает Matomo на нашем сервере, без cookie. Он получает адрес страницы, язык, откуда вы пришли, данные браузера и IP-адрес. Если браузер отправляет Do Not Track, посещение не считается. Шрифты загружаются с Google Fonts, поэтому Google тоже видит ваш IP-адрес.</p>
 <h2 id="cookies">Cookies на страницах других программ Exo</h2>
