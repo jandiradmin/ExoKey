@@ -21,26 +21,59 @@ enum Selection {
     /// Selection for explicit "work on selection" hotkeys: Accessibility, then a ⌘C probe; the clipboard is restored.
     static func readOrCopy(_ done: @escaping (String?) -> Void) {
         if let s = axSelected(), !s.isEmpty { done(s); return }
+        copied(wait: 0.15) { text in
+            // editors copy the whole line when nothing is selected
+            done(text?.hasSuffix("\n") == true ? nil : text)
+        }
+    }
+
+    /// The selected text with its line breaks: web pages and Electron apps glue the items of a list together
+    /// in Accessibility, ⌘C keeps them apart. `ax` = the selection as Accessibility gives it.
+    static func withLineBreaks(_ ax: String, _ done: @escaping (String) -> Void) {
+        copied(wait: 0.5) { text in
+            let c = text?.replacingOccurrences(of: "\r\n", with: "\n")
+            let same = c.map { sameText(ax, $0) } ?? false
+            Log.write("selection: line breaks ax=\(ax.filter(\.isNewline).count) copy=\(c.map { String($0.filter(\.isNewline).count) } ?? "none") same=\(same)")
+            done(same ? c! : ax)
+        }
+    }
+
+    /// The copy is the same selection: the same letters in the same order. It may have more digits (numbers of a list).
+    static func sameText(_ ax: String, _ copy: String) -> Bool {
+        guard ax.contains(where: \.isLetter), ax.filter(\.isLetter) == copy.filter(\.isLetter) else { return false }
+        var rest = copy.filter(\.isNumber)[...]
+        for d in ax where d.isNumber {
+            guard let i = rest.firstIndex(of: d) else { return false }
+            rest = rest[rest.index(after: i)...]
+        }
+        return true
+    }
+
+    /// What ⌘C gives in the frontmost app (nil = nothing within `wait` seconds); the clipboard is put back.
+    private static func copied(wait: TimeInterval, _ done: @escaping (String?) -> Void) {
         let pb = NSPasteboard.general
         let saved: [NSPasteboardItem] = (pb.pasteboardItems ?? []).map { item in
             let n = NSPasteboardItem()
             for t in item.types { if let d = item.data(forType: t) { n.setData(d, forType: t) } }
             return n
         }
-        let before = pb.changeCount
+        let before = pb.changeCount, end = Date().addingTimeInterval(wait)
         ClipboardHistory.shared.suppress()
         Injector.key(8, flags: .maskCommand)   // ⌘C
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-            var text: String?
+        func look() {
+            let text = pb.changeCount != before ? pb.string(forType: .string) : nil
+            if text == nil, Date() < end {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.03, execute: look)
+                return
+            }
             if pb.changeCount != before {
-                text = pb.string(forType: .string)
+                ClipboardHistory.shared.suppress()
                 pb.clearContents()
                 if !saved.isEmpty { pb.writeObjects(saved) }
             }
-            // editors copy the whole line when nothing is selected
-            if let s = text, s.hasSuffix("\n") { text = nil }
             done(text)
         }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.03, execute: look)
     }
 
     /// Pastes text over the selection; the clipboard is put back afterwards.

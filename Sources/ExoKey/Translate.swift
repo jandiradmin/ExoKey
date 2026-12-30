@@ -166,7 +166,20 @@ final class TranslateModel: ObservableObject {
         busy = false
         Log.write("translate: \(isBack ? "back " : "")\(job.from) → \(job.to) \(text == nil ? "failed" : "ok") len=\(job.text.count) \(!Settings.shared.translateGoogle ? "apple" : googleError.isEmpty ? "google" : "apple instead of google")")
         guard let text else { message = googleError.isEmpty ? error : googleError; note = ""; return }
-        if isBack { back = text } else { result = text; if showBack { runBack() } }
+        let laid = Self.sameLines(job.text, text)
+        if isBack { back = laid } else { result = laid; if showBack { runBack() } }
+    }
+
+    /// Blank lines and indents as in the original: Apple puts a blank line between the items of a list.
+    /// A translation with another number of written lines stays as it came.
+    static func sameLines(_ original: String, _ translation: String) -> String {
+        func blank(_ l: Substring) -> Bool { l.allSatisfy(\.isWhitespace) }
+        let from = original.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+        var lines = translation.split(whereSeparator: \.isNewline).filter { !blank($0) }[...]
+        guard from.filter({ !blank($0) }).count == lines.count else { return translation }
+        return from.map { l in
+            blank(l) ? "" : String(l.prefix(while: \.isWhitespace)) + lines.removeFirst().trimmingCharacters(in: .whitespaces)
+        }.joined(separator: "\n")
     }
 }
 
@@ -461,7 +474,12 @@ final class Translate {
         return p
     }
 
-    fileprivate func iconClicked() { hideIcon(); show(picked) }
+    fileprivate func iconClicked() { hideIcon(); showSelected(picked) }
+
+    /// `ax` stays the mark of the selection for `replace()`, the window gets the text with its line breaks.
+    private func showSelected(_ ax: String) {
+        Selection.withLineBreaks(ax) { [weak self] t in self?.show(t, selection: ax) }
+    }
 
     func hideIcon() {
         iconTimer?.invalidate()
@@ -471,15 +489,16 @@ final class Translate {
     /// The hotkey: the selected text, or an empty window to write in.
     func hotkey() {
         hideIcon()
+        if let ax = Selection.axSelected(), !ax.isEmpty { showSelected(ax); return }
         Selection.readOrCopy { [weak self] t in self?.show(t ?? "") }
     }
 
-    func show(_ text: String, focus: Bool = true) {
+    func show(_ text: String, selection: String? = nil, focus: Bool = true) {
         let p = panel ?? makePanel()
         panel = p
         if !(p.isVisible && model.pinned) { place(p) }
         target = NSWorkspace.shared.frontmostApplication
-        selected = text
+        selected = selection ?? text
         model.replacing = !text.isEmpty
         model.open(text)
         // the keyboard goes to the window; the app stays in front and keeps its selection
