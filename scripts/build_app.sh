@@ -22,8 +22,8 @@ BUILD=$(git rev-list --count HEAD 2>/dev/null || echo 1)
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD" "$APP/Contents/Info.plist"
 # testing the updater: VERSION_OVERRIDE=0.0.9 scripts/build_app.sh --install
 [ -n "${VERSION_OVERRIDE:-}" ] && /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION_OVERRIDE" "$APP/Contents/Info.plist"
-cp data/dict/*.exd "$APP/Contents/Resources/"
-cp data/dict/*.names data/dict/*.unverified "$APP/Contents/Resources/" 2>/dev/null || true
+# the languages of the Mac app only: es, pt and fr are for the iPhone keyboard
+for l in en ru uk; do cp data/dict/$l.exd "$APP/Contents/Resources/"; cp data/dict/$l.names data/dict/$l.unverified "$APP/Contents/Resources/" 2>/dev/null || true; done
 [ -f Resources/AppIcon.icns ] && cp Resources/AppIcon.icns "$APP/Contents/Resources/"
 
 # Stable signing identity keeps macOS permissions between rebuilds (see scripts/make_dev_cert.sh)
