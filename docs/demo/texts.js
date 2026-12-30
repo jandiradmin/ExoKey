@@ -9,8 +9,8 @@ const T = {
     scenes: [
       { nav: "Розкладка", eyebrow: "Виправлення розкладки", title: "Набрали не тією мовою — ExoKey виправить сам",
         text: "З третьої літери ExoKey перевіряє слово за словниками, переписує набране й перемикає розкладку. Кольоровий ярлик біля курсора показує мову." },
-      { nav: "Помилки", eyebrow: "Виправлення помилок", title: "Помилка в слові? Tab — і виправлено",
-        text: "Якщо слова немає в словнику, ExoKey шукає найближче: пропущена, зайва чи переставлена літера. Підказка під словом, Tab замінює, ⌃⌥Z повертає." },
+      { nav: "Помилки", eyebrow: "Виправлення помилок", title: "Помилка в слові? ExoKey виправить сам",
+        text: "Якщо слова немає в словнику, ExoKey шукає найближче: пропущена, зайва чи переставлена літера. Модель ШІ на вашому Mac вибирає слово за змістом і замінює його; Backspace повертає ваше. Без моделі виправлення з’являється під словом, Tab замінює." },
       { nav: "Розкладка + помилка", eyebrow: "Помилка в чужій розкладці", title: "Не та розкладка і ще й помилка? Теж виправить",
         text: "ExoKey перемикає розкладку посеред слова, а помилку пропонує виправити після пробілу. Слово, якого немає в жодній розкладці, він шукає там, де воно має сенс; Tab ще й перемикає розкладку." },
       { nav: "Навчання", eyebrow: "Навчання", title: "Скасували двічі — більше не чіпає",
@@ -66,8 +66,8 @@ const T = {
     scenes: [
       { nav: "Layout fix", eyebrow: "Layout correction", title: "Typed in the wrong layout? ExoKey fixes it",
         text: "From the 3rd letter ExoKey checks the word against dictionaries, rewrites it and switches the layout. A colored label at the cursor shows the language." },
-      { nav: "Typos", eyebrow: "Typo correction", title: "A typo? Press Tab and it's fixed",
-        text: "When a word isn't in the dictionary, ExoKey finds the closest one: a missing, extra or swapped letter. The fix appears under the word; Tab replaces it, ⌃⌥Z brings yours back." },
+      { nav: "Typos", eyebrow: "Typo correction", title: "A typo? ExoKey fixes it for you",
+        text: "When a word isn't in the dictionary, ExoKey finds the closest one: a missing, extra or swapped letter. The AI model on your Mac picks the word that fits the meaning and puts it in; Backspace brings yours back. Without the model the fix appears under the word and Tab applies it." },
       { nav: "Layout + typo", eyebrow: "Typo in the wrong layout", title: "Wrong layout and a missed space? Fixed too",
         text: "When a word is no word in any layout, ExoKey looks for it where it makes sense and offers the fix. Tab replaces it and switches the layout." },
       { nav: "Learning", eyebrow: "Learning", title: "Undo it twice and it stays as typed",
@@ -122,7 +122,7 @@ const T = {
     menu: "Файл  Правка  Формат  Окно",
     scenes: [
       { nav: "Раскладка", eyebrow: "Исправление раскладки", title: "Набрали не на том языке — ExoKey исправит сам", text: "С третьей буквы ExoKey проверяет слово по словарям, переписывает набранное и переключает раскладку. Цветной ярлык у курсора показывает язык." },
-      { nav: "Опечатки", eyebrow: "Исправление опечаток", title: "Опечатка в слове? Tab — и исправлено", text: "Если слова нет в словаре, ExoKey ищет ближайшее: пропущенная, лишняя или переставленная буква. Подсказка под словом, Tab заменяет, ⌃⌥Z возвращает." },
+      { nav: "Опечатки", eyebrow: "Исправление опечаток", title: "Опечатка в слове? ExoKey исправит сам", text: "Если слова нет в словаре, ExoKey ищет ближайшее: пропущенная, лишняя или переставленная буква. Модель ИИ на вашем Mac выбирает слово по смыслу и заменяет его; Backspace возвращает ваше. Без модели исправление появляется под словом, Tab заменяет." },
       { nav: "Раскладка + опечатка", eyebrow: "Опечатка в чужой раскладке", title: "Не та раскладка и пропущен пробел? Тоже исправит", text: "Слово, которого нет ни в одной раскладке, ExoKey ищет там, где оно имеет смысл. Tab заменяет его и переключает раскладку." },
       { nav: "Обучение", eyebrow: "Обучение", title: "Отменили дважды — больше не трогает", text: "⌃⌥Z возвращает набранное. После двух отмен слово становится исключением. Новые слова, имена и сокращения ExoKey запоминает сам." },
       { nav: "Автодополнение ИИ", eyebrow: "Автодополнение ИИ", title: "Подсказывает, что вы хотите написать", text: "Серый текст сразу после курсора. Tab — следующее слово, ⇧Tab — вся подсказка. Модель работает на вашем Mac, текст никуда не отправляется." },

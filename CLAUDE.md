@@ -114,7 +114,6 @@ scripts/build_app.sh --install     # swift build (release, arm64) → build/ExoK
 - Checks: `tools/.venv/bin/python tools/test/site/check.py [folder]` (all pages in Chrome, statistics blocked), `node tools/test/site/layouts.mjs` (converter).
 - Statistics on the ExoKey pages: only our Matomo without cookies, `docs/js/site.js` (events `download_github`, `download_site`, `brew_copy`, `github_open`, `converter_use`,
   `donate_open`, `other_app_open`). No Google Analytics, no Impact there. Other projects' pages still have their own scripts.
-- Next release: merge the branch `site-next` (guide and `/privacy/` for automatic correction and the dictionary copies; the badge "1.1" is provisional: put the real number) just before `release.sh`, not earlier: a push to main publishes the site.
 - `/privacy/` and the trust block describe what the code does: recheck them on every release (0.3.2 has no Google translator, the next one does).
 - `exokey.top/download/`: copies of releases, outside git, `server/site/fetch-release.sh` (called by `release.sh`); nginx rules: `server/site/nginx.conf`.
 - `docs/guide/{,uk/,ru/}index.html` user guide.

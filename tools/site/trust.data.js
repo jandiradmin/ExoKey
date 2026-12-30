@@ -1,4 +1,4 @@
-// What the program needs, stores and sends: checked against the source of 1.0.0. Recheck on every release.
+// What the program needs, stores and sends: checked against the source of 1.1.0. Recheck on every release.
 // TRUST: block under the download button. PRIVACY: /privacy/, /en/privacy/, /ru/privacy/ ({v} = version, {sha} = SHA-256).
 export const NETCHECK = "lsof -nP -i -a -p $(pgrep -x ExoKey)";
 

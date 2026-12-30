@@ -20,7 +20,7 @@ All 19 features in short clips: [exokey.top](https://exokey.top/en/#features).
 ## Features
 
 - **Layout correction:** `ghbdtn` becomes `привет` as you type, with the layout switched to match. ExoKey checks words from the 2nd or 3rd letter against dictionaries of ~4.8M word forms, and checks the whole word again when you finish it.
-- **Typo correction:** when a word isn't in the dictionary, ExoKey finds the closest one (a missing, extra, wrong or swapped letter): `хорактестиски` → `характеристики`, `teh` → `the`. The fix appears under the word and Tab applies it; ⌃⌥C fixes the last word on demand, and ⌃⌥Z brings yours back. Auto-replace is an option. A word that is no word in any layout gets its fix from the layout where it makes sense (`vt;levbh` → `между мир`), and Tab also switches the layout.
+- **Typo correction:** when a word isn't in the dictionary, ExoKey finds the closest one (a missing, extra, wrong or swapped letter): `хорактестиски` → `характеристики`, `teh` → `the`. With the AI model downloaded, the word that fits the meaning is put in by itself, and Backspace right after it brings yours back. Without the model, or when it isn’t sure, the fix appears under the word and Tab applies it. ⌃⌥C fixes the last word on demand; auto-replace can be turned off in Settings. A word that is no word in any layout gets its fix from the layout where it makes sense (`vt;levbh` → `между мир`), and Tab also switches the layout.
 - **Names:** suggestions capitalize names and places (`мар` + Tab → `Марина`). ExoKey also learns how you write them; capitalizing names while typing is an option.
 - **Layout label at the cursor:** a small colored label (EN blue, UK yellow, RU purple) appears under the cursor when the layout changes.
 - **Any layouts:** ABC, US, Russian, Russian – PC, Ukrainian and others. ExoKey reads the key mapping from macOS and stays idle in other layouts, such as German.
@@ -93,7 +93,7 @@ ExoKey is free and open source. If it saves you time, you can support developmen
 
 - ExoKey keeps no log of what you type and sends it nowhere. The one exception: text you translate with Google, if you choose Google yourself (Apple on your Mac is the default).
 - Window text used as context for suggestions is processed in memory only.
-- Saved on this Mac only, in `~/Library/Application Support/ExoKey/`: the words, phrases and rules you add or ExoKey learns, counts of words and word pairs, and the clipboard history (7 days).
+- Saved on this Mac only, in `~/Library/Application Support/ExoKey/`: the words, phrases and rules you add or ExoKey learns, counts of words and word pairs, and the clipboard history (7 days). Daily copies of the dictionary and counters (the last 7) are in `~/Library/Application Support/top.exo.dictionary-copies`.
 - The network is used for update checks, currency rates and downloading the AI model. Details: [exokey.top/en/privacy](https://exokey.top/en/privacy/).
 - The diagnostic log (`~/Library/Logs/ExoKey.log`) contains no typed text.
 
@@ -133,7 +133,7 @@ ExoKey виправляє текст, набраний не в тій розкл
 ### Можливості
 
 - **Виправлення розкладки:** `ghbdsn` перетворюється на `привіт` прямо під час набору, і розкладка перемикається. ExoKey перевіряє слово з 2–3-ї літери за словниками на ~4,8 млн словоформ і ще раз, коли слово завершено.
-- **Виправлення помилок:** якщо слова немає в словнику, ExoKey шукає найближче (пропущена, зайва, хибна чи переставлена літера): `хорактестиски` → `характеристики`, `teh` → `the`. Підказка з’являється під словом, Tab застосовує; ⌃⌥C виправляє останнє слово на вимогу, ⌃⌥Z повертає ваш варіант. Автозаміна вмикається окремо. Слово, якого немає в жодній розкладці, отримує виправлення з тієї, де воно має сенс (`vt;levbh` → `между мир`), і Tab ще й перемикає розкладку.
+- **Виправлення помилок:** якщо слова немає в словнику, ExoKey шукає найближче (пропущена, зайва, хибна чи переставлена літера): `хорактестиски` → `характеристики`, `teh` → `the`. Якщо модель ШІ завантажено, слово, яке підходить за змістом, вставляється саме, а Backspace одразу після заміни повертає ваше. Без моделі або коли вона не впевнена, підказка з’являється під словом, Tab застосовує. ⌃⌥C виправляє останнє слово на вимогу; автозаміну можна вимкнути в Налаштуваннях. Слово, якого немає в жодній розкладці, отримує виправлення з тієї, де воно має сенс (`vt;levbh` → `между мир`), і Tab ще й перемикає розкладку.
 - **Імена:** у підказках імена й назви пишуться з великої літери (`мар` + Tab → `Марина`). ExoKey також запам’ятовує, як пишете їх ви; виправлення регістру під час набору вмикається окремо.
 - **Ярлик розкладки біля курсора:** невеликий кольоровий ярлик (EN синій, UK жовтий, RU фіолетовий) з’являється під курсором, коли змінюється розкладка.
 - **Будь-які розкладки:** ABC, US, російська, українська та інші. ExoKey бере відповідність клавіш із macOS і нічого не робить в інших розкладках, наприклад у німецькій.
@@ -206,7 +206,7 @@ ExoKey безкоштовний і з відкритим кодом. Якщо в
 
 - ExoKey не веде журналу набраного тексту й нікуди його не надсилає. Єдиний виняток — текст, який ви перекладаєте через Google, якщо самі його обрали (типово перекладає Apple на вашому Mac).
 - Текст вікна для підказок обробляється лише в пам’яті.
-- Лише на цьому Mac, у `~/Library/Application Support/ExoKey/`, зберігаються слова, фрази й правила, які ви додали або яких ExoKey навчився, лічильники слів і пар слів та історія буфера обміну (7 днів).
+- Лише на цьому Mac, у `~/Library/Application Support/ExoKey/`, зберігаються слова, фрази й правила, які ви додали або яких ExoKey навчився, лічильники слів і пар слів та історія буфера обміну (7 днів). Щоденні копії словника й лічильників (7 останніх) — у `~/Library/Application Support/top.exo.dictionary-copies`.
 - Мережа потрібна для перевірки оновлень, курсів валют і завантаження моделі ШІ. Докладніше: [exokey.top/privacy](https://exokey.top/privacy/).
 
 ### Збирання з коду
@@ -232,7 +232,7 @@ ExoKey исправляет текст, набранный не в той рас
 ### Возможности
 
 - **Исправление раскладки:** `ghbdtn` превращается в `привет` прямо во время набора, и раскладка переключается. ExoKey проверяет слово со 2–3-й буквы по словарям на ~4,8 млн словоформ и ещё раз, когда слово закончено.
-- **Исправление опечаток:** если слова нет в словаре, ExoKey ищет ближайшее (пропущенная, лишняя, неверная или переставленная буква): `харктеристики` → `характеристики`, `teh` → `the`. Подсказка появляется под словом, Tab применяет; ⌃⌥C исправляет последнее слово по запросу, ⌃⌥Z возвращает ваш вариант. Автозамена включается отдельно. Слово, которого нет ни в одной раскладке, получает исправление из той, где оно имеет смысл (`vt;levbh` → `между мир`), и Tab ещё и переключает раскладку.
+- **Исправление опечаток:** если слова нет в словаре, ExoKey ищет ближайшее (пропущенная, лишняя, неверная или переставленная буква): `харктеристики` → `характеристики`, `teh` → `the`. Если модель ИИ скачана, слово, подходящее по смыслу, вставляется само, а Backspace сразу после замены возвращает ваше. Без модели или когда она не уверена, подсказка появляется под словом, Tab применяет. ⌃⌥C исправляет последнее слово по запросу; автозамену можно выключить в Настройках. Слово, которого нет ни в одной раскладке, получает исправление из той, где оно имеет смысл (`vt;levbh` → `между мир`), и Tab ещё и переключает раскладку.
 - **Имена:** в подсказках имена и названия пишутся с заглавной буквы (`мар` + Tab → `Марина`). ExoKey также запоминает, как пишете их вы; исправление регистра во время набора включается отдельно.
 - **Ярлык раскладки у курсора:** небольшой цветной ярлык (EN синий, UK жёлтый, RU фиолетовый) появляется под курсором, когда меняется раскладка.
 - **Любые раскладки:** ABC, US, русская, украинская и другие. ExoKey берёт соответствие клавиш из macOS и ничего не делает в других раскладках, например в немецкой.
@@ -305,7 +305,7 @@ ExoKey бесплатный и с открытым кодом. Если он э�
 
 - ExoKey не ведёт журнала набранного текста и никуда его не отправляет. Единственное исключение — текст, который вы переводите через Google, если сами его выбрали (по умолчанию переводит Apple на вашем Mac).
 - Текст окна для подсказок обрабатывается только в памяти.
-- Только на этом Mac, в `~/Library/Application Support/ExoKey/`, хранятся слова, фразы и правила, которые вы добавили или которым ExoKey научился, счётчики слов и пар слов и история буфера обмена (7 дней).
+- Только на этом Mac, в `~/Library/Application Support/ExoKey/`, хранятся слова, фразы и правила, которые вы добавили или которым ExoKey научился, счётчики слов и пар слов и история буфера обмена (7 дней). Ежедневные копии словаря и счётчиков (7 последних) — в `~/Library/Application Support/top.exo.dictionary-copies`.
 - Сеть нужна для проверки обновлений, курсов валют и загрузки модели ИИ. Подробнее: [exokey.top/ru/privacy](https://exokey.top/ru/privacy/).
 
 ### Сборка из исходников
